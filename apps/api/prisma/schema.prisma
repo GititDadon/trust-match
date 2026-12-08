@@ -1,0 +1,1117 @@
+// Trust Match — logical data model (spec pages 65–69, QR_PRODUCT_SPEC §9)
+// Money is stored in agorot (integer, 1 ₪ = 100) to avoid float errors.
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// ───────────────────────────── Settings & calendar ─────────────────────────────
+
+model SystemSetting {
+  key         String   @id
+  value       Json
+  description String?
+  updatedAt   DateTime @updatedAt
+  updatedById String?
+}
+
+model Holiday {
+  id    String   @id @default(cuid())
+  date  DateTime @db.Date
+  name  String
+  @@unique([date])
+}
+
+// ───────────────────────────── Identity & access ─────────────────────────────
+
+enum UserKind {
+  STAFF
+  ADVERTISER
+  HOST
+}
+
+enum UserStatus {
+  ACTIVE
+  BLOCKED
+}
+
+model User {
+  id            String     @id @default(cuid())
+  kind          UserKind
+  status        UserStatus @default(ACTIVE)
+  name          String
+  phone         String?    @unique
+  email         String?    @unique
+  passwordHash  String?
+  totpSecretEnc String?
+  totpEnabled   Boolean    @default(false)
+  roleId        String?
+  role          Role?      @relation(fields: [roleId], references: [id])
+  advertiserId  String?    @unique
+  advertiser    Advertiser? @relation(fields: [advertiserId], references: [id])
+  hostId        String?    @unique
+  host          Host?      @relation(fields: [hostId], references: [id])
+  lastLoginAt   DateTime?
+  createdAt     DateTime   @default(now())
+  updatedAt     DateTime   @updatedAt
+  sessions      Session[]
+  installationTasks InstallationTask[] @relation("installer")
+  assignedAlerts Alert[]   @relation("alertAssignee")
+  assignedTasks WorkTask[] @relation("taskAssignee")
+}
+
+model Role {
+  id          String           @id @default(cuid())
+  key         String           @unique
+  name        String
+  isSystem    Boolean          @default(false)
+  requires2fa Boolean          @default(true)
+  permissions RolePermission[]
+  users       User[]
+}
+
+model Permission {
+  key         String           @id
+  description String
+  roles       RolePermission[]
+}
+
+model RolePermission {
+  roleId        String
+  permissionKey String
+  role          Role       @relation(fields: [roleId], references: [id], onDelete: Cascade)
+  permission    Permission @relation(fields: [permissionKey], references: [key], onDelete: Cascade)
+  @@id([roleId, permissionKey])
+}
+
+model Session {
+  id         String    @id // sha256 of the cookie token
+  userId     String
+  user       User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  mfaPassed  Boolean   @default(false)
+  csrfToken  String
+  ip         String?
+  userAgent  String?
+  createdAt  DateTime  @default(now())
+  expiresAt  DateTime
+  revokedAt  DateTime?
+  @@index([userId])
+}
+
+enum OtpPurpose {
+  LOGIN
+  PHONE_CHANGE
+  REGISTRATION
+}
+
+model OtpCode {
+  id         String     @id @default(cuid())
+  phone      String
+  purpose    OtpPurpose
+  codeHash   String
+  channel    String     @default("WHATSAPP")
+  attempts   Int        @default(0)
+  expiresAt  DateTime
+  consumedAt DateTime?
+  createdAt  DateTime   @default(now())
+  meta       Json?
+  @@index([phone, purpose])
+}
+
+model LoginThrottle {
+  key         String    @id
+  failures    Int       @default(0)
+  lockedUntil DateTime?
+  captchaRequired Boolean @default(false)
+  updatedAt   DateTime  @updatedAt
+}
+
+model MagicLink {
+  tokenHash String    @id
+  userId    String
+  purpose   String    @default("LOGIN")
+  expiresAt DateTime
+  usedAt    DateTime?
+  createdAt DateTime  @default(now())
+}
+
+// ───────────────────────────── Hosts ─────────────────────────────
+
+enum HostStatus {
+  ONBOARDING
+  ACTIVE
+  FROZEN
+  TERMINATED
+}
+
+model HostGroup {
+  id        String   @id @default(cuid())
+  name      String
+  createdAt DateTime @default(now())
+  hosts     Host[]
+}
+
+model Host {
+  id             String     @id @default(cuid())
+  code           String     @unique
+  businessName   String
+  businessType   String
+  ownerName      String
+  phone          String
+  email          String?
+  address        String
+  city           String
+  hours          String?
+  taxId          String
+  status         HostStatus @default(ONBOARDING)
+  joinCode       String     @unique
+  joinCodeActive Boolean    @default(false)
+  bankHolderEnc  String?
+  bankNameEnc    String?
+  bankBranchEnc  String?
+  bankAccountEnc String?
+  bankLast4      String?
+  notes          String?
+  hostGroupId    String?
+  hostGroup      HostGroup? @relation(fields: [hostGroupId], references: [id])
+  joinedAt       DateTime   @default(now())
+  activatedAt    DateTime?
+  frozenAt       DateTime?
+  terminatedAt   DateTime?
+  createdAt      DateTime   @default(now())
+  updatedAt      DateTime   @updatedAt
+  user           User?
+  commissionTerms HostCommissionTerm[]
+  assignments    PlaqueAssignment[]
+  drafts         RegistrationDraft[]
+  approvals      HostApproval[]
+  commissions    HostCommission[]
+  payouts        Payout[]
+  plaques        Plaque[]   @relation("hostJoinPlaque")
+  subscriptions  Subscription[]
+  installationTasks InstallationTask[]
+  expenses       Expense[]
+  documents      StoredFile[] @relation("hostDocs")
+  agreementAcceptances AgreementAcceptance[]
+}
+
+model HostCommissionTerm {
+  id            String   @id @default(cuid())
+  hostId        String
+  host          Host     @relation(fields: [hostId], references: [id])
+  rate          Decimal  @db.Decimal(5, 4)
+  effectiveFrom DateTime
+  reason        String?
+  createdById   String?
+  approvedById  String?
+  createdAt     DateTime @default(now())
+  @@index([hostId, effectiveFrom])
+}
+
+// ───────────────────────────── Catalog & AI ─────────────────────────────
+
+enum CategoryStatus {
+  PROPOSED
+  PENDING_APPROVAL
+  APPROVED
+  HIDDEN
+  MERGED
+  REJECTED
+}
+
+enum CardTemplate {
+  CLASSIC
+  BOLD
+  WARM
+}
+
+model Category {
+  id                 String           @id @default(cuid())
+  name               String
+  normalizedName     String           @unique
+  superCategory      String?
+  status             CategoryStatus   @default(PENDING_APPROVAL)
+  source             String           @default("MANUAL") // MANUAL | AI
+  productionApproved Boolean          @default(false)
+  productionApprovedAt DateTime?
+  defaultTemplate    CardTemplate     @default(CLASSIC)
+  restrictedPhrases  Json?
+  suggestedServices  Json?
+  mergedIntoId       String?
+  mergedInto         Category?        @relation("merge", fields: [mergedIntoId], references: [id])
+  mergedFrom         Category[]       @relation("merge")
+  needsReview        Boolean          @default(false)
+  sortOrder          Int              @default(100)
+  originalInput      String?
+  createdAt          DateTime         @default(now())
+  updatedAt          DateTime         @updatedAt
+  synonyms           CategorySynonym[]
+  icons              CategoryIcon[]
+  advertisers        Advertiser[]
+  plaques            Plaque[]
+  drafts             RegistrationDraft[]
+  aiJobs             AiJob[]
+}
+
+model CategorySynonym {
+  id         String   @id @default(cuid())
+  categoryId String
+  category   Category @relation(fields: [categoryId], references: [id], onDelete: Cascade)
+  text       String
+  normalized String
+  createdAt  DateTime @default(now())
+  @@unique([categoryId, normalized])
+  @@index([normalized])
+}
+
+model CategoryIcon {
+  id         String   @id @default(cuid())
+  categoryId String
+  category   Category @relation(fields: [categoryId], references: [id], onDelete: Cascade)
+  version    Int
+  svg        String
+  source     String   // LIBRARY | AI | MANUAL | TEMPORARY
+  checks     Json?
+  isCurrent  Boolean  @default(false)
+  aiJobId    String?
+  createdAt  DateTime @default(now())
+  @@unique([categoryId, version])
+}
+
+model AiJob {
+  id          String    @id @default(cuid())
+  kind        String    // CLASSIFY | SIMILARITY | ICON | MOCKUP | QUESTIONS | CARD_CONTENT | TEMPLATE
+  provider    String
+  model       String
+  prompt      String?
+  input       Json
+  output      Json?
+  status      String    // SUCCEEDED | FAILED | FALLBACK
+  error       String?
+  costUsd     Decimal   @default(0) @db.Decimal(10, 5)
+  durationMs  Int       @default(0)
+  version     Int       @default(1)
+  categoryId  String?
+  category    Category? @relation(fields: [categoryId], references: [id])
+  draftId     String?
+  actorKey    String?
+  approvedById String?
+  createdAt   DateTime  @default(now())
+  @@index([createdAt])
+}
+
+model AiCache {
+  key       String   @id
+  value     Json
+  createdAt DateTime @default(now())
+}
+
+// ───────────────────────────── Plans & agreements ─────────────────────────────
+
+model Plan {
+  id               String   @id @default(cuid())
+  code             String   @unique
+  name             String
+  description      String?
+  monthlyPrice     Int?     // agorot; null = not defined (PREMIUM)
+  hostShareRate    Decimal  @default(0.30) @db.Decimal(5, 4)
+  features         Json     // {card, share, edit_card, stats_scans, stats_visits, stats_clicks}
+  routing          String   @default("WHATSAPP") // WHATSAPP | CARD
+  messageTemplates Json?
+  highlights       Json?
+  status           String   @default("ACTIVE") // ACTIVE | HIDDEN | DRAFT
+  visibleInSignup  Boolean  @default(true)
+  sortOrder        Int      @default(0)
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+  subscriptions    Subscription[]
+  drafts           RegistrationDraft[]
+  priceHistory     PlanPriceChange[]
+}
+
+model PlanPriceChange {
+  id            String   @id @default(cuid())
+  planId        String
+  plan          Plan     @relation(fields: [planId], references: [id])
+  oldPrice      Int?
+  newPrice      Int?
+  applyToExisting Boolean @default(false)
+  affectedCount Int      @default(0)
+  createdById   String?
+  approvedById  String?
+  createdAt     DateTime @default(now())
+}
+
+model Agreement {
+  id          String   @id @default(cuid())
+  type        String   // ADVERTISER | HOST
+  version     String
+  title       String
+  body        String
+  hash        String
+  isCurrent   Boolean  @default(false)
+  effectiveAt DateTime @default(now())
+  createdAt   DateTime @default(now())
+  acceptances AgreementAcceptance[]
+  @@unique([type, version])
+}
+
+model AgreementAcceptance {
+  id           String      @id @default(cuid())
+  agreementId  String
+  agreement    Agreement   @relation(fields: [agreementId], references: [id])
+  advertiserId String?
+  advertiser   Advertiser? @relation(fields: [advertiserId], references: [id])
+  hostId       String?
+  host         Host?       @relation(fields: [hostId], references: [id])
+  draftId      String?
+  hash         String
+  ip           String?
+  userAgent    String?
+  signedFileId String?
+  acceptedAt   DateTime    @default(now())
+}
+
+// ───────────────────────────── Advertisers & registration ─────────────────────────────
+
+enum AdvertiserStatus {
+  PENDING
+  ACTIVE
+  INACTIVE
+}
+
+model Advertiser {
+  id            String           @id @default(cuid())
+  advCode       String?          @unique
+  fullName      String
+  businessName  String
+  categoryId    String
+  category      Category         @relation(fields: [categoryId], references: [id])
+  phone         String           @unique
+  whatsapp      String
+  email         String?
+  status        AdvertiserStatus @default(PENDING)
+  imageKind     String           @default("ICON") // ICON | LOGO | PHOTO
+  imageFileId   String?
+  serviceAreas  Json?
+  address       String?
+  contactConsent Boolean         @default(false)
+  notes         String?
+  createdAt     DateTime         @default(now())
+  updatedAt     DateTime         @updatedAt
+  user          User?
+  subscriptions Subscription[]
+  card          DigitalCard?
+  assignments   PlaqueAssignment[]
+  payments      Payment[]
+  agreementAcceptances AgreementAcceptance[]
+  drafts        RegistrationDraft[]
+}
+
+enum DraftStatus {
+  IN_PROGRESS
+  PENDING_HOST
+  HOST_APPROVED
+  HOST_REJECTED
+  PAYMENT_FAILED
+  COMPLETED
+  ABANDONED
+}
+
+model RegistrationDraft {
+  id             String      @id @default(cuid())
+  resumeTokenHash String     @unique
+  hostId         String?
+  host           Host?       @relation(fields: [hostId], references: [id])
+  joinScanEventId String?
+  step           String      @default("landing")
+  categoryId     String?
+  category       Category?   @relation(fields: [categoryId], references: [id])
+  otherText      String?
+  fullName       String?
+  businessName   String?
+  phone          String?
+  whatsapp       String?
+  email          String?
+  phoneVerifiedAt DateTime?
+  planId         String?
+  plan           Plan?       @relation(fields: [planId], references: [id])
+  priceMonthly   Int?
+  joinFee        Int?
+  answers        Json?
+  cardDraft      Json?
+  cardAiOriginal Json?
+  template       CardTemplate?
+  imageKind      String      @default("ICON")
+  imageFileId    String?
+  cardApprovedAt DateTime?
+  contactConsent Boolean     @default(false)
+  status         DraftStatus @default(IN_PROGRESS)
+  stepLog        Json?
+  advertiserId   String?
+  advertiser     Advertiser? @relation(fields: [advertiserId], references: [id])
+  subscriptionId String?
+  reminderCount  Int         @default(0)
+  lastActivityAt DateTime    @default(now())
+  createdAt      DateTime    @default(now())
+  updatedAt      DateTime    @updatedAt
+  approvals      HostApproval[]
+}
+
+model HostApproval {
+  id         String            @id @default(cuid())
+  draftId    String
+  draft      RegistrationDraft @relation(fields: [draftId], references: [id])
+  hostId     String
+  host       Host              @relation(fields: [hostId], references: [id])
+  tokenHash  String            @unique
+  expiresAt  DateTime
+  usedAt     DateTime?
+  decision   String?           // APPROVED | REJECTED | ADMIN_OVERRIDE
+  reason     String?
+  ip         String?
+  userAgent  String?
+  reminders  Int               @default(0)
+  createdAt  DateTime          @default(now())
+}
+
+// ───────────────────────────── Subscriptions & cards ─────────────────────────────
+
+enum SubscriptionStatus {
+  DRAFT
+  PENDING_HOST_APPROVAL
+  PENDING_JOIN_PAYMENT
+  PENDING_INSTALLATION
+  ACTIVE
+  PAST_DUE
+  FROZEN
+  CANCELLED
+  REJECTED
+}
+
+model Subscription {
+  id               String             @id @default(cuid())
+  advertiserId     String
+  advertiser       Advertiser         @relation(fields: [advertiserId], references: [id])
+  hostId           String?
+  host             Host?              @relation(fields: [hostId], references: [id])
+  planId           String
+  plan             Plan               @relation(fields: [planId], references: [id])
+  priceMonthly     Int
+  joinFee          Int
+  status           SubscriptionStatus @default(DRAFT)
+  billingDay       Int?
+  nextChargeDate   DateTime?          @db.Date
+  activatedAt      DateTime?
+  frozenAt         DateTime?
+  cancelledAt      DateTime?
+  cancelReason     String?
+  cancelRequestedAt DateTime?
+  specialTerms     String?
+  benefit          Json?
+  paymentToken     String?
+  cardLast4        String?
+  cardExpiry       String?
+  expectedInstallDate DateTime?       @db.Date
+  createdAt        DateTime           @default(now())
+  updatedAt        DateTime           @updatedAt
+  events           SubscriptionEvent[]
+  payments         Payment[]
+  assignments      PlaqueAssignment[]
+}
+
+model SubscriptionEvent {
+  id             String       @id @default(cuid())
+  subscriptionId String
+  subscription   Subscription @relation(fields: [subscriptionId], references: [id])
+  fromStatus     String?
+  toStatus       String
+  reason         String?
+  actorId        String?
+  at             DateTime     @default(now())
+}
+
+enum CardStatus {
+  DRAFT
+  ACTIVE
+  INACTIVE
+}
+
+model DigitalCard {
+  id           String       @id @default(cuid())
+  advertiserId String       @unique
+  advertiser   Advertiser   @relation(fields: [advertiserId], references: [id])
+  slug         String       @unique
+  template     CardTemplate @default(CLASSIC)
+  status       CardStatus   @default(DRAFT)
+  data         Json
+  version      Int          @default(1)
+  publishedAt  DateTime?
+  createdAt    DateTime     @default(now())
+  updatedAt    DateTime     @updatedAt
+  versions     CardVersion[]
+}
+
+model CardVersion {
+  id        String      @id @default(cuid())
+  cardId    String
+  card      DigitalCard @relation(fields: [cardId], references: [id], onDelete: Cascade)
+  version   Int
+  data      Json
+  template  CardTemplate
+  source    String      // AI | USER | ADMIN
+  actorId   String?
+  createdAt DateTime    @default(now())
+  @@unique([cardId, version])
+}
+
+// ───────────────────────────── Plaques, QR & assignments ─────────────────────────────
+
+enum PlaqueKind {
+  AD
+  JOIN
+}
+
+enum PhysicalStatus {
+  IN_STOCK
+  RESERVED
+  IN_PRODUCTION
+  RECEIVED
+  SCHEDULED
+  SHIPPED
+  INSTALLED
+  PENDING_COLLECTION
+  COLLECTED
+  INSPECTION
+  DAMAGED
+  LOST
+  RETIRED
+}
+
+enum RouteStatus {
+  UNASSIGNED
+  ASSIGNED_PENDING
+  ACTIVE
+  TEMP_DISABLED
+  PERM_DISABLED
+}
+
+model Plaque {
+  id              String         @id @default(cuid())
+  code            String         @unique
+  serial          Int            @unique @default(autoincrement())
+  kind            PlaqueKind     @default(AD)
+  categoryId      String?
+  category        Category?      @relation(fields: [categoryId], references: [id])
+  iconVersion     Int?
+  designVersion   String         @default("v1")
+  physicalStatus  PhysicalStatus @default(IN_STOCK)
+  joinHostId      String?
+  joinHost        Host?          @relation("hostJoinPlaque", fields: [joinHostId], references: [id])
+  supplier        String?
+  cost            Int?
+  productionOrderId String?
+  productionOrder ProductionOrder? @relation(fields: [productionOrderId], references: [id])
+  orderedAt       DateTime?
+  receivedAt      DateTime?
+  scheduledAt     DateTime?
+  shippedAt       DateTime?
+  installedAt     DateTime?
+  activatedAt     DateTime?
+  disabledAt      DateTime?
+  collectedAt     DateTime?
+  retiredAt       DateTime?
+  installLocation String?
+  installPhotoId  String?
+  condition       String?
+  delayedUntil    DateTime?
+  notes           String?
+  createdAt       DateTime       @default(now())
+  updatedAt       DateTime       @updatedAt
+  route           QrRoute?
+  assignments     PlaqueAssignment[]
+  statusEvents    PlaqueStatusEvent[]
+  installationTasks InstallationTask[]
+}
+
+model PlaqueStatusEvent {
+  id        String   @id @default(cuid())
+  plaqueId  String
+  plaque    Plaque   @relation(fields: [plaqueId], references: [id])
+  axis      String   // PHYSICAL | ROUTE
+  fromStatus String?
+  toStatus  String
+  reason    String?
+  actorId   String?
+  at        DateTime @default(now())
+  @@index([plaqueId, at])
+}
+
+model QrRoute {
+  id             String      @id @default(cuid())
+  plaqueId       String      @unique
+  plaque         Plaque      @relation(fields: [plaqueId], references: [id])
+  code           String      @unique
+  status         RouteStatus @default(UNASSIGNED)
+  overrideUrl    String?
+  overrideApprovedById String?
+  disabledReason String?
+  updatedAt      DateTime    @updatedAt
+  createdAt      DateTime    @default(now())
+}
+
+// At most one active assignment per plaque is enforced by a partial unique index (migration SQL).
+model PlaqueAssignment {
+  id             String        @id @default(cuid())
+  plaqueId       String
+  plaque         Plaque        @relation(fields: [plaqueId], references: [id])
+  advertiserId   String
+  advertiser     Advertiser    @relation(fields: [advertiserId], references: [id])
+  hostId         String
+  host           Host          @relation(fields: [hostId], references: [id])
+  subscriptionId String?
+  subscription   Subscription? @relation(fields: [subscriptionId], references: [id])
+  startedAt      DateTime      @default(now())
+  endedAt        DateTime?
+  endReason      String?
+  endCondition   String?
+  createdById    String?
+  @@index([plaqueId])
+  @@index([advertiserId])
+  @@index([hostId])
+}
+
+// ───────────────────────────── Analytics events ─────────────────────────────
+
+model ScanEvent {
+  id           BigInt   @id @default(autoincrement())
+  at           DateTime @default(now())
+  plaqueId     String?
+  plaqueCode   String?
+  assignmentId String?
+  hostId       String?
+  advertiserId String?
+  type         String   // REDIRECT_WHATSAPP | REDIRECT_CARD | OVERRIDE | INACTIVE | UNASSIGNED | DISABLED | NOT_FOUND | JOIN | JOIN_INVALID
+  ipHash       String?
+  userAgent    String?
+  isBot        Boolean  @default(false)
+  isDuplicate  Boolean  @default(false)
+  @@index([advertiserId, at])
+  @@index([hostId, at])
+  @@index([plaqueId, at])
+  @@index([assignmentId])
+}
+
+model CardVisit {
+  id           BigInt   @id @default(autoincrement())
+  at           DateTime @default(now())
+  cardId       String
+  advertiserId String
+  source       String   // PLAQUE | SHARE | DIRECT
+  referrer     String?
+  ipHash       String?
+  userAgent    String?
+  isBot        Boolean  @default(false)
+  isDuplicate  Boolean  @default(false)
+  @@index([advertiserId, at])
+}
+
+model ContactClick {
+  id           BigInt   @id @default(autoincrement())
+  at           DateTime @default(now())
+  cardId       String
+  advertiserId String
+  channel      String   // WHATSAPP | PHONE | WEBSITE | FACEBOOK | INSTAGRAM | LINKEDIN | EMAIL | VCARD | SHARE
+  source       String
+  isBot        Boolean  @default(false)
+  @@index([advertiserId, at])
+}
+
+model ActivityDaily {
+  date          DateTime @db.Date
+  advertiserId  String
+  scans         Int      @default(0)
+  visitsPlaque  Int      @default(0)
+  visitsShare   Int      @default(0)
+  visitsDirect  Int      @default(0)
+  clicks        Json     @default("{}")
+  updatedAt     DateTime @updatedAt
+  @@id([date, advertiserId])
+}
+
+model DailySnapshot {
+  date      DateTime @id @db.Date
+  metrics   Json
+  createdAt DateTime @default(now())
+}
+
+// ───────────────────────────── Billing ─────────────────────────────
+
+enum PaymentKind {
+  JOIN_FEE
+  MONTHLY
+  ONE_TIME
+}
+
+enum PaymentStatus {
+  PENDING
+  PROCESSING
+  SUCCEEDED
+  FAILED
+  UNKNOWN
+  REFUNDED
+  PARTIALLY_REFUNDED
+  CANCELLED
+}
+
+model Payment {
+  id             String        @id @default(cuid())
+  advertiserId   String
+  advertiser     Advertiser    @relation(fields: [advertiserId], references: [id])
+  subscriptionId String?
+  subscription   Subscription? @relation(fields: [subscriptionId], references: [id])
+  draftId        String?
+  kind           PaymentKind
+  periodKey      String        // JOIN | YYYY-MM-DD (billing date) | one-time id
+  amount         Int
+  currency       String        @default("ILS")
+  status         PaymentStatus @default(PENDING)
+  idempotencyKey String        @unique
+  provider       String
+  providerRef    String?
+  failureReason  String?
+  attempts       Int           @default(0)
+  nextRetryAt    DateTime?
+  description    String?
+  createdById    String?
+  settledAt      DateTime?
+  refundedAmount Int           @default(0)
+  createdAt      DateTime      @default(now())
+  updatedAt      DateTime      @updatedAt
+  attemptLog     PaymentAttempt[]
+  refunds        Refund[]
+  documents      AccountingDocument[]
+  commissions    HostCommission[]
+  @@unique([subscriptionId, kind, periodKey])
+  @@index([status])
+}
+
+model PaymentAttempt {
+  id          String   @id @default(cuid())
+  paymentId   String
+  payment     Payment  @relation(fields: [paymentId], references: [id])
+  at          DateTime @default(now())
+  result      String   // SUCCEEDED | DECLINED | PROVIDER_UNAVAILABLE | TIMEOUT
+  counted     Boolean  @default(true)
+  providerRef String?
+  error       String?
+}
+
+model Refund {
+  id           String   @id @default(cuid())
+  paymentId    String
+  payment      Payment  @relation(fields: [paymentId], references: [id])
+  amount       Int
+  kind         String   @default("REFUND") // REFUND | CREDIT
+  reason       String
+  status       String   @default("PENDING_APPROVAL") // PENDING_APPROVAL | APPROVED | EXECUTED | REJECTED | FAILED
+  requestedById String?
+  approvedById String?
+  providerRef  String?
+  executedAt   DateTime?
+  createdAt    DateTime @default(now())
+  documents    AccountingDocument[]
+  commissions  HostCommission[]
+}
+
+model AccountingDocument {
+  id          String   @id @default(cuid())
+  kind        String   // INVOICE_RECEIPT | RECEIPT | CREDIT_NOTE
+  number      String   @unique
+  paymentId   String?
+  payment     Payment? @relation(fields: [paymentId], references: [id])
+  refundId    String?
+  refund      Refund?  @relation(fields: [refundId], references: [id])
+  amount      Int
+  provider    String
+  providerRef String?
+  html        String?
+  sentAt      DateTime?
+  sendCount   Int      @default(0)
+  isSandbox   Boolean  @default(true)
+  createdAt   DateTime @default(now())
+}
+
+model WebhookEvent {
+  id             String    @id @default(cuid())
+  provider       String
+  eventId        String
+  type           String
+  payload        Json
+  signatureValid Boolean
+  processedAt    DateTime?
+  error          String?
+  receivedAt     DateTime  @default(now())
+  @@unique([provider, eventId])
+}
+
+// ───────────────────────────── Commissions & payouts ─────────────────────────────
+
+model HostCommission {
+  id          String   @id @default(cuid())
+  hostId      String
+  host        Host     @relation(fields: [hostId], references: [id])
+  paymentId   String?
+  payment     Payment? @relation(fields: [paymentId], references: [id])
+  refundId    String?
+  refund      Refund?  @relation(fields: [refundId], references: [id])
+  kind        String   // BASE | REVERSAL | ADJUSTMENT
+  baseAmount  Int
+  rate        Decimal  @db.Decimal(5, 4)
+  amount      Int
+  status      String   @default("ACCRUED") // ACCRUED | LOCKED | PAID | VOID
+  periodMonth String   // YYYY-MM of collection
+  payoutId    String?
+  payout      Payout?  @relation(fields: [payoutId], references: [id])
+  createdAt   DateTime @default(now())
+  @@index([hostId, status])
+}
+
+model Payout {
+  id           String   @id @default(cuid())
+  hostId       String
+  host         Host     @relation(fields: [hostId], references: [id])
+  periodMonth  String
+  amount       Int
+  carriedNegative Int   @default(0)
+  status       String   @default("DRAFT") // DRAFT | BLOCKED_NO_BANK | PENDING_APPROVAL | APPROVED | EXPORTED | PAID | CANCELLED
+  preparedById String?
+  approvals    Json     @default("[]")
+  exportedAt   DateTime?
+  paidAt       DateTime?
+  paidById     String?
+  reportSentAt DateTime?
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+  commissions  HostCommission[]
+  @@unique([hostId, periodMonth])
+}
+
+model Expense {
+  id          String   @id @default(cuid())
+  category    String   // PRODUCTION | INSTALLATION | SUPPLIER | MANUAL
+  amount      Int
+  date        DateTime @db.Date
+  description String
+  hostId      String?
+  host        Host?    @relation(fields: [hostId], references: [id])
+  productionOrderId String?
+  createdById String?
+  createdAt   DateTime @default(now())
+}
+
+// ───────────────────────────── Production & installations ─────────────────────────────
+
+model ProductionOrder {
+  id            String   @id @default(cuid())
+  number        String   @unique
+  supplier      String
+  status        String   @default("DRAFT") // DRAFT | PENDING_APPROVAL | SENT | PARTIALLY_RECEIVED | RECEIVED | DELAYED | CANCELLED
+  requiredBy    DateTime? @db.Date
+  expectedAt    DateTime? @db.Date
+  estimatedCost Int      @default(0)
+  targetBatchDate DateTime? @db.Date
+  notes         String?
+  createdById   String?
+  sentAt        DateTime?
+  receivedAt    DateTime?
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+  plaques       Plaque[]
+}
+
+model InstallationBatch {
+  id        String   @id @default(cuid())
+  date      DateTime @unique @db.Date
+  status    String   @default("PLANNED") // PLANNED | OPEN | CLOSED
+  capacity  Int      @default(40)
+  notes     String?
+  closedAt  DateTime?
+  createdAt DateTime @default(now())
+  tasks     InstallationTask[]
+}
+
+model InstallationTask {
+  id          String            @id @default(cuid())
+  batchId     String?
+  batch       InstallationBatch? @relation(fields: [batchId], references: [id])
+  plaqueId    String
+  plaque      Plaque            @relation(fields: [plaqueId], references: [id])
+  hostId      String
+  host        Host              @relation(fields: [hostId], references: [id])
+  subscriptionId String?
+  kind        String            // INSTALL | JOIN_INSTALL | COLLECT | REPAIR | REPLACE
+  status      String            @default("PLANNED") // PLANNED | ASSIGNED | DONE_PENDING_APPROVAL | APPROVED | NOT_DONE | RESCHEDULED | CANCELLED
+  installerId String?
+  installer   User?             @relation("installer", fields: [installerId], references: [id])
+  sequence    Int               @default(0)
+  photoFileId String?
+  notes       String?
+  failReason  String?
+  doneAt      DateTime?
+  approvedById String?
+  approvedAt  DateTime?
+  createdAt   DateTime          @default(now())
+  updatedAt   DateTime          @updatedAt
+  @@index([installerId, status])
+}
+
+// ───────────────────────────── Communication ─────────────────────────────
+
+model MessageTemplate {
+  id          String   @id @default(cuid())
+  key         String   @unique
+  name        String
+  channel     String   // WHATSAPP | SMS | EMAIL | WHATSAPP_EMAIL
+  trigger     String
+  audience    String   // ADVERTISERS | HOSTS | STAFF
+  body        String
+  variables   Json?
+  status      String   @default("ACTIVE") // ACTIVE | DRAFT | DISABLED
+  isMarketing Boolean  @default(false)
+  providerApproval String @default("NOT_SUBMITTED") // APPROVED | PENDING | NOT_SUBMITTED
+  updatedAt   DateTime @updatedAt
+  createdAt   DateTime @default(now())
+}
+
+model Notification {
+  id            String   @id @default(cuid())
+  channel       String   // WHATSAPP | SMS | EMAIL
+  templateKey   String?
+  recipientType String   // ADVERTISER | HOST | STAFF | PHONE
+  recipientId   String?
+  toAddress     String
+  body          String
+  status        String   @default("QUEUED") // QUEUED | SENT | DELIVERED | READ | FAILED | SKIPPED_NO_CONSENT
+  provider      String
+  providerRef   String?
+  attempts      Int      @default(0)
+  error         String?
+  fallbackOfId  String?
+  dedupeKey     String?  @unique
+  isSandbox     Boolean  @default(true)
+  sentById      String?
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+  @@index([recipientType, recipientId])
+}
+
+// ───────────────────────────── Work queue, alerts, approvals ─────────────────────────────
+
+model Alert {
+  id         String    @id @default(cuid())
+  type       String    // NEW_HOST | NEW_ADVERTISER | BILLING_FAILURE | CANCELLATION | AI_DESIGN_PENDING | PRODUCTION_DELAY | NOT_COLLECTED | SUBSCRIBER_DROP | SYSTEM
+  severity   String    @default("INFO") // INFO | WARNING | CRITICAL
+  title      String
+  entityType String?
+  entityId   String?
+  status     String    @default("OPEN") // OPEN | ACK | CLOSED
+  assigneeId String?
+  assignee   User?     @relation("alertAssignee", fields: [assigneeId], references: [id])
+  note       String?
+  dedupeKey  String?   @unique
+  createdAt  DateTime  @default(now())
+  closedAt   DateTime?
+}
+
+model WorkTask {
+  id         String    @id @default(cuid())
+  type       String    // SUPPORT | CANCELLATION_REQUEST | DESIGN | MESSAGE_FAILURE | COLLECTION | REPAIR | OPS
+  title      String
+  details    String?
+  entityType String?
+  entityId   String?
+  status     String    @default("OPEN") // OPEN | IN_PROGRESS | DONE
+  assigneeId String?
+  assignee   User?     @relation("taskAssignee", fields: [assigneeId], references: [id])
+  createdBy  String?
+  dueAt      DateTime?
+  closeNote  String?
+  createdAt  DateTime  @default(now())
+  closedAt   DateTime?
+}
+
+model ApprovalRequest {
+  id            String    @id @default(cuid())
+  type          String    // DESIGN_TO_PRODUCTION | PAYOUT | REFUND | COMMISSION_CHANGE | INSTALL_FINAL | PLAN_PRICE_EXISTING | HOST_APPROVAL_OVERRIDE | HOST_TERMINATE_BALANCE | PRODUCTION_ORDER | BANK_REVEAL
+  title         String
+  entityType    String?
+  entityId      String?
+  payload       Json
+  status        String    @default("PENDING") // PENDING | APPROVED | REJECTED | FAILED | EXECUTED
+  requiredApprovals Int   @default(1)
+  approvals     Json      @default("[]")
+  requestedById String?
+  decidedById   String?
+  decidedAt     DateTime?
+  failureReason String?
+  note          String?
+  createdAt     DateTime  @default(now())
+  @@index([status])
+}
+
+model AuditLog {
+  id           BigInt   @id @default(autoincrement())
+  at           DateTime @default(now())
+  actorType    String   // STAFF | ADVERTISER | HOST | SYSTEM | PUBLIC
+  actorId      String?
+  actorLabel   String?
+  entityType   String
+  entityId     String
+  action       String
+  before       Json?
+  after        Json?
+  reason       String?
+  approvedById String?
+  ip           String?
+  @@index([entityType, entityId])
+  @@index([at])
+}
+
+// ───────────────────────────── Files & jobs ─────────────────────────────
+
+model StoredFile {
+  id        String   @id @default(cuid())
+  kind      String   // CARD_IMAGE | LOGO | INSTALL_PHOTO | AGREEMENT | PRODUCTION | ICON
+  mime      String
+  size      Int
+  path      String
+  isPublic  Boolean  @default(false)
+  ownerType String?
+  ownerId   String?
+  hostId    String?
+  host      Host?    @relation("hostDocs", fields: [hostId], references: [id])
+  createdById String?
+  createdAt DateTime @default(now())
+}
+
+model Job {
+  id          String    @id @default(cuid())
+  type        String
+  payload     Json
+  status      String    @default("PENDING") // PENDING | RUNNING | DONE | FAILED | DEAD
+  runAt       DateTime  @default(now())
+  attempts    Int       @default(0)
+  maxAttempts Int       @default(5)
+  lastError   String?
+  dedupeKey   String?   @unique
+  lockedAt    DateTime?
+  completedAt DateTime?
+  createdAt   DateTime  @default(now())
+  @@index([status, runAt])
+}
