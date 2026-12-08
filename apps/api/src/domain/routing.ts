@@ -99,6 +99,7 @@ async function computeDecision(code: string): Promise<RouteDecision> {
   if (route.overrideUrl && route.overrideApprovedById) {
     return { kind: 'redirect', url: route.overrideUrl, scanType: 'OVERRIDE', ctx };
   }
+  if (!sub) return { kind: 'neutral', variant: 'UNASSIGNED', scanType: 'UNASSIGNED', ctx };
   const features = (sub.plan.features ?? {}) as Record<string, boolean>;
   const card = a.advertiser.card;
   if (features.card && card && card.status === 'ACTIVE') {

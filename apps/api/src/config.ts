@@ -1,4 +1,7 @@
-import 'node:process';
+import fs from 'node:fs';
+
+// Local development convenience: load .env if present (never committed; production uses real env vars).
+if (process.env.NODE_ENV !== 'production' && fs.existsSync('.env')) process.loadEnvFile('.env');
 
 function env(name: string, fallback?: string): string {
   const v = process.env[name] ?? fallback;
@@ -36,6 +39,10 @@ export const config = {
   documentsProvider: env('DOCUMENTS_PROVIDER', 'sandbox'),
   messagingProvider: env('MESSAGING_PROVIDER', 'sandbox'),
   aiProvider: env('AI_PROVIDER', 'local'),
+  // Public sandbox inbox page showing simulated WhatsApp/SMS messages (preview/demo only; never with a real provider).
+  sandboxInbox: (process.env.SANDBOX_INBOX ?? (isProd ? 'false' : 'true')) === 'true',
+  // Preview/demo helpers (show demo staff 2FA code). Refused in production.
+  demoMode: !isProd && process.env.DEMO_MODE === 'true',
   runJobs: (process.env.RUN_JOBS ?? 'true') === 'true',
   cookieSecure: (process.env.COOKIE_SECURE ?? (isProd ? 'true' : 'false')) === 'true',
 };

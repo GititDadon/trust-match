@@ -40,7 +40,7 @@ export function billingDayFor(activation: Date): 1 | 15 {
 export async function adjustForCalendar(date: Date): Promise<Date> {
   const rule = (await getSetting('calendar.rule')) as string;
   if (rule === 'NONE') return date;
-  const weekend = (await getSetting('calendar.weekendDays')) as number[];
+  const weekend = (await getSetting('calendar.weekendDays')) as unknown as number[];
   const holidays = new Set((await prisma.holiday.findMany()).map((h) => isoDate(h.date)));
   const isOff = (d: dayjs.Dayjs) => weekend.includes(d.day()) || holidays.has(d.format('YYYY-MM-DD'));
   let d = dayjs.utc(date);

@@ -426,6 +426,7 @@ enum DraftStatus {
 model RegistrationDraft {
   id             String      @id @default(cuid())
   resumeTokenHash String     @unique
+  resumeTokenEnc String?
   hostId         String?
   host           Host?       @relation(fields: [hostId], references: [id])
   joinScanEventId String?
@@ -1114,4 +1115,24 @@ model Job {
   completedAt DateTime?
   createdAt   DateTime  @default(now())
   @@index([status, runAt])
+}
+
+// Simulated provider-side ledger used ONLY by the sandbox payment adapter (lets us test timeouts/reconciliation).
+model SandboxLedger {
+  id             String   @id @default(cuid())
+  idempotencyKey String   @unique
+  ref            String   @unique
+  token          String
+  amount         Int
+  status         String   // SUCCEEDED | DECLINED | REFUNDED
+  reason         String?
+  createdAt      DateTime @default(now())
+}
+
+model SandboxToken {
+  token     String   @id
+  cardLast4 String
+  expiry    String
+  behaviour String   // OK | DECLINE | INSUFFICIENT | TIMEOUT | FAIL_LATER
+  createdAt DateTime @default(now())
 }
