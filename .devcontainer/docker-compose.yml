@@ -1,0 +1,25 @@
+# Free preview environment for GitHub Codespaces: the app container + a private Postgres 16.
+# Nothing here is reachable publicly unless you change the forwarded port's visibility yourself.
+services:
+  app:
+    image: mcr.microsoft.com/devcontainers/javascript-node:1-22-bookworm
+    volumes:
+      - ..:/workspaces/trust-match:cached
+    command: sleep infinity
+    environment:
+      DATABASE_URL: postgresql://tm:tm@db:5432/trustmatch
+      TEST_DATABASE_URL: postgresql://tm:tm@db:5432/trustmatch_test
+    depends_on:
+      - db
+  db:
+    image: postgres:16
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: tm
+      POSTGRES_PASSWORD: tm
+      POSTGRES_DB: trustmatch
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./init-db.sql:/docker-entrypoint-initdb.d/init-db.sql:ro
+volumes:
+  pgdata:

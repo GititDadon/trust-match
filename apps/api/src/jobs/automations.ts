@@ -7,7 +7,7 @@ import { prisma } from '../db.js';
 import { enqueue, registerJob } from './queue.js';
 import { logger } from '../lib/logger.js';
 import { getSetting } from '../lib/settings.js';
-import { runDunningRetries, runMonthlyBilling } from '../domain/billing.js';
+import { reconcilePayment, runDunningRetries, runMonthlyBilling } from '../domain/billing.js';
 import { preparePayouts, prevMonth } from '../domain/payouts.js';
 import { remindAbandonedDrafts, remindHostApprovals } from '../domain/registration.js';
 import { sendInstallerLists } from '../domain/installations.js';
@@ -42,6 +42,7 @@ export const AUTOMATIONS: Automation[] = [
       return r.length;
     },
   },
+  { key: 'billing.reconcile', due: daily(5), run: () => dailyReconciliation() },
   { key: 'reminders.drafts', due: daily(11), run: () => remindAbandonedDrafts() },
   { key: 'reminders.hostApprovals', due: daily(10), run: () => remindHostApprovals() },
   { key: 'installations.lists', due: daily(16), run: () => sendInstallerLists(new Date()) },
@@ -87,6 +88,20 @@ export function startScheduler(intervalMs = 60_000) {
 export function stopScheduler() {
   if (timer) clearInterval(timer);
   timer = null;
+}
+
+/** Daily reconciliation with the payment provider: payments stuck in PENDING/UNKNOWN for over an hour are resolved
+ *  from the provider's record (never by retrying blindly), and anything still unresolved raises an alert. */
+export async function dailyReconciliation() {
+  const stuck = await prisma.payment.findMany({ where: { status: { in: ['PENDING', 'UNKNOWN'] }, updatedAt: { lt: new Date(Date.now() - 3600_000) } }, select: { id: true } });
+  const out: Record<string, number> = {};
+  for (const p of stuck) {
+    const r = await reconcilePayment(p.id).catch(() => 'ERROR' as const);
+    out[r] = (out[r] ?? 0) + 1;
+  }
+  const unresolved = (out.NOT_FOUND ?? 0) + (out.ERROR ?? 0);
+  if (unresolved) await raiseAlert({ type: 'BILLING_FAILURE', severity: 'WARNING', title: `${unresolved} תשלומים לא הוסדרו בהתאמה היומית מול ספק הסליקה`, dedupeKey: `reconcile-${new Date().toISOString().slice(0, 10)}` });
+  return out;
 }
 
 /** Daily QR health check: every route's status must agree with its subscription / physical state. */

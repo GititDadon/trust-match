@@ -1,0 +1,27 @@
+# CLAUDE.md – הנחיות עבודה בריפו
+
+## מקורות אמת
+- אפיון עיקרי: `QR_PRODUCT_SPEC.md` (תקציר עבודה); משלים והדמיות: PDF האפיון (90 עמ'). אצל הלקוח, לא בריפו.
+- מיפוי דרישות וסטטוס: `docs/REQUIREMENTS.md`. החלטות פתוחות: `docs/OPEN_DECISIONS.md` – **אין לקבע אותן בקוד**; פרמטר/adapter בלבד.
+
+## כללים
+- אין חיובים, הודעות, מסמכים או פריסה אמיתיים ללא אישור הלקוח. ספקים מדומים מסומנים ככאלה (`/healthz`, פס Sandbox).
+- סודות ו-`.env` לא נכנסים ל-Git. `apps/api/.env.example` הוא התבנית.
+- אכיפת הרשאות בשרת בלבד (`requirePerm` / בעלות לפי session). ה-UI אינו שכבת אבטחה.
+- כסף באגורות (Int). כל מעבר סטטוס דרך `domain/state.ts`. כל פעולה רגישה → `audit()`; פעולות כספיות/ייצור/התקנה סופית → `requestApproval()`.
+- אזור המארח מחזיר רק את `HostPortalDTO` (בדיקת חוזה ב-`test/security.test.ts`).
+- אין להחליש בדיקות כדי שיעברו.
+
+## פקודות
+```bash
+pnpm install
+bash scripts/preview-setup.sh && bash scripts/preview-start.sh   # סביבת דמו מקומית על :4000
+pnpm --filter api test           # בדיקות (מסד *_test בלבד)
+pnpm -r typecheck
+pnpm --filter web build
+pnpm --filter web dev            # Vite על :5173 עם proxy ל-API
+BASE=http://localhost:4000 node scripts/ui-smoke.cjs
+```
+
+## מבנה
+ראו `docs/ARCHITECTURE.md`. שינוי סכמה: `pnpm exec prisma migrate dev --name <name>` ב-`apps/api`.

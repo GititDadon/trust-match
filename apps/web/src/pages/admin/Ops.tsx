@@ -89,7 +89,10 @@ export function PlaqueDetail() {
         <Card className="text-center">
           <img src={`/api/admin/plaques/${id}/qr.svg`} alt="QR" className="w-full max-w-56 mx-auto bg-white rounded-xl border border-sand-200 p-2" />
           <div className="ltr text-xs text-navy-500 break-all mt-3">{url}</div>
-          <a className="inline-flex mt-3 text-sm text-teal-700 underline" href={`/api/admin/plaques/${id}/qr.svg?download=1`}>הורדת SVG לדפוס</a>
+          <div className="flex justify-center gap-4 mt-3 text-sm">
+            <a className="text-teal-700 underline" href={`/api/admin/plaques/${id}/qr.svg?download=1`}>הורדת SVG לדפוס</a>
+            {r?.code && <a className="text-teal-700 underline" href={`/q/${r.code}`} target="_blank" rel="noreferrer">בדיקת סריקה ↗</a>}
+          </div>
           <div className="grid grid-cols-2 gap-2 mt-4 text-sm"><div className="bg-sand-50 rounded-xl p-2"><div className="text-navy-400 text-xs">סריקות 30 יום</div><div className="font-semibold num">{num(scans30)}</div></div><div className="bg-sand-50 rounded-xl p-2"><div className="text-navy-400 text-xs">סריקה אחרונה</div><div className="font-medium text-xs">{dateTime(lastScanAt)}</div></div></div>
         </Card>
         <div className="grid gap-5">

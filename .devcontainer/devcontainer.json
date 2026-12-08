@@ -1,0 +1,18 @@
+{
+  "name": "Trust Match – Preview (Sandbox)",
+  "dockerComposeFile": "docker-compose.yml",
+  "service": "app",
+  "workspaceFolder": "/workspaces/trust-match",
+  "shutdownAction": "stopCompose",
+  "hostRequirements": { "cpus": 2, "memory": "4gb" },
+  "postCreateCommand": "bash scripts/preview-setup.sh",
+  "postStartCommand": "bash scripts/preview-start.sh",
+  "forwardPorts": [4000],
+  "portsAttributes": {
+    "4000": { "label": "Trust Match", "onAutoForward": "openBrowser" }
+  },
+  "customizations": {
+    "vscode": { "extensions": ["Prisma.prisma", "bradlc.vscode-tailwindcss"] },
+    "codespaces": { "openFiles": ["docs/PREVIEW.md"] }
+  }
+}

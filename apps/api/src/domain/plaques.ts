@@ -69,7 +69,10 @@ export async function assignPlaque(db: Tx, plaqueId: string, advertiserId: strin
   });
   const sub = subscriptionId ? await db.subscription.findUnique({ where: { id: subscriptionId } }) : null;
   const target = sub?.status === 'ACTIVE' && p.physicalStatus === 'INSTALLED' ? 'ACTIVE' : 'ASSIGNED_PENDING';
-  await transitionRoute(db, plaqueId, target, actor, 'שיוך למפרסם');
+  // Reassigning an already-installed plaque to an active subscription passes through ASSIGNED_PENDING so every step stays a legal, audited transition.
+  const cur = (await db.qrRoute.findUniqueOrThrow({ where: { plaqueId } })).status;
+  if (cur !== 'ASSIGNED_PENDING') await transitionRoute(db, plaqueId, 'ASSIGNED_PENDING', actor, 'שיוך למפרסם');
+  if (target === 'ACTIVE') await transitionRoute(db, plaqueId, 'ACTIVE', actor, 'שיוך מחדש לגלופה מותקנת ומנוי פעיל');
   if (['IN_STOCK', 'RECEIVED'].includes(p.physicalStatus)) await transitionPhysical(db, plaqueId, 'RESERVED', actor, 'שוריינה למפרסם');
   await notifyRouteChange(db, p.code);
   await audit(db, actor, 'PlaqueAssignment', a.id, 'assignment.start', { after: { plaqueId, advertiserId, hostId, subscriptionId } });
