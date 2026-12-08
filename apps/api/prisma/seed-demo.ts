@@ -4,6 +4,8 @@ import { prisma } from '../src/db.js';
 import { createPlaque } from '../src/domain/plaques.js';
 import { SYSTEM } from '../src/lib/audit.js';
 import { drainJobs } from '../src/jobs/queue.js';
+import { assignInstaller } from '../src/domain/installations.js';
+import { requestCommissionChange } from '../src/domain/hosts.js';
 import { flushEvents, recordScan, recordVisit, recordClick, refreshDailyAggregate } from '../src/domain/events.js';
 import { staffActor, onboardHost, registerAdvertiser, hostResponds, payJoinFee, installForAdvertiser } from '../src/dev/scenario.js';
 import { DEMO_DOMAIN } from './seed.js';
@@ -62,12 +64,21 @@ export async function seedDemoData() {
   }
   await drainJobs(500);
 
+  // Installer app demo: the pending installation is assigned to the demo installer.
+  const openTasks = await prisma.installationTask.findMany({ where: { status: 'PLANNED' }, select: { id: true } });
+  if (openTasks.length) {
+    await assignInstaller(openTasks.map((t) => t.id), installer.id!, admin);
+  }
+  // Approval-queue demo: a commission change requested by ops, waiting for a second person (four-eyes).
+  const ops = await staffActor(`ops@${DEMO_DOMAIN}`).catch(() => null);
+  await requestCommissionChange(hosts[1]!.id, 0.32, new Date(), 'הסכם מעודכן עם בית הקפה (דמו)', ops ?? admin).catch((e) => console.warn('commission demo skipped:', e.message));
+
   // Activity for the last 30 days on active plaques (through the same event pipeline as real scans).
   const active = await prisma.plaqueAssignment.findMany({ where: { endedAt: null, subscription: { status: 'ACTIVE' } }, include: { plaque: true, advertiser: { include: { card: true } } } });
   for (const a of active) {
     const n = 20 + Math.floor(Math.random() * 25);
     for (let i = 0; i < n; i++) {
-      await recordScan({ plaqueId: a.plaqueId, plaqueCode: a.plaque.code, assignmentId: a.id, hostId: a.hostId, advertiserId: a.advertiserId, type: 'CARD' }, `10.0.${i}.${n}`, 'Mozilla/5.0 (iPhone) demo');
+      await recordScan({ plaqueId: a.plaqueId, plaqueCode: a.plaque.code, assignmentId: a.id, hostId: a.hostId, advertiserId: a.advertiserId, type: a.advertiser.card ? 'REDIRECT_CARD' : 'REDIRECT_WHATSAPP' }, `10.0.${i}.${n}`, 'Mozilla/5.0 (iPhone) demo');
       if (a.advertiser.card && i % 2 === 0) {
         await recordVisit({ cardId: a.advertiser.card.id, advertiserId: a.advertiserId, source: 'PLAQUE', referrer: null }, `10.0.${i}.${n}`, 'Mozilla/5.0 (iPhone) demo');
         if (i % 4 === 0) await recordClick({ cardId: a.advertiser.card.id, advertiserId: a.advertiserId, channel: i % 8 === 0 ? 'PHONE' : 'WHATSAPP', source: 'PLAQUE' }, 'Mozilla/5.0 (iPhone) demo');

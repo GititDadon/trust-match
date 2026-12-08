@@ -277,7 +277,8 @@ adminPeople.get('/advertisers/:id', requirePerm('advertisers.read'), ah(async (r
     prisma.notification.findMany({ where: { recipientType: 'ADVERTISER', recipientId: a.id }, orderBy: { createdAt: 'desc' }, take: 50 }),
     plaqueTracking(a.id), advertiserStats(a.id, 30),
   ]);
-  res.json({ advertiser: a, payments, notifications, tracking, stats, home: await advertiserHome(a.id).catch(() => null) });
+  const advertiser = { ...a, subscriptions: a.subscriptions.map(({ paymentToken, ...sub }) => ({ ...sub, hasPaymentMethod: !!paymentToken })) };
+  res.json({ advertiser, payments, notifications, tracking, stats, home: await advertiserHome(a.id).catch(() => null) });
 }));
 
 adminPeople.put('/advertisers/:id', requirePerm('advertisers.write'), ah(async (req, res) => {

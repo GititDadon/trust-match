@@ -128,11 +128,19 @@ adminOps.post('/plaques/:id/schedule', requirePerm('installations.write'), ah(as
 
 // ───────────── Inventory & production ─────────────
 adminOps.get('/inventory', requirePerm('plaques.read'), ah(async (_req, res) => {
-  const [summary, orders] = await Promise.all([inventorySummary(), prisma.productionOrder.findMany({ orderBy: { createdAt: 'desc' }, take: 100, include: { _count: { select: { plaques: true } } } })]);
-  res.json({ ...summary, orders: orders.map((o) => ({ ...o, items: safeJson(o.notes) })) });
+  const [summary, orders, cats] = await Promise.all([
+    inventorySummary(),
+    prisma.productionOrder.findMany({ orderBy: { createdAt: 'desc' }, take: 100, include: { _count: { select: { plaques: true } } } }),
+    prisma.category.findMany({ select: { id: true, name: true } }),
+  ]);
+  const name = (id: string) => cats.find((c) => c.id === id)?.name ?? id;
+  res.json({
+    ...summary,
+    orders: orders.map((o) => ({ ...o, items: Object.entries(safeJson(o.notes) as Record<string, number>).map(([categoryId, qty]) => ({ categoryId, name: name(categoryId), qty })) })),
+  });
 }));
 function safeJson(s: string | null) {
-  try { return s ? JSON.parse(s) : []; } catch { return []; }
+  try { return s ? JSON.parse(s) : {}; } catch { return {}; }
 }
 adminOps.post('/production-orders', requirePerm('plaques.write'), ah(async (req, res) => {
   const b = parse(z.object({ items: z.array(z.object({ categoryId: z.string(), qty: z.number().int().min(1).max(1000) })).min(1) }), req.body);

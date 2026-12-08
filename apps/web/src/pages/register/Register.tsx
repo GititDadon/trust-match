@@ -1,0 +1,572 @@
+// Advertiser registration wizard — the 13 join screens (spec "מסכי הצטרפות"). State lives on the server draft,
+// so the flow can be resumed from any device via the personal resume link.
+import { useEffect, useMemo, useState, type ReactNode } from 'react';
+import { useNavigate, useParams } from 'react-router-dom';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { api, ApiError } from '../../lib/api';
+import { ils, date } from '../../lib/format';
+import { useIsSandbox } from '../../lib/env';
+import { Button, Card, Checkbox, ErrorBox, Field, IconSvg, Input, Loading, Logo, Notice, SandboxRibbon, Textarea, cx, useToast } from '../../ui/kit';
+import { CardPreview, PlaqueBoard, TEMPLATES, type CardData, type CardTemplate } from '../../ui/brand';
+
+type Screen = 'landing' | 'category' | 'other' | 'details' | 'verify' | 'plan' | 'mockup' | 'questionnaire' | 'image' | 'card' | 'summary';
+interface Draft {
+  step: string; status: string; host: { name: string } | null; category: { id: string; name: string; icon: string; defaultTemplate: string } | null; otherText: string | null;
+  details: { fullName: string | null; businessName: string | null; phone: string | null; whatsapp: string | null; email: string | null; phoneVerified: boolean; contactConsent: boolean };
+  planId: string | null; plan: { id: string; code: string; name: string; features: Record<string, boolean> } | null; priceMonthly: number | null; joinFee: number | null;
+  answers: Record<string, any> | null; card: CardData | null; template: CardTemplate; imageKind: string; imageFileId: string | null; cardApproved: boolean;
+  plans: { id: string; code: string; name: string; description: string; monthlyPrice: number; joinFee: number; features: Record<string, boolean>; highlights: string[] }[];
+  approval: { status: string; sentAt: string } | null; agreement: { version: string; title: string; body: string } | null;
+  payment: { status: string; failureReason: string | null } | null; completion: { advCode: string; subscriptionStatus: string; expectedInstallDate: string | null } | null;
+  settings: { requireEmail: boolean };
+}
+const ORDER_BASIC: Screen[] = ['landing', 'category', 'details', 'verify', 'plan', 'mockup', 'summary'];
+const ORDER_PLUS: Screen[] = ['landing', 'category', 'details', 'verify', 'plan', 'mockup', 'questionnaire', 'image', 'card', 'summary'];
+const stepToScreen: Record<string, Screen> = { landing: 'landing', details: 'details', new_category: 'details', plan: 'plan', mockup: 'mockup', questionnaire: 'questionnaire', image: 'image', card: 'card', submit: 'summary' };
+
+export default function Register() {
+  const { token } = useParams();
+  const nav = useNavigate();
+  useEffect(() => {
+    if (token) return;
+    api.post<{ token: string }>('/api/register/start').then((r) => nav(`/register/${r.token}`, { replace: true }));
+  }, [token, nav]);
+  if (!token) return <Shell><Loading /></Shell>;
+  return <Wizard token={token} />;
+}
+
+function Wizard({ token }: { token: string }) {
+  const qc = useQueryClient();
+  const q = useQuery({ queryKey: ['draft', token], queryFn: () => api.get<Draft>(`/api/register/${token}`), retry: false });
+  const [screen, setScreen] = useState<Screen | null>(null);
+  const d = q.data;
+  useEffect(() => {
+    if (d && !screen) setScreen(d.details.phone && !d.details.phoneVerified && d.step === 'details' && d.details.fullName ? 'verify' : stepToScreen[d.step] ?? 'landing');
+  }, [d, screen]);
+  useEffect(() => {
+    if (screen) api.post(`/api/register/${token}/step`, { step: screen }).catch(() => undefined);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }, [screen, token]);
+
+  if (q.isLoading) return <Shell><Loading /></Shell>;
+  if (q.error) return <Shell><Card><ErrorBox error={q.error} /><p className="text-sm text-navy-500 mt-3">ייתכן שהקישור אינו תקין. ניתן להתחיל הרשמה חדשה דרך סריקת קוד ההצטרפות בבית העסק.</p></Card></Shell>;
+  if (!d || !screen) return <Shell><Loading /></Shell>;
+  const set = (v: Draft) => qc.setQueryData(['draft', token], v);
+  const refresh = () => qc.invalidateQueries({ queryKey: ['draft', token] });
+
+  // Server-driven states after submission
+  if (d.status === 'PENDING_HOST') return <Shell host={d.host?.name}><PendingHost d={d} token={token} onChange={set} /></Shell>;
+  if (d.status === 'HOST_REJECTED') return <Shell host={d.host?.name}><Rejected /></Shell>;
+  if (d.status === 'HOST_APPROVED' || d.status === 'PAYMENT_FAILED') return <Shell host={d.host?.name} step={[11, 12]}><Payment d={d} token={token} /></Shell>;
+  if (d.status === 'COMPLETED') return <Shell host={d.host?.name}><Done d={d} /></Shell>;
+
+  const order = d.plan?.features.card ? ORDER_PLUS : ORDER_BASIC;
+  const idx = Math.max(0, order.indexOf(screen === 'other' ? 'category' : screen));
+  const go = (s: Screen) => setScreen(s);
+  const next = () => setScreen(order[Math.min(order.length - 1, idx + 1)]!);
+  const back = idx > 0 ? () => setScreen(order[idx - 1]!) : undefined;
+  const props = { d, token, set, refresh, go, next, back };
+
+  return (
+    <Shell host={d.host?.name} step={[idx + 1, order.length + 2]}>
+      {screen === 'landing' && <Landing {...props} />}
+      {screen === 'category' && <Category {...props} />}
+      {screen === 'other' && <Other {...props} />}
+      {screen === 'details' && <Details {...props} />}
+      {screen === 'verify' && <Verify {...props} />}
+      {screen === 'plan' && <Plan {...props} />}
+      {screen === 'mockup' && <Mockup {...props} />}
+      {screen === 'questionnaire' && <Questionnaire {...props} />}
+      {screen === 'image' && <ImageStep {...props} />}
+      {screen === 'card' && <CardStep {...props} />}
+      {screen === 'summary' && <Summary {...props} />}
+    </Shell>
+  );
+}
+type P = { d: Draft; token: string; set: (d: Draft) => void; refresh: () => void; go: (s: Screen) => void; next: () => void; back?: () => void };
+
+function Shell({ children, host, step }: { children: ReactNode; host?: string | null; step?: [number, number] }) {
+  const sandbox = useIsSandbox();
+  return (
+    <div className="min-h-dvh bg-sand-100">
+      {sandbox && <SandboxRibbon />}
+      <header className="bg-navy-800 text-white">
+        <div className="max-w-xl mx-auto px-5 py-4 flex items-center justify-between">
+          <Logo light />
+          {host && <span className="text-xs text-white/70 truncate max-w-[50%]">דרך {host}</span>}
+        </div>
+        {step && (
+          <div className="max-w-xl mx-auto px-5 pb-3">
+            <div className="h-1.5 bg-white/10 rounded-full overflow-hidden"><div className="h-full bg-teal-500 rounded-full transition-all duration-500" style={{ width: `${(step[0] / step[1]) * 100}%` }} /></div>
+          </div>
+        )}
+      </header>
+      <main className="max-w-xl mx-auto px-5 py-6 sm:py-10 rise" key={step?.[0]}>{children}</main>
+    </div>
+  );
+}
+
+function Title({ children, sub }: { children: ReactNode; sub?: ReactNode }) {
+  return <div className="mb-6"><h1 className="text-[26px] leading-tight font-semibold tracking-tight">{children}</h1>{sub && <p className="text-navy-500 mt-2 leading-7">{sub}</p>}</div>;
+}
+function Nav({ back, children }: { back?: () => void; children: ReactNode }) {
+  return (
+    <div className="sticky bottom-0 -mx-5 px-5 py-4 mt-8 bg-gradient-to-t from-sand-100 via-sand-100 to-transparent flex gap-3 items-center">
+      <div className="flex-1 grid">{children}</div>
+      {back && <Button variant="ghost" onClick={back}>חזרה</Button>}
+    </div>
+  );
+}
+
+// 1 ─ Landing
+function Landing({ d, next }: P) {
+  return (
+    <div>
+      <div className="rounded-3xl bg-navy-800 text-white p-6 sm:p-8 relative overflow-hidden">
+        <div className="absolute -left-16 -top-16 size-56 rounded-full bg-teal-500/20 blur-2xl" />
+        <div className="text-teal-300 text-sm font-medium mb-2">רשת ההמלצות של העסקים השכונתיים</div>
+        <h1 className="text-[28px] leading-tight font-semibold">{d.host ? <>להיות בעל המקצוע המומלץ של <span className="text-teal-300">{d.host.name}</span></> : 'להיות בעל המקצוע המומלץ בשכונה'}</h1>
+        <p className="text-white/75 mt-3 leading-7">גלופה ממותגת עם קוד QR מוצבת בבית העסק. לקוחות סורקים ומגיעים ישירות אליך – לוואטסאפ או לכרטיס ביקור דיגיטלי.</p>
+      </div>
+      <div className="grid gap-3 mt-6">
+        {[
+          ['בוחרים תחום ומסלול', 'מסלול בסיס – פנייה ישירה בוואטסאפ, או פלוס – כרטיס ביקור דיגיטלי.'],
+          ['בית העסק מאשר', 'המארח מקבל בקשה ומאשר את הצטרפותך. רק אחרי האישור משלמים דמי הצטרפות.'],
+          ['מתקינים ומתחילים', 'הגלופה מותקנת בסבב ההתקנות הקרוב. החיוב החודשי מתחיל רק אחרי ההתקנה.'],
+        ].map(([t, s], i) => (
+          <Card key={i} className="flex gap-4 items-start">
+            <div className="size-9 shrink-0 rounded-xl bg-teal-600/10 text-teal-700 grid place-items-center font-semibold num">{i + 1}</div>
+            <div><div className="font-medium">{t}</div><div className="text-sm text-navy-500 mt-0.5 leading-6">{s}</div></div>
+          </Card>
+        ))}
+      </div>
+      {!d.host && <Notice tone="amber" className="mt-4" title="לא זוהה בית עסק מארח">אפשר להמשיך בהרשמה – נציג ישייך אותך לבית עסק מתאים לפני שליחת הבקשה.</Notice>}
+      <Nav><Button size="lg" onClick={next}>בואו נתחיל</Button></Nav>
+    </div>
+  );
+}
+
+// 2 ─ Category
+function Category({ d, token, set, go }: P) {
+  const cat = useQuery({ queryKey: ['catalog'], queryFn: () => api.get<{ id: string; name: string; synonyms: string[]; icon: string }[]>('/api/register/catalog') });
+  const [s, setS] = useState('');
+  const toast = useToast();
+  const pick = useMutation({ mutationFn: (id: string) => api.post<Draft>(`/api/register/${token}/category`, { categoryId: id }), onSuccess: (v) => { set(v); go('details'); }, onError: toast.err });
+  const list = useMemo(() => {
+    const t = s.trim();
+    if (!t) return cat.data ?? [];
+    return (cat.data ?? []).filter((c) => c.name.includes(t) || c.synonyms.some((x) => x.includes(t)));
+  }, [cat.data, s]);
+  return (
+    <div>
+      <Title sub="בחרו את התחום שבו אתם עוסקים. כך יופיע על הגלופה.">מה תחום העיסוק שלך?</Title>
+      <Input placeholder="חיפוש: עורך דין, חשמלאי, מאמן כושר…" value={s} onChange={(e) => setS(e.target.value)} className="mb-4 h-12" />
+      {cat.isLoading ? <Loading /> : (
+        <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
+          {list.map((c) => (
+            <button key={c.id} onClick={() => pick.mutate(c.id)} disabled={pick.isPending}
+              className={cx('bg-white rounded-2xl border p-4 text-center transition hover:shadow-card hover:border-teal-500/40', d.category?.id === c.id ? 'border-teal-500 ring-4 ring-teal-500/10' : 'border-sand-200')}>
+              <IconSvg svg={c.icon} className="size-10 text-navy-700 mx-auto" />
+              <div className="mt-2 text-sm font-medium">{c.name}</div>
+            </button>
+          ))}
+          <button onClick={() => go('other')} className="rounded-2xl border border-dashed border-navy-200 p-4 text-center hover:bg-white transition">
+            <div className="size-10 mx-auto grid place-items-center text-2xl text-navy-400">+</div>
+            <div className="mt-2 text-sm font-medium text-navy-600">תחום אחר</div>
+          </button>
+        </div>
+      )}
+      {!list.length && !cat.isLoading && <Notice tone="sand" className="mt-4">לא מצאנו תחום תואם. אפשר לבחור "תחום אחר" ולתאר אותו במילים שלך.</Notice>}
+    </div>
+  );
+}
+
+// 2b ─ Other (AI classification)
+function Other({ d, token, set, go }: P) {
+  const [text, setText] = useState(d.otherText ?? '');
+  const [res, setRes] = useState<any>(null);
+  const toast = useToast();
+  const send = useMutation({
+    mutationFn: () => api.post<{ result: any; category?: any }>(`/api/register/${token}/other`, { text }),
+    onSuccess: async (r) => {
+      if (r.result.status === 'MATCHED' || r.result.status === 'CREATED') {
+        set(await api.get<Draft>(`/api/register/${token}`));
+      }
+      setRes(r.result);
+    },
+    onError: toast.err,
+  });
+  const resolve = useMutation({ mutationFn: (b: { categoryId?: string; createNew?: string }) => api.post<Draft>(`/api/register/${token}/similar`, b), onSuccess: (v) => { set(v); go('details'); }, onError: toast.err });
+  const r = res;
+  return (
+    <div>
+      <Title sub="תארו בכמה מילים במה אתם עוסקים. נמצא את התחום המתאים או ניצור עבורכם תחום חדש.">ספרו לנו על התחום שלכם</Title>
+      <Field label="תחום העיסוק" hint="לדוגמה: מאלף כלבים, יועצת שינה לתינוקות">
+        <Input value={text} maxLength={80} onChange={(e) => setText(e.target.value)} className="h-12" />
+      </Field>
+      {!r && <Nav back={() => go('category')}><Button size="lg" disabled={text.trim().length < 2} loading={send.isPending} onClick={() => send.mutate()}>המשך</Button></Nav>}
+      {r?.status === 'MATCHED' && (
+        <ResultCard icon={d.category?.icon} title={`מצאנו: ${r.name}`} text="התחום שתיארתם קיים במערכת. נמשיך איתו.">
+          <Button size="lg" onClick={() => go('details')}>מצוין, המשך</Button>
+        </ResultCard>
+      )}
+      {r?.status === 'CREATED' && (
+        <ResultCard icon={d.category?.icon} title={`יצרנו עבורך תחום: ${r.name}`} text="העיצוב הסופי של הגלופה יאושר על ידי הצוות שלנו לפני הייצור. אפשר להמשיך בהרשמה כרגיל.">
+          <Button size="lg" onClick={() => go('details')}>המשך</Button>
+        </ResultCard>
+      )}
+      {r?.status === 'SIMILAR' && (
+        <Card className="mt-6">
+          <div className="font-medium mb-3">האם התכוונתם לאחד מאלה?</div>
+          <div className="grid gap-2">
+            {r.candidates.map((c: any) => <Button key={c.id} variant="secondary" onClick={() => resolve.mutate({ categoryId: c.id })}>{c.name}</Button>)}
+            <Button variant="ghost" onClick={() => resolve.mutate({ createNew: r.proposedName })}>לא, זה תחום אחר: {r.proposedName}</Button>
+          </div>
+        </Card>
+      )}
+      {r?.status === 'UNCLEAR' && (
+        <Card className="mt-6">
+          <div className="font-medium mb-1">לא הצלחנו להבין את התחום</div>
+          <p className="text-sm text-navy-500 mb-3">נסו לנסח אחרת, או בחרו אחד מהתחומים הבאים:</p>
+          <div className="flex flex-wrap gap-2">{r.suggestions.map((c: any) => <Button key={c.id} size="sm" variant="secondary" onClick={() => resolve.mutate({ categoryId: c.id })}>{c.name}</Button>)}</div>
+          <Button variant="ghost" className="mt-3" onClick={() => setRes(null)}>לנסח מחדש</Button>
+        </Card>
+      )}
+      {r?.status === 'BLOCKED' && (
+        <Notice tone="red" className="mt-6" title="לא ניתן להצטרף עם תחום זה">התחום שתיארתם אינו מתאים לרשת. לשאלות ניתן לפנות לשירות.<div className="mt-2"><Button size="sm" variant="secondary" onClick={() => setRes(null)}>לנסות שוב</Button></div></Notice>
+      )}
+    </div>
+  );
+}
+function ResultCard({ icon, title, text, children }: { icon?: string | null; title: string; text: string; children: ReactNode }) {
+  return (
+    <Card className="mt-6 text-center rise">
+      <div className="mx-auto size-16 rounded-2xl bg-sand-100 grid place-items-center text-navy-700"><IconSvg svg={icon} className="size-10" /></div>
+      <div className="font-semibold text-lg mt-3">{title}</div>
+      <p className="text-sm text-navy-500 mt-1 mb-5">{text}</p>
+      <div className="grid">{children}</div>
+    </Card>
+  );
+}
+
+// 3 ─ Details
+function Details({ d, token, set, go, back }: P) {
+  const [f, setF] = useState({ fullName: d.details.fullName ?? '', businessName: d.details.businessName ?? '', phone: d.details.phone?.replace('+972', '0') ?? '', sameWhatsapp: !d.details.whatsapp || d.details.whatsapp === d.details.phone, whatsapp: d.details.whatsapp?.replace('+972', '0') ?? '', email: d.details.email ?? '', contactConsent: d.details.contactConsent });
+  const [err, setErr] = useState<Record<string, string>>({});
+  const [existing, setExisting] = useState(false);
+  const save = useMutation({
+    mutationFn: () => api.post<{ existingAccount: boolean; view?: Draft }>(`/api/register/${token}/details`, { ...f, whatsapp: f.sameWhatsapp ? undefined : f.whatsapp, email: f.email || undefined }),
+    onSuccess: (r) => {
+      if (r.existingAccount) return setExisting(true);
+      set(r.view!);
+      go(r.view!.details.phoneVerified ? 'plan' : 'verify');
+    },
+    onError: (e) => { if (e instanceof ApiError && e.details?.field) setErr({ [e.details.field]: e.message }); else setErr({ _: e instanceof ApiError ? e.message : 'שגיאה' }); },
+  });
+  const u = (k: keyof typeof f) => (e: { target: { value: string } }) => setF({ ...f, [k]: e.target.value });
+  return (
+    <div>
+      <Title sub={d.category ? <span className="inline-flex items-center gap-2"><IconSvg svg={d.category.icon} className="size-5" /> {d.category.name}</span> : undefined}>הפרטים שלך</Title>
+      {existing ? (
+        <Notice tone="amber" title="המספר כבר רשום במערכת">נראה שכבר יש לך חשבון פעיל. ניתן להתחבר לאזור האישי עם קוד חד-פעמי.<div className="mt-3"><a href="/login" className="font-medium underline">כניסה לאזור האישי</a></div></Notice>
+      ) : (
+        <div className="grid gap-4">
+          <Field label="שם מלא" required error={err.fullName}><Input value={f.fullName} onChange={u('fullName')} autoComplete="name" /></Field>
+          <Field label="שם העסק" required error={err.businessName}><Input value={f.businessName} onChange={u('businessName')} autoComplete="organization" /></Field>
+          <Field label="טלפון נייד" required error={err.phone} hint="נשלח קוד אימות למספר זה"><Input value={f.phone} onChange={u('phone')} inputMode="tel" autoComplete="tel" className="ltr text-right" /></Field>
+          <Checkbox checked={f.sameWhatsapp} onChange={(v) => setF({ ...f, sameWhatsapp: v })}>זה גם מספר הוואטסאפ שאליו יגיעו הפניות</Checkbox>
+          {!f.sameWhatsapp && <Field label="מספר וואטסאפ" error={err.whatsapp}><Input value={f.whatsapp} onChange={u('whatsapp')} inputMode="tel" className="ltr text-right" /></Field>}
+          <Field label="דוא״ל" required={d.settings.requireEmail} error={err.email}><Input value={f.email} onChange={u('email')} type="email" autoComplete="email" className="ltr text-right" /></Field>
+          <Checkbox checked={f.contactConsent} onChange={(v) => setF({ ...f, contactConsent: v })}>אני מסכים/ה לקבל עדכונים ותזכורות מ-Trust Match (ניתן לבטל בכל עת)</Checkbox>
+          {err._ && <ErrorBox error={new ApiError(400, '', err._)} />}
+        </div>
+      )}
+      <Nav back={back}>{!existing && <Button size="lg" loading={save.isPending} onClick={() => { setErr({}); save.mutate(); }}>המשך</Button>}</Nav>
+    </div>
+  );
+}
+
+// 4 ─ OTP
+function Verify({ d, token, set, go }: P) {
+  const sandbox = useIsSandbox();
+  const [code, setCode] = useState('');
+  const [wait, setWait] = useState(0);
+  const toast = useToast();
+  const send = useMutation({ mutationFn: () => api.post<{ resendSeconds: number }>(`/api/register/${token}/otp/send`), onSuccess: (r) => setWait(r.resendSeconds ?? 45), onError: toast.err });
+  const verify = useMutation({ mutationFn: () => api.post<Draft>(`/api/register/${token}/otp/verify`, { code }), onSuccess: (v) => { set(v); go('plan'); }, onError: toast.err });
+  useEffect(() => { send.mutate(); /* eslint-disable-next-line */ }, []);
+  useEffect(() => { if (wait > 0) { const t = setTimeout(() => setWait(wait - 1), 1000); return () => clearTimeout(t); } }, [wait]);
+  return (
+    <div>
+      <Title sub={<>שלחנו קוד בן 6 ספרות למספר <span className="num font-medium">{d.details.phone?.replace('+972', '0')}</span></>}>אימות מספר הטלפון</Title>
+      <Input value={code} onChange={(e) => setCode(e.target.value.replace(/\D/g, '').slice(0, 6))} inputMode="numeric" autoComplete="one-time-code" placeholder="••••••" className="h-14 text-center text-2xl tracking-[0.5em] num" />
+      <div className="flex items-center justify-between mt-3 text-sm">
+        <button className="text-teal-700 disabled:text-navy-300" disabled={wait > 0 || send.isPending} onClick={() => send.mutate()}>{wait > 0 ? `שליחה חוזרת בעוד ${wait} שניות` : 'שליחת קוד חדש'}</button>
+        <button className="text-navy-400" onClick={() => go('details')}>שינוי מספר</button>
+      </div>
+      {sandbox && <Notice tone="amber" className="mt-5" title="סביבת בדיקה">הודעות אינן נשלחות באמת. את הקוד אפשר לראות ב<a className="underline font-medium" href={`/sandbox/inbox?phone=${encodeURIComponent(d.details.phone ?? '')}`} target="_blank">תיבת ההודעות של סביבת הבדיקה</a>.</Notice>}
+      <Nav back={() => go('details')}><Button size="lg" disabled={code.length < 6} loading={verify.isPending} onClick={() => verify.mutate()}>אימות והמשך</Button></Nav>
+    </div>
+  );
+}
+
+// 5 ─ Plan
+function Plan({ d, token, set, next, back }: P) {
+  const toast = useToast();
+  const [sel, setSel] = useState(d.planId);
+  const save = useMutation({ mutationFn: () => api.post<Draft>(`/api/register/${token}/plan`, { planId: sel }), onSuccess: (v) => { set(v); next(); }, onError: toast.err });
+  return (
+    <div>
+      <Title sub="המחיר שמוצג כאן הוא המחיר שיחול עליך. דמי ההצטרפות נגבים רק לאחר אישור בית העסק.">בחירת מסלול</Title>
+      <div className="grid gap-3">
+        {d.plans.map((p) => (
+          <button key={p.id} onClick={() => setSel(p.id)} className={cx('text-right bg-white rounded-2xl border-2 p-5 transition relative', sel === p.id ? 'border-teal-600 shadow-card' : 'border-sand-200 hover:border-navy-200')}>
+            {p.code === 'PLUS' && <span className="absolute -top-3 left-4 bg-teal-600 text-white text-xs px-2.5 py-1 rounded-full">הכי משתלם</span>}
+            <div className="flex items-start justify-between gap-3">
+              <div><div className="font-semibold text-lg">{p.name}</div><div className="text-sm text-navy-500">{p.description}</div></div>
+              <div className="text-left"><div className="text-2xl font-semibold num">{ils(p.monthlyPrice)}</div><div className="text-xs text-navy-400">לחודש</div></div>
+            </div>
+            <ul className="mt-4 grid gap-1.5 text-sm text-navy-600">
+              {p.highlights?.map((h) => <li key={h} className="flex gap-2"><span className="text-teal-600">✓</span>{h}</li>)}
+            </ul>
+            <div className="mt-4 pt-3 border-t border-sand-200 text-xs text-navy-400">דמי הצטרפות חד-פעמיים: <span className="num">{ils(p.joinFee)}</span></div>
+          </button>
+        ))}
+      </div>
+      <Nav back={back}><Button size="lg" disabled={!sel} loading={save.isPending} onClick={() => save.mutate()}>המשך</Button></Nav>
+    </div>
+  );
+}
+
+// 6 ─ Plaque mockup
+function Mockup({ d, next, back }: P) {
+  const cat = useQuery({ queryKey: ['catalog'], queryFn: () => api.get<{ id: string; name: string; icon: string }[]>('/api/register/catalog') });
+  const neighbours = (cat.data ?? []).filter((c) => c.id !== d.category?.id).slice(0, 5);
+  return (
+    <div>
+      <Title sub="כך תיראה הגלופה שלך על לוח ההמלצות בבית העסק. העיצוב אחיד לכל בעלי המקצוע ברשת.">הגלופה שלך</Title>
+      <PlaqueBoard hostName={d.host?.name} icon={d.category?.icon} name={d.category?.name ?? ''} neighbours={neighbours} />
+      <Notice tone="sand" className="mt-4">לקוחות שסורקים את הקוד {d.plan?.features.card ? 'יגיעו לכרטיס הביקור הדיגיטלי שלך' : 'יפתחו איתך שיחת וואטסאפ עם הודעה מוכנה מראש'}.</Notice>
+      <Nav back={back}><Button size="lg" onClick={next}>{d.plan?.features.card ? 'המשך לבניית הכרטיס' : 'המשך לסיכום'}</Button></Nav>
+    </div>
+  );
+}
+
+// 7 ─ Questionnaire (PLUS)
+function Questionnaire({ d, token, next, back }: P) {
+  const toast = useToast();
+  const q = useQuery({ queryKey: ['questions', token], queryFn: () => api.get<{ key: string; title: string; type: string; optional: boolean; options: string[] }[]>(`/api/register/${token}/questions`) });
+  const [a, setA] = useState<Record<string, any>>(d.answers ?? {});
+  const [custom, setCustom] = useState('');
+  const save = useMutation({ mutationFn: () => api.post(`/api/register/${token}/answers`, a), onSuccess: next, onError: toast.err });
+  const toggle = (k: string, v: string) => setA((x) => ({ ...x, [k]: (x[k] ?? []).includes(v) ? x[k].filter((y: string) => y !== v) : [...(x[k] ?? []), v] }));
+  if (q.isLoading) return <Loading label="מכינים שאלות מותאמות…" />;
+  return (
+    <div>
+      <Title sub="כמה שאלות קצרות כדי שנכין עבורך כרטיס ביקור מקצועי. אפשר לדלג על שאלות שמסומנות כרשות.">נכיר את העסק שלך</Title>
+      <div className="grid gap-4">
+        {q.data?.map((qq) => (
+          <Card key={qq.key}>
+            <div className="font-medium mb-3">{qq.title}{qq.optional && <span className="text-xs text-navy-300 ms-2">רשות</span>}</div>
+            {qq.type === 'links' ? (
+              <div className="grid gap-2">
+                {[['website', 'אתר'], ['facebook', 'פייסבוק'], ['instagram', 'אינסטגרם'], ['linkedin', 'לינקדאין']].map(([k, l]) => (
+                  <Input key={k} placeholder={l} className="ltr text-right" value={a.links?.[k!] ?? ''} onChange={(e) => setA({ ...a, links: { ...(a.links ?? {}), [k!]: e.target.value } })} />
+                ))}
+              </div>
+            ) : (
+              <div className="flex flex-wrap gap-2">
+                {[...qq.options, ...(qq.key === 'services' ? (a.services ?? []).filter((s: string) => !qq.options.includes(s)) : [])].map((o) => {
+                  const on = qq.type === 'single' ? a[qq.key] === o : (a[qq.key] ?? []).includes(o);
+                  return <button key={o} onClick={() => (qq.type === 'single' ? setA({ ...a, [qq.key]: o }) : toggle(qq.key, o))} className={cx('px-3.5 py-2 rounded-full text-sm border transition', on ? 'bg-navy-800 text-white border-navy-800' : 'bg-white border-sand-300 hover:border-navy-300')}>{o}</button>;
+                })}
+                {qq.key === 'services' && (
+                  <form className="flex gap-2 w-full mt-1" onSubmit={(e) => { e.preventDefault(); if (custom.trim()) { toggle('services', custom.trim()); setCustom(''); } }}>
+                    <Input placeholder="הוספת שירות" value={custom} onChange={(e) => setCustom(e.target.value)} maxLength={60} />
+                    <Button variant="secondary" type="submit">הוספה</Button>
+                  </form>
+                )}
+              </div>
+            )}
+          </Card>
+        ))}
+      </div>
+      <Nav back={back}><Button size="lg" loading={save.isPending} disabled={!(a.services ?? []).length} onClick={() => save.mutate()}>המשך</Button></Nav>
+    </div>
+  );
+}
+
+// 8 ─ Image
+function ImageStep({ d, token, set, refresh, next, back }: P) {
+  const toast = useToast();
+  const [kind, setKind] = useState<'ICON' | 'LOGO' | 'PHOTO'>((d.imageKind as any) ?? 'ICON');
+  const [preview, setPreview] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const upload = async (f: File) => {
+    if (f.size > 8 * 1024 * 1024) return toast.err('הקובץ גדול מדי (עד 8MB)');
+    setBusy(true);
+    try {
+      const fd = new FormData();
+      fd.append('kind', kind === 'ICON' ? 'LOGO' : kind);
+      fd.append('file', f);
+      const r = await api.upload<{ url: string }>(`/api/register/${token}/image`, fd);
+      setPreview(r.url);
+      refresh();
+    } catch (e) { toast.err(e); } finally { setBusy(false); }
+  };
+  const useIcon = async () => { set(await api.post<Draft>(`/api/register/${token}/image/default`)); setPreview(null); };
+  return (
+    <div>
+      <Title sub="התמונה תופיע בכרטיס הביקור הדיגיטלי. אפשר להשתמש באייקון התחום, בלוגו או בתמונה אישית.">תמונה לכרטיס</Title>
+      <div className="grid grid-cols-3 gap-2.5">
+        {([['ICON', 'אייקון התחום'], ['LOGO', 'לוגו'], ['PHOTO', 'תמונה אישית']] as const).map(([k, l]) => (
+          <button key={k} onClick={() => { setKind(k); if (k === 'ICON') useIcon(); }} className={cx('rounded-2xl border-2 p-4 text-sm bg-white', kind === k ? 'border-teal-600' : 'border-sand-200')}>{l}</button>
+        ))}
+      </div>
+      <Card className="mt-4 text-center">
+        <div className="mx-auto size-28 rounded-full bg-sand-100 overflow-hidden grid place-items-center text-navy-700">
+          {kind !== 'ICON' && preview ? <img src={preview} alt="" className="size-full object-cover" /> : <IconSvg svg={d.category?.icon} className="size-14" />}
+        </div>
+        {kind !== 'ICON' && (
+          <label className="mt-4 inline-flex">
+            <input type="file" accept="image/jpeg,image/png,image/webp" className="hidden" onChange={(e) => e.target.files?.[0] && upload(e.target.files[0])} />
+            <span className="inline-flex items-center gap-2 rounded-xl border border-sand-300 px-4 h-10 cursor-pointer hover:bg-sand-50">{busy ? 'מעלה…' : 'בחירת קובץ'}</span>
+          </label>
+        )}
+        <p className="text-xs text-navy-400 mt-3">JPG / PNG / WEBP עד 8MB. התמונה תיחתך לריבוע ותותאם אוטומטית.</p>
+      </Card>
+      <Nav back={back}><Button size="lg" onClick={next}>המשך</Button></Nav>
+    </div>
+  );
+}
+
+// 9 ─ Card draft (AI) & approval
+function CardStep({ d, token, set, next, back }: P) {
+  const toast = useToast();
+  const [card, setCard] = useState<CardData | null>(d.card);
+  const [template, setTemplate] = useState<CardTemplate>(d.template ?? 'CLASSIC');
+  const gen = useMutation({ mutationFn: () => api.post<Draft>(`/api/register/${token}/card/generate`), onSuccess: (v) => { set(v); setCard(v.card); }, onError: toast.err });
+  useEffect(() => { if (!d.card) gen.mutate(); /* eslint-disable-next-line */ }, []);
+  const approve = useMutation({ mutationFn: () => api.post<Draft>(`/api/register/${token}/card/approve`, { card, template }), onSuccess: (v) => { set(v); next(); }, onError: toast.err });
+  if (!card) return <Loading label="מכינים עבורך טיוטת כרטיס…" />;
+  const u = (k: keyof CardData) => (e: { target: { value: string } }) => setCard({ ...card, [k]: e.target.value });
+  return (
+    <div>
+      <Title sub="הכנו טיוטה על סמך התשובות שלך. אפשר לערוך כל שדה ולבחור עיצוב. רק מה שתאשרו יפורסם.">כרטיס הביקור הדיגיטלי שלך</Title>
+      <div className="flex gap-2 mb-4 overflow-x-auto">
+        {TEMPLATES.map((t) => <button key={t.key} onClick={() => setTemplate(t.key)} className={cx('px-4 py-2 rounded-xl border text-sm whitespace-nowrap', template === t.key ? 'bg-navy-800 text-white border-navy-800' : 'bg-white border-sand-300')}>{t.name}</button>)}
+      </div>
+      <CardPreview data={card} template={template} icon={d.category?.icon} hostName={d.host?.name} />
+      <Card className="mt-5 grid gap-3">
+        <Field label="כותרת"><Input value={card.title ?? ''} onChange={u('title')} maxLength={120} /></Field>
+        <Field label="תיאור קצר" hint="עד 500 תווים. ללא הבטחות או סופרלטיבים."><Textarea value={card.description ?? ''} onChange={u('description')} maxLength={500} rows={4} /></Field>
+        <Field label="שירותים" hint="מופרדים בפסיק"><Input value={(card.services ?? []).join(', ')} onChange={(e) => setCard({ ...card, services: e.target.value.split(',').map((s) => s.trim()).filter(Boolean) })} /></Field>
+        <Field label="אזורי שירות" hint="מופרדים בפסיק"><Input value={(card.serviceAreas ?? []).join(', ')} onChange={(e) => setCard({ ...card, serviceAreas: e.target.value.split(',').map((s) => s.trim()).filter(Boolean) })} /></Field>
+        <Button variant="ghost" size="sm" loading={gen.isPending} onClick={() => gen.mutate()}>יצירת טיוטה מחדש</Button>
+      </Card>
+      <Nav back={back}><Button size="lg" loading={approve.isPending} onClick={() => approve.mutate()}>אישור הכרטיס</Button></Nav>
+    </div>
+  );
+}
+
+// 10/11 ─ Summary & submit
+function Summary({ d, token, set, back, go }: P) {
+  const toast = useToast();
+  const submit = useMutation({ mutationFn: () => api.post<Draft>(`/api/register/${token}/submit`), onSuccess: set, onError: toast.err });
+  const rows: [string, ReactNode, Screen][] = [
+    ['תחום', d.category?.name, 'category'],
+    ['שם', d.details.fullName, 'details'],
+    ['עסק', d.details.businessName, 'details'],
+    ['טלפון', <span className="num">{d.details.phone?.replace('+972', '0')}</span>, 'details'],
+    ['מסלול', <>{d.plan?.name} · <span className="num">{ils(d.priceMonthly)}</span> לחודש</>, 'plan'],
+    ['דמי הצטרפות', <span className="num">{ils(d.joinFee)}</span>, 'plan'],
+  ];
+  return (
+    <div>
+      <Title sub={`הבקשה תישלח ל${d.host?.name ?? 'בית העסק'} לאישור. לאחר האישור נשלח אליך קישור לתשלום דמי ההצטרפות.`}>סיכום ושליחה</Title>
+      <Card pad={false}>
+        {rows.map(([k, v, s]) => (
+          <div key={k} className="flex items-center justify-between px-5 py-3.5 border-b border-sand-100 last:border-0 text-sm">
+            <span className="text-navy-400 w-28 shrink-0">{k}</span><span className="flex-1 font-medium">{v}</span>
+            <button className="text-teal-700 text-xs" onClick={() => go(s)}>עריכה</button>
+          </div>
+        ))}
+      </Card>
+      {d.plan?.features.card && d.card && <div className="mt-5"><CardPreview data={d.card} template={d.template} icon={d.category?.icon} compact /></div>}
+      <Notice tone="sand" className="mt-5">לא יבוצע חיוב בשלב זה. החיוב החודשי יתחיל רק לאחר התקנת הגלופה.</Notice>
+      <Nav back={back}><Button size="lg" loading={submit.isPending} onClick={() => submit.mutate()}>שליחת הבקשה לבית העסק</Button></Nav>
+    </div>
+  );
+}
+
+// 11b ─ Pending host / rejected
+function PendingHost({ d, token, onChange }: { d: Draft; token: string; onChange: (d: Draft) => void }) {
+  const toast = useToast();
+  const expired = d.approval?.status === 'EXPIRED';
+  const resend = useMutation({ mutationFn: () => api.post<Draft>(`/api/register/${token}/resend-approval`), onSuccess: (v) => { onChange(v); toast.ok('הבקשה נשלחה שוב'); }, onError: toast.err });
+  return (
+    <div className="text-center">
+      <div className="mx-auto size-20 rounded-full bg-teal-600/10 grid place-items-center text-4xl">⏳</div>
+      <h1 className="text-2xl font-semibold mt-5">הבקשה נשלחה ל{d.host?.name ?? 'בית העסק'}</h1>
+      <p className="text-navy-500 mt-2 leading-7">ברגע שבית העסק יאשר, נשלח אליך הודעת וואטסאפ עם קישור להשלמת ההרשמה ותשלום דמי ההצטרפות. אפשר לסגור את הדף.</p>
+      {expired && (
+        <Notice tone="amber" className="mt-6 text-right" title="תוקף הבקשה פג">בית העסק לא הגיב בזמן. אפשר לשלוח את הבקשה שוב.
+          <div className="mt-3"><Button size="sm" loading={resend.isPending} onClick={() => resend.mutate()}>שליחה חוזרת</Button></div>
+        </Notice>
+      )}
+      {d.approval && <div className="text-xs text-navy-400 mt-6">נשלח ב-{date(d.approval.sentAt)}</div>}
+    </div>
+  );
+}
+function Rejected() {
+  return (
+    <div className="text-center">
+      <div className="mx-auto size-20 rounded-full bg-sand-200 grid place-items-center text-3xl">🙏</div>
+      <h1 className="text-2xl font-semibold mt-5">הפעם בית העסק לא אישר</h1>
+      <p className="text-navy-500 mt-2 leading-7">לא בוצע שום חיוב. נשמח לעזור לך למצוא בית עסק מארח אחר – צוות השירות שלנו יחזור אליך.</p>
+    </div>
+  );
+}
+
+// 12 ─ Terms & payment
+function Payment({ d, token }: { d: Draft; token: string }) {
+  const toast = useToast();
+  const [ok, setOk] = useState(false);
+  const [open, setOpen] = useState(false);
+  const pay = useMutation({ mutationFn: () => api.post<{ hostedUrl: string }>(`/api/register/${token}/pay`, { agreementVersion: d.agreement?.version, consent: ok }), onSuccess: (r) => { location.href = r.hostedUrl; }, onError: toast.err });
+  return (
+    <div>
+      <Title sub={`${d.host?.name ?? 'בית העסק'} אישר את הצטרפותך. נותר רק לאשר את התנאים ולשלם את דמי ההצטרפות.`}>כמעט סיימנו 🎉</Title>
+      {d.status === 'PAYMENT_FAILED' && <Notice tone="red" className="mb-4" title="התשלום לא עבר">{d.payment?.failureReason ?? 'נסו שוב או השתמשו בכרטיס אחר.'}</Notice>}
+      <Card pad={false}>
+        <div className="flex justify-between px-5 py-4 border-b border-sand-100"><span className="text-navy-500">דמי הצטרפות (חד-פעמי)</span><span className="font-semibold num">{ils(d.joinFee)}</span></div>
+        <div className="flex justify-between px-5 py-4"><span className="text-navy-500">מנוי {d.plan?.name} – החל מההתקנה</span><span className="num">{ils(d.priceMonthly)} / חודש</span></div>
+      </Card>
+      <Card className="mt-4">
+        <Checkbox checked={ok} onChange={setOk}>קראתי ואני מסכים/ה ל<button className="underline text-teal-700" onClick={(e) => { e.preventDefault(); setOpen(!open); }}>{d.agreement?.title ?? 'תנאי ההתקשרות'}</button> (גרסה <span className="num">{d.agreement?.version}</span>)</Checkbox>
+        {open && <div className="mt-3 max-h-64 overflow-y-auto text-sm text-navy-600 whitespace-pre-line bg-sand-50 rounded-xl p-4 leading-6">{d.agreement?.body}</div>}
+      </Card>
+      <p className="text-xs text-navy-400 mt-4 leading-5">התשלום מתבצע בעמוד מאובטח של ספק הסליקה. פרטי הכרטיס אינם נשמרים במערכת Trust Match.</p>
+      <Nav><Button size="lg" variant="teal" disabled={!ok} loading={pay.isPending} onClick={() => pay.mutate()}>למעבר לתשלום מאובטח · <span className="num">{ils(d.joinFee)}</span></Button></Nav>
+    </div>
+  );
+}
+
+// 13 ─ Done
+function Done({ d }: { d: Draft }) {
+  return (
+    <div className="text-center">
+      <div className="mx-auto size-20 rounded-full bg-emerald-50 grid place-items-center"><svg viewBox="0 0 24 24" className="size-10 text-emerald-600" fill="none" stroke="currentColor" strokeWidth="2.5"><path d="M5 12.5l4.5 4.5L19 7.5" strokeLinecap="round" strokeLinejoin="round" /></svg></div>
+      <h1 className="text-[26px] font-semibold mt-5">ברוכים הבאים ל-Trust Match!</h1>
+      <p className="text-navy-500 mt-2 leading-7">התשלום התקבל וההצטרפות הושלמה. שלחנו אליך הודעת וואטסאפ עם קישור לאזור האישי.</p>
+      <Card className="mt-6 text-right">
+        <div className="grid gap-3 text-sm">
+          <div className="flex justify-between"><span className="text-navy-400">מספר מפרסם</span><span className="font-semibold num">{d.completion?.advCode}</span></div>
+          <div className="flex justify-between"><span className="text-navy-400">מועד התקנה משוער</span><span className="font-medium">{d.completion?.expectedInstallDate ? date(d.completion.expectedInstallDate) : 'יעודכן בקרוב'}</span></div>
+          <div className="flex justify-between"><span className="text-navy-400">החיוב החודשי</span><span>מתחיל לאחר ההתקנה</span></div>
+        </div>
+      </Card>
+      <div className="mt-6 grid"><a href="/login" className="inline-flex items-center justify-center h-12 rounded-xl bg-navy-800 text-white font-medium">לאזור האישי</a></div>
+    </div>
+  );
+}

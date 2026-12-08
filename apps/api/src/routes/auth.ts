@@ -16,7 +16,9 @@ import { config } from '../config.js';
 import QRCode from 'qrcode';
 
 export const authRouter = Router();
-const limiter = rateLimit({ windowMs: 60_000, limit: 20, standardHeaders: true, legacyHeaders: false });
+// Brute-force protection applies to credential-bearing requests (OTP, password, 2FA). Session reads (GET /me) are
+// made on every page load and are protected by the session itself.
+const limiter = rateLimit({ windowMs: 60_000, limit: 20, standardHeaders: true, legacyHeaders: false, skip: (req) => req.method === 'GET' && req.path === '/me' });
 authRouter.use(limiter);
 
 /** Simple built-in challenge used as CAPTCHA after repeated failures (adapter for a real CAPTCHA provider). */
