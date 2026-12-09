@@ -2,7 +2,7 @@
 
 ## הרצה
 ```bash
-pnpm --filter api test        # 32 בדיקות אינטגרציה מול trustmatch_test (נדחה אם שם המסד לא מסתיים ב-_test)
+pnpm --filter api test        # 95 בדיקות אינטגרציה מול trustmatch_test (נדחה אם שם המסד לא מסתיים ב-_test)
 pnpm -r typecheck             # TypeScript בשרת ובממשק
 pnpm --filter web build       # בניית הממשק
 BASE=http://localhost:4000 node scripts/ui-smoke.cjs   # מעבר על כל מסכי הניהול בדפדפן, נכשל על כל שגיאה
@@ -43,7 +43,11 @@ BASE=http://localhost:4000 node scripts/ui-smoke.cjs   # מעבר על כל מס
 | נגישות axe (WCAG 2.1 AA) ב-18 מסכים | `pnpm e2e` (a11y) | ✅ |
 | אין כפתור או קישור ללא פעולה ואין טקסט זמני, בכל מסכי הניהול, המפרסם, המארח והציבור | `pnpm e2e` (controls) | ✅ |
 | אין גלילה אופקית בנייד | `pnpm e2e` (mobile) | ✅ |
-| חוזי ספקים (תשלום, מסמכים, הודעות, AI) ואי-הפעלה חיה ללא אישור | providers | ✅ 16 |
+| חוזי ספקים (תשלום, מסמכים, הודעות, AI) ואי-הפעלה חיה ללא אישור; כל ספק מוחלף בנפרד | providers | ✅ 17 |
+| כלל גישה אחד לכרטיס (דף, vCard, תמונות), טעינת session לתצוגה מקדימה, בעלות על תמונות, מטמון QR: ביטול, חיבור מחדש, מגבלת גודל, סריקות מקבילות | review-cards-qr | ✅ 14 |
+| Webhooks: ניסיון חוזר אחרי קריסה, כפילויות, סדר הפוך, חתימה שגויה; חיובים, החזרים, עמלות וזיכויים מקבילים | review-billing | ✅ 9 |
+| אנליטיקה: ניסיונות חוזרים, back-pressure, נפילת מסד (spool לדיסק), מניעת כפילות בין מופעים | review-events | ✅ 6 |
+| פרטיות (ייצוא, מחיקה באישור כפול), עיכוב ייצור, הודעות תפוגת כרטיס | review-spec-gaps | ✅ 4 |
 | בדיקת עומס QR (יעד p95 ≤ 300ms) | `bash scripts/load-qr.sh` | ✅ p95 42ms ב-200 מקבילים |
 | גיבוי מוצפן ושחזור לסביבה נפרדת | `bash scripts/backup-restore-test.sh` | ✅ |
 
