@@ -93,7 +93,7 @@ if ! (cd apps/api && pnpm exec prisma migrate deploy) >/tmp/preview-update-migra
   back_to_previous
   fail "a database migration failed (it was rolled back by its own transaction; no data was deleted). Snapshot: ${SNAP:-none}. See /tmp/preview-update-migrate.log"
 fi
-say "✓ migrations applied ($(cd apps/api && pnpm exec prisma migrate status 2>/dev/null | grep -c '^[0-9]' || true) total)"
+say "✓ migrations applied"
 
 # ── 6. restart + health ────────────────────────────────────────────────────────────────────────────────────────
 if ! bash scripts/preview-start.sh; then back_to_previous; fail "the new version did not start; the previous version was restarted"; fi
