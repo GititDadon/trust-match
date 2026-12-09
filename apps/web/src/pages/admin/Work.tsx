@@ -61,11 +61,11 @@ function Alerts() {
           {q.data.alerts.map((a: any) => {
             const href = entityHref(a.entityType, a.entityId);
             return (
-              <div key={a.id} className="flex flex-wrap items-center gap-3 rounded-xl border border-sand-200 px-4 py-3">
+              <div key={a.id} className="flex flex-wrap items-center gap-3 rounded-xl border border-paper-200 px-4 py-3">
                 <Badge tone={SEV[a.severity] ?? 'gray'}>{q.data.types[a.type] ?? a.type}</Badge>
                 <div className="flex-1 min-w-48">
                   <div className="font-medium">{href ? <Link to={href} className="hover:underline">{a.title}</Link> : a.title}</div>
-                  <div className="text-xs text-navy-400 num">{dateTime(a.createdAt)}{a.assignee && ` · ${a.assignee.name}`}{a.status === 'ACK' && ' · בטיפול'}</div>
+                  <div className="text-xs text-ink-400 num">{dateTime(a.createdAt)}{a.assignee && ` · ${a.assignee.name}`}{a.status === 'ACK' && ' · בטיפול'}</div>
                 </div>
                 {a.status !== 'CLOSED' && <div className="flex gap-1.5">
                   {!a.assigneeId && <Button size="sm" variant="secondary" onClick={() => upd.mutate({ id: a.id, assigneeId: me!.id, status: 'ACK' })}>אני מטפל</Button>}
@@ -105,12 +105,12 @@ function Tasks() {
           {q.data!.map((t: any) => {
             const href = entityHref(t.entityType, t.entityId);
             return (
-              <div key={t.id} className="flex flex-wrap items-center gap-3 rounded-xl border border-sand-200 px-4 py-3">
+              <div key={t.id} className="flex flex-wrap items-center gap-3 rounded-xl border border-paper-200 px-4 py-3">
                 <Badge tone="navy">{TASK_TYPES[t.type] ?? t.type}</Badge>
                 <div className="flex-1 min-w-48">
                   <div className="font-medium">{href ? <Link to={href} className="hover:underline">{t.title}</Link> : t.title}</div>
-                  {t.details && <div className="text-sm text-navy-500">{t.details}</div>}
-                  <div className="text-xs text-navy-400 num">{dateTime(t.createdAt)}{t.assignee && ` · ${t.assignee.name}`}{t.dueAt && ` · יעד ${dateTime(t.dueAt)}`}{t.closeNote && ` · ${t.closeNote}`}</div>
+                  {t.details && <div className="text-sm text-ink-500">{t.details}</div>}
+                  <div className="text-xs text-ink-400 num">{dateTime(t.createdAt)}{t.assignee && ` · ${t.assignee.name}`}{t.dueAt && ` · יעד ${dateTime(t.dueAt)}`}{t.closeNote && ` · ${t.closeNote}`}</div>
                 </div>
                 {t.status !== 'DONE' && <div className="flex gap-1.5">
                   {t.status === 'OPEN' && <Button size="sm" variant="secondary" onClick={() => upd.mutate({ id: t.id, status: 'IN_PROGRESS', assigneeId: t.assigneeId ?? me!.id })}>התחלת טיפול</Button>}
@@ -162,7 +162,7 @@ function Approvals() {
   return (
     <Card>
       <div className="flex items-center justify-between mb-4 gap-3 flex-wrap">
-        <p className="text-sm text-navy-500">פעולות רגישות מבוצעות רק לאחר אישור. מגיש הבקשה אינו יכול לאשר אותה בעצמו.</p>
+        <p className="text-sm text-ink-500">פעולות רגישות מבוצעות רק לאחר אישור. מגיש הבקשה אינו יכול לאשר אותה בעצמו.</p>
         <Checkbox checked={all} onChange={setAll}>הצגת היסטוריה</Checkbox>
       </div>
       {q.isLoading ? <Loading /> : q.error ? <ErrorBox error={q.error} /> : !q.data!.length ? <Empty title="אין בקשות הממתינות לאישור" /> : (
@@ -172,17 +172,17 @@ function Approvals() {
             const mine = r.requestedById === me?.id;
             const href = entityHref(r.entityType, r.entityId);
             return (
-              <div key={r.id} className="rounded-xl border border-sand-200 px-4 py-3 flex flex-wrap items-center gap-3">
+              <div key={r.id} className="rounded-xl border border-paper-200 px-4 py-3 flex flex-wrap items-center gap-3">
                 <Badge tone="navy">{APPROVAL_TYPES[r.type] ?? r.type}</Badge>
                 <div className="flex-1 min-w-56">
                   <div className="font-medium">{href ? <Link to={href} className="hover:underline">{r.title}</Link> : r.title}</div>
-                  <div className="text-xs text-navy-400 num">{dateTime(r.createdAt)} · הוגש ע״י {r.requestedBy ?? 'מערכת'} · אישורים {(r.approvals as any[]).length}/{r.requiredApprovals}{r.decidedBy && ` · הוחלט ע״י ${r.decidedBy}`}</div>
-                  {r.note && <div className="text-sm text-navy-500 mt-0.5">{r.note}</div>}
+                  <div className="text-xs text-ink-400 num">{dateTime(r.createdAt)} · הוגש ע״י {r.requestedBy ?? 'מערכת'} · אישורים {(r.approvals as any[]).length}/{r.requiredApprovals}{r.decidedBy && ` · הוחלט ע״י ${r.decidedBy}`}</div>
+                  {r.note && <div className="text-sm text-ink-500 mt-0.5">{r.note}</div>}
                   {r.failureReason && <div className="text-sm text-red-600 mt-0.5">{r.failureReason}</div>}
                 </div>
                 <Badge tone={st[1]}>{st[0]}</Badge>
                 {['PENDING', 'FAILED'].includes(r.status) && (
-                  mine ? <span className="text-xs text-navy-400">בקשה שלך</span> : <div className="flex gap-1.5">
+                  mine ? <span className="text-xs text-ink-400">בקשה שלך</span> : <div className="flex gap-1.5">
                     <Button size="sm" variant="teal" onClick={() => { setNote(''); setDeciding({ r, decision: 'APPROVE' }); }}>{r.status === 'FAILED' ? 'ניסיון חוזר' : 'אישור'}</Button>
                     <Button size="sm" variant="outline" onClick={() => { setNote(''); setDeciding({ r, decision: 'REJECT' }); }}>דחייה</Button>
                   </div>
@@ -198,7 +198,7 @@ function Approvals() {
       </>}>
         <div className="grid gap-3">
           <div className="font-medium">{deciding?.r.title}</div>
-          <pre className="text-xs bg-sand-50 rounded-xl p-3 overflow-x-auto ltr text-left">{JSON.stringify(deciding?.r.payload, null, 2)}</pre>
+          <pre className="text-xs bg-paper-50 rounded-xl p-3 overflow-x-auto ltr text-left">{JSON.stringify(deciding?.r.payload, null, 2)}</pre>
           <Field label={deciding?.decision === 'REJECT' ? 'סיבת הדחייה (חובה)' : 'הערה'}><Textarea value={note} onChange={(e) => setNote(e.target.value)} rows={2} /></Field>
         </div>
       </Modal>

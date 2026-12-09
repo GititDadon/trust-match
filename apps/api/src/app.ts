@@ -1,7 +1,9 @@
 // Express app assembly: security middleware, session, CSRF, routers, SPA hosting and a uniform error envelope.
 import express, { type NextFunction, type Request, type Response } from 'express';
 import helmet from 'helmet';
+import crypto from 'node:crypto';
 import cookieParser from 'cookie-parser';
+import rateLimit from 'express-rate-limit';
 import path from 'node:path';
 import fs from 'node:fs';
 import { ZodError } from 'zod';
@@ -40,15 +42,21 @@ export function createApp() {
   // when the app is exposed directly, otherwise clients could spoof X-Forwarded-For to dodge rate limits.
   app.set('trust proxy', config.trustProxy);
   app.disable('x-powered-by');
+  // Per-response nonce: the only inline scripts (card page beacon, print sheet) carry it; no 'unsafe-inline' for scripts.
+  app.use((_req, res, next) => { res.locals.cspNonce = crypto.randomBytes(16).toString('base64'); next(); });
   app.use(
     helmet({
       contentSecurityPolicy: {
         useDefaults: true,
         directives: {
           'img-src': ["'self'", 'data:', 'blob:'],
-          'script-src': ["'self'", "'unsafe-inline'"], // card page beacon is inline; no third-party scripts
-          'style-src': ["'self'", "'unsafe-inline'", 'https://fonts.googleapis.com'],
-          'font-src': ["'self'", 'https://fonts.gstatic.com', 'data:'],
+          'script-src': ["'self'", (_req, res) => `'nonce-${(res as Response).locals.cspNonce}'`],
+          'script-src-attr': ["'none'"],
+          'style-src': ["'self'", "'unsafe-inline'"], // inline style attributes (card themes); fonts are self-hosted
+          'font-src': ["'self'", 'data:'],
+          'object-src': ["'none'"],
+          'base-uri': ["'self'"],
+          'form-action': ["'self'"],
           'connect-src': ["'self'"],
           'frame-ancestors': ["'none'"],
           'upgrade-insecure-requests': config.cookieSecure ? [] : null,
@@ -58,6 +66,19 @@ export function createApp() {
     }),
   );
   app.use(cookieParser());
+
+  // Optional staging gate: the whole site (except the health check) asks for DEMO_PASSWORD. Not a user login.
+  if (config.demoPassword) {
+    const want = crypto.createHash('sha256').update(config.demoPassword).digest();
+    app.use((req, res, next) => {
+      if (req.path === '/healthz') return next();
+      const m = /^Basic (.+)$/.exec(req.headers.authorization ?? '');
+      const pass = m ? Buffer.from(m[1]!, 'base64').toString('utf8').split(':').slice(1).join(':') : '';
+      if (crypto.timingSafeEqual(crypto.createHash('sha256').update(pass).digest(), want)) return next();
+      res.setHeader('WWW-Authenticate', 'Basic realm="Trust Match staging", charset="UTF-8"');
+      res.status(401).type('text').send('Trust Match staging – password required');
+    });
+  }
 
   app.get('/healthz', ah(async (_req, res) => {
     await prisma.$queryRaw`SELECT 1`;
@@ -73,6 +94,14 @@ export function createApp() {
   app.use('/api/auth', authRouter);
   app.use('/api/register', regRouter);
   app.use('/api/approve', approvalRouter);
+  // Throttle the authenticated APIs per session (falls back to client IP), on top of the stricter auth/public limiters.
+  const sessionLimiter = rateLimit({
+    windowMs: 60_000, limit: config.apiRateLimit, standardHeaders: true, legacyHeaders: false,
+    keyGenerator: (req) => (req.user?.sessionId ? `s:${req.user.sessionId}` : `ip:${req.ip}`),
+    validate: { keyGeneratorIpFallback: false },
+    handler: (_req, res) => res.status(429).json({ error: { code: 'RATE_LIMITED', message: 'יותר מדי בקשות – נסו שוב בעוד דקה' } }),
+  });
+  app.use(['/api/me', '/api/host', '/api/admin', '/api/installer'], sessionLimiter);
   app.use('/api/me', requireKind('ADVERTISER'), meRouter);
   app.use('/api/host', requireKind('HOST'), hostRouter);
   app.use('/api/admin', requireKind('STAFF'), adminCore, adminPeople, adminOps, adminMoney);

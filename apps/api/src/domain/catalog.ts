@@ -2,6 +2,7 @@
 import { prisma, type Tx } from '../db.js';
 import { ai } from '../ai/provider.js';
 import { checkIcon, iconSvg } from '../ai/icons.js';
+import { sanitizeSvg } from '../lib/svg.js';
 import { PROFESSIONS } from '../ai/dictionary.js';
 import { normalizeText, similarity } from '../lib/normalize.js';
 import { getSetting } from '../lib/settings.js';
@@ -166,6 +167,11 @@ export async function generateIconVersion(categoryId: string, name: string, hint
     error = e?.message;
     res = { svg: iconSvg('generic'), source: 'TEMPORARY', costUsd: 0 };
   }
+  const clean = sanitizeSvg(res.svg);
+  if (!clean) {
+    error = 'icon failed SVG sanitization';
+    res = { svg: iconSvg('generic'), source: 'TEMPORARY', costUsd: res.costUsd };
+  } else res = { ...res, svg: clean };
   const checks = checkIcon(res.svg);
   if (!checks.passed && res.source !== 'TEMPORARY') {
     error = 'automatic icon checks failed';
@@ -185,8 +191,10 @@ export async function generateIconVersion(categoryId: string, name: string, hint
   return icon;
 }
 
-export async function uploadManualIcon(categoryId: string, svg: string, actor: Actor) {
-  if (!/^\s*<svg[\s\S]*<\/svg>\s*$/i.test(svg) || /<script|on\w+=/i.test(svg)) throw badRequest('קובץ SVG לא תקין');
+export async function uploadManualIcon(categoryId: string, raw: string, actor: Actor) {
+  if (!/^\s*<svg[\s\S]*<\/svg>\s*$/i.test(raw) || /<script|on\w+\s*=|javascript:|<foreignObject/i.test(raw)) throw badRequest('קובץ SVG לא תקין');
+  const svg = sanitizeSvg(raw);
+  if (!svg || !/<(path|circle|ellipse|rect|line|polyline|polygon)\b/.test(svg)) throw badRequest('קובץ SVG לא תקין');
   const checks = checkIcon(svg);
   return prisma.$transaction(async (tx) => {
     const last = await tx.categoryIcon.findFirst({ where: { categoryId }, orderBy: { version: 'desc' } });

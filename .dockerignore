@@ -1,0 +1,15 @@
+node_modules
+**/node_modules
+**/dist
+.git
+apps/api/.env
+**/.env
+**/.env.*
+apps/api/storage
+apps/api/storage-test
+backups
+load-results
+e2e-results
+design-screenshots
+playwright-report
+test-results

@@ -19,23 +19,23 @@ function PortalShell({ nav, mobileNav, children, subtitle, tone = 'navy' }: { na
   const sandbox = useIsSandbox();
   const loc = useLocation();
   return (
-    <div className="min-h-dvh bg-sand-100 pb-24 md:pb-0">
+    <div className="min-h-dvh bg-paper-100 pb-24 md:pb-0">
       {sandbox && <SandboxRibbon />}
-      <a href="#main" className="sr-only focus:not-sr-only focus:absolute focus:top-2 focus:right-2 bg-white text-navy-800 px-3 py-2 rounded-lg z-50">דילוג לתוכן</a>
-      <header className={cx('text-white sticky top-0 z-30 md:static shadow-[0_1px_0_rgb(255_255_255/.06)]', tone === 'wood' ? 'bg-wood-600' : 'bg-navy-800')}>
-        <div className="max-w-5xl mx-auto px-4 sm:px-5 h-14 md:h-16 flex items-center justify-between gap-4">
-          <div className="flex items-center gap-3 min-w-0"><Logo light />{subtitle && <span className="text-xs text-white/90 border-s border-white/30 ps-3 truncate">{subtitle}</span>}</div>
-          <nav className="hidden md:flex gap-1" aria-label="ניווט ראשי">
-            {nav.map((n) => <NavLink key={n.to} to={n.to} end className={({ isActive }) => cx('px-3 py-2 rounded-lg text-sm transition-colors', isActive ? 'bg-white/15 text-white' : 'text-white/75 hover:text-white hover:bg-white/5')}>{n.label}</NavLink>)}
+      <a href="#main" className="sr-only focus:not-sr-only focus:absolute focus:top-2 focus:right-2 bg-white text-ink-800 px-3 py-2 rounded-lg z-50">דילוג לתוכן</a>
+      <header className="sticky top-0 z-30 bg-paper-100/85 backdrop-blur-md border-b border-paper-200">
+        <div className="max-w-5xl mx-auto px-4 sm:px-6 h-14 md:h-16 flex items-center justify-between gap-4">
+          <div className="flex items-center gap-3 min-w-0"><Logo />{subtitle && <span className={cx('text-[12px] border-s ps-3 truncate', tone === 'wood' ? 'text-wood-600 border-wood-400/40' : 'text-ink-500 border-paper-300')}>{subtitle}</span>}</div>
+          <nav className="hidden md:flex gap-0.5" aria-label="ניווט ראשי">
+            {nav.map((n) => <NavLink key={n.to} to={n.to} end className={({ isActive }) => cx('press px-3 h-9 inline-flex items-center rounded-md text-[14px]', isActive ? 'bg-white text-ink-900 font-medium shadow-card ring-1 ring-paper-200' : 'text-ink-500 hover:text-ink-900 hover:bg-ink-100/70')}>{n.label}</NavLink>)}
           </nav>
-          <div className="flex items-center gap-3 text-sm"><span className="text-white/90 hidden sm:inline">{me?.name}</span><button onClick={logout} className="text-white/90 hover:text-white underline-offset-4 hover:underline">יציאה</button></div>
+          <div className="flex items-center gap-3 text-[13px]"><span className="text-ink-500 hidden sm:inline">{me?.name}</span><button onClick={logout} className="press h-8 px-3 rounded-md border border-paper-300 bg-white text-ink-700 hover:border-ink-300">יציאה</button></div>
         </div>
       </header>
       <main id="main" className="max-w-5xl mx-auto px-4 sm:px-5 py-5 sm:py-6 rise"><ErrorBoundary resetKey={loc.pathname}>{children}</ErrorBoundary></main>
-      {(mobileNav ?? nav).length > 1 && <nav aria-label="ניווט" className="md:hidden fixed bottom-0 inset-x-0 bg-white/95 backdrop-blur-md border-t border-sand-200 grid z-40 pb-safe" style={{ gridTemplateColumns: `repeat(${(mobileNav ?? nav).length}, 1fr)` }}>
+      {(mobileNav ?? nav).length > 1 && <nav aria-label="ניווט" className="md:hidden fixed bottom-0 inset-x-0 bg-white/95 backdrop-blur-md border-t border-paper-200 grid z-40 pb-safe" style={{ gridTemplateColumns: `repeat(${(mobileNav ?? nav).length}, 1fr)` }}>
         {(mobileNav ?? nav).map((n) => (
-          <NavLink key={n.to} to={n.to} end className={({ isActive }) => cx('flex flex-col items-center gap-1 pt-2 pb-1.5 min-h-14 text-[11px] font-medium transition-colors', isActive ? 'text-teal-700' : 'text-navy-500')}>
-            {({ isActive }) => <><span className={cx('h-7 w-12 rounded-full grid place-items-center transition-colors', isActive && 'bg-teal-600/12')}>{n.icon}</span>{n.label}</>}
+          <NavLink key={n.to} to={n.to} end className={({ isActive }) => cx('press flex flex-col items-center gap-1 pt-2 pb-1.5 min-h-14 text-[11px] font-medium', isActive ? 'text-ink-900' : 'text-ink-400')}>
+            {({ isActive }) => <><span className={cx('h-7 w-12 rounded-full grid place-items-center transition-colors', isActive && 'bg-ink-800 text-white')}>{n.icon}</span>{n.label}</>}
           </NavLink>
         ))}
       </nav>}
@@ -66,12 +66,12 @@ export function MeHome() {
   const s = h.subscription;
   return (
     <div className="grid gap-5">
-      <Card className="bg-navy-800 text-white border-0 relative overflow-hidden">
-        <div className="absolute -left-10 -bottom-16 size-48 rounded-full bg-teal-500/20 blur-2xl" />
+      <Card className="bg-ink-800 text-white border-0 relative overflow-hidden">
+        <div aria-hidden="true" className="absolute -left-10 -bottom-16 size-56 rounded-full bg-brand-400/25 blur-3xl" />
         <div className="flex items-center gap-4 relative">
           <div className="size-16 rounded-2xl bg-white/10 grid place-items-center overflow-hidden">{h.advertiser.imageUrl ? <img src={h.advertiser.imageUrl} className="size-full object-cover" alt="" /> : <IconSvg svg={h.advertiser.icon} className="size-9 text-white" />}</div>
           <div className="min-w-0">
-            <h1 className="text-xl font-semibold truncate">שלום {h.advertiser.fullName} <span aria-hidden>👋</span></h1>
+            <h1 className="font-display text-[24px] leading-tight truncate">שלום {h.advertiser.fullName} <span aria-hidden>👋</span></h1>
             <div className="text-white/70 text-sm">{h.advertiser.category} · <span className="num">{h.advertiser.advCode}</span></div>
           </div>
         </div>
@@ -84,29 +84,29 @@ export function MeHome() {
         <Stat label="כניסות לכרטיס" value={h.metrics?.visits !== undefined ? num(h.metrics.visits) : '—'} sub={s?.plan.features.stats_visits ? undefined : 'במסלול פלוס'} />
         <Stat label="פניות" value={h.metrics?.clicks !== undefined ? num(h.metrics.clicks) : '—'} sub={s?.plan.features.stats_clicks ? undefined : 'במסלול פלוס'} />
       </div>
-      {h.metrics?.updatedAt && <div className="text-xs text-navy-400 -mt-3">עודכן לאחרונה {date(h.metrics.updatedAt)}</div>}
+      {h.metrics?.updatedAt && <div className="text-xs text-ink-400 -mt-3">עודכן לאחרונה {date(h.metrics.updatedAt)}</div>}
       {h.card && (
         <Section title="כרטיס הביקור שלך" subtitle={h.card.status === 'ACTIVE' ? 'פעיל ומוצג ללקוחות' : 'יפורסם לאחר התקנת הגלופה'}>
           <div className="flex flex-wrap gap-2">
-            <a href={`/c/${h.card.slug}`} target="_blank" className="inline-flex items-center h-10 px-4 rounded-xl bg-navy-800 text-white text-sm">צפייה בכרטיס</a>
+            <a href={`/c/${h.card.slug}`} target="_blank" className="inline-flex items-center h-10 px-4 rounded-xl bg-ink-800 text-white text-sm">צפייה בכרטיס</a>
             <ShareButton url={h.card.url} />
-            <a href="/me/card" className="inline-flex items-center h-10 px-4 rounded-xl border border-sand-300 text-sm">עריכה</a>
+            <a href="/me/card" className="inline-flex items-center h-10 px-4 rounded-xl border border-paper-300 text-sm">עריכה</a>
           </div>
         </Section>
       )}
       {h.plaque ? (
-        <Section title="הגלופה שלך" actions={<a href="/me/tracking" className="text-sm text-teal-700 hover:underline">מעקב מלא</a>}>
+        <Section title="הגלופה שלך" actions={<a href="/me/tracking" className="text-sm text-brand-700 hover:underline">מעקב מלא</a>}>
           <div className="flex items-center gap-4">
-            <div className="plaque-wood rounded-xl p-1.5 shrink-0" aria-hidden><div className="size-12 rounded-lg bg-gradient-to-br from-white to-sand-200 grid place-items-center text-navy-700"><IconSvg svg={h.advertiser.icon} className="size-6" /></div></div>
+            <div className="plaque-wood rounded-xl p-1.5 shrink-0" aria-hidden><div className="size-12 rounded-lg bg-gradient-to-br from-white to-paper-200 grid place-items-center text-ink-700"><IconSvg svg={h.advertiser.icon} className="size-6" /></div></div>
             <div className="grid grid-cols-2 sm:grid-cols-3 gap-x-6 gap-y-1 text-sm flex-1">
-              <div><div className="text-navy-400 text-xs">מזהה גלופה</div><div className="num font-medium">{h.plaque.code}</div></div>
-              <div><div className="text-navy-400 text-xs">מצב</div><div className="font-medium">{PHYSICAL[h.plaque.physicalStatus] ?? h.plaque.physicalStatus}</div></div>
-              <div><div className="text-navy-400 text-xs">{h.plaque.installedAt ? 'הותקנה' : 'הפניה'}</div><div className="font-medium">{h.plaque.installedAt ? date(h.plaque.installedAt) : <Badge tone={h.plaque.routeStatus === 'ACTIVE' ? 'green' : 'amber'}>{h.plaque.routeStatus === 'ACTIVE' ? 'פעילה' : 'בהכנה'}</Badge>}</div></div>
+              <div><div className="text-ink-400 text-xs">מזהה גלופה</div><div className="num font-medium">{h.plaque.code}</div></div>
+              <div><div className="text-ink-400 text-xs">מצב</div><div className="font-medium">{PHYSICAL[h.plaque.physicalStatus] ?? h.plaque.physicalStatus}</div></div>
+              <div><div className="text-ink-400 text-xs">{h.plaque.installedAt ? 'הותקנה' : 'הפניה'}</div><div className="font-medium">{h.plaque.installedAt ? date(h.plaque.installedAt) : <Badge tone={h.plaque.routeStatus === 'ACTIVE' ? 'green' : 'amber'}>{h.plaque.routeStatus === 'ACTIVE' ? 'פעילה' : 'בהכנה'}</Badge>}</div></div>
             </div>
           </div>
         </Section>
-      ) : s && <Section title="הגלופה שלך"><div className="text-sm text-navy-400">הגלופה תוקצה לאחר אישור ההרשמה. <a href="/me/tracking" className="text-teal-700 underline">למעקב</a></div></Section>}
-      <p className="text-xs text-navy-400">סריקות ולחיצות אינן מעידות על עסקאות שנסגרו.</p>
+      ) : s && <Section title="הגלופה שלך"><div className="text-sm text-ink-400">הגלופה תוקצה לאחר אישור ההרשמה. <a href="/me/tracking" className="text-brand-700 underline">למעקב</a></div></Section>}
+      <p className="text-xs text-ink-400">סריקות ולחיצות אינן מעידות על עסקאות שנסגרו.</p>
       <SupportBox />
     </div>
   );
@@ -127,7 +127,7 @@ function SupportBox({ endpoint = '/api/me/support' }: { endpoint?: string }) {
   const m = useMutation({ mutationFn: () => api.post(endpoint, f), onSuccess: () => { toast.ok('הפנייה נשלחה. נחזור אליך בהקדם'); setOpen(false); setF({ subject: '', message: '' }); }, onError: toast.err });
   return (
     <>
-      <Card className="flex items-center justify-between gap-3"><div><div className="font-medium">צריכים עזרה?</div><div className="text-sm text-navy-400">צוות השירות זמין עבורך</div></div><Button variant="secondary" onClick={() => setOpen(true)}>פנייה לשירות</Button></Card>
+      <Card className="flex items-center justify-between gap-3"><div><div className="font-medium">צריכים עזרה?</div><div className="text-sm text-ink-400">צוות השירות זמין עבורך</div></div><Button variant="secondary" onClick={() => setOpen(true)}>פנייה לשירות</Button></Card>
       <Modal open={open} onClose={() => setOpen(false)} title="פנייה לשירות" footer={<Button loading={m.isPending} disabled={f.subject.length < 2 || f.message.length < 2} onClick={() => m.mutate()}>שליחה</Button>}>
         <div className="grid gap-3"><Field label="נושא"><Input value={f.subject} onChange={(e) => setF({ ...f, subject: e.target.value })} /></Field><Field label="הודעה"><Textarea value={f.message} onChange={(e) => setF({ ...f, message: e.target.value })} rows={5} /></Field></div>
       </Modal>
@@ -139,7 +139,7 @@ function SupportBox({ endpoint = '/api/me/support' }: { endpoint?: string }) {
 export function MeMore() {
   const { logout } = useAuth();
   const Item = ({ href, title, sub }: { href: string; title: string; sub: string }) => (
-    <a href={href} className="flex items-center justify-between py-3.5 border-b border-sand-100 last:border-0"><div><div className="font-medium">{title}</div><div className="text-xs text-navy-400">{sub}</div></div><span aria-hidden className="text-navy-400">‹</span></a>
+    <a href={href} className="flex items-center justify-between py-3.5 border-b border-paper-100 last:border-0"><div><div className="font-medium">{title}</div><div className="text-xs text-ink-400">{sub}</div></div><span aria-hidden className="text-ink-400">‹</span></a>
   );
   return (
     <div className="grid gap-5 max-w-xl">
@@ -175,12 +175,12 @@ export function MeCard() {
   const header = (
     <>
       <div className="flex items-center justify-between gap-3 flex-wrap">
-        <div><h1 className="text-2xl font-semibold">כרטיס הביקור שלי</h1><p className="text-sm text-navy-500 mt-0.5">עודכן לאחרונה {dateTime(card.updatedAt)} · גרסה <span className="num">{card.version}</span></p></div>
+        <div><h1 className="text-2xl font-semibold">כרטיס הביקור שלי</h1><p className="text-sm text-ink-500 mt-0.5">עודכן לאחרונה {dateTime(card.updatedAt)} · גרסה <span className="num">{card.version}</span></p></div>
       </div>
       {saved && <Notice tone="green" title="השינויים נשמרו">{saved} <a className="underline font-medium" href={card.isPublic ? card.url : `/c/${card.slug}?preview=1`} target="_blank" rel="noopener">לצפייה בכרטיס</a></Notice>}
       <CardLinkPanel url={card.url} viewHref={card.isPublic ? card.url : `/c/${card.slug}?preview=1`} isPublic={card.isPublic} statusLabel={card.statusLabel} reason={card.visibilityReason} name={name} />
       {st && (st.scans !== null || st.visitsPlaque !== null || st.clicks !== null) && (
-        <Section title="פעילות הכרטיס" subtitle="30 הימים האחרונים" actions={<Link to="/me/stats" className="text-sm text-teal-700 underline">לכל הנתונים</Link>}>
+        <Section title="פעילות הכרטיס" subtitle="30 הימים האחרונים" actions={<Link to="/me/stats" className="text-sm text-brand-700 underline">לכל הנתונים</Link>}>
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
             {st.scans !== null && <Stat label="סריקות גלופה" value={num(st.scans)} />}
             {st.visitsPlaque !== null && <Stat label="כניסות מהגלופה" value={num(st.visitsPlaque)} />}
@@ -249,25 +249,25 @@ export function MeTracking() {
   if (q.isLoading) return <Loading />;
   if (q.error) return <ErrorBox error={q.error} />;
   const t = q.data;
-  if (!t) return <Card><div className="text-center py-8 text-navy-400">אין מנוי פעיל</div></Card>;
+  if (!t) return <Card><div className="text-center py-8 text-ink-400">אין מנוי פעיל</div></Card>;
   const firstOpen = t.steps.findIndex((s: any) => !s.done);
   return (
     <div className="grid gap-5 max-w-xl">
       <h1 className="text-2xl font-semibold">מעקב גלופה</h1>
       <Card>
         <div className="grid grid-cols-2 gap-3 text-sm mb-5">
-          <div><div className="text-navy-400">מספר הזמנה</div><div className="font-medium num">{t.orderId ?? '—'}</div></div>
-          <div><div className="text-navy-400">בית העסק</div><div className="font-medium">{t.hostName ?? '—'}</div></div>
-          <div><div className="text-navy-400">סטטוס</div><div className="font-medium">{firstOpen === -1 ? 'פעילה' : t.steps[firstOpen]?.label}</div></div>
-          <div><div className="text-navy-400">מועד התקנה משוער</div><div className="font-medium">{t.expectedInstallDate ? date(t.expectedInstallDate) : `סבב ${date(t.nextBatch)}`}</div></div>
+          <div><div className="text-ink-400">מספר הזמנה</div><div className="font-medium num">{t.orderId ?? '—'}</div></div>
+          <div><div className="text-ink-400">בית העסק</div><div className="font-medium">{t.hostName ?? '—'}</div></div>
+          <div><div className="text-ink-400">סטטוס</div><div className="font-medium">{firstOpen === -1 ? 'פעילה' : t.steps[firstOpen]?.label}</div></div>
+          <div><div className="text-ink-400">מועד התקנה משוער</div><div className="font-medium">{t.expectedInstallDate ? date(t.expectedInstallDate) : `סבב ${date(t.nextBatch)}`}</div></div>
         </div>
         {t.delayed && <Notice tone="amber" className="mb-4">ההתקנה מתעכבת. צוות התפעול עדכן מועד חדש בהקדם.</Notice>}
-        <ol className="relative border-s-2 border-sand-200 ms-3 grid gap-5">
+        <ol className="relative border-s-2 border-paper-200 ms-3 grid gap-5">
           {t.steps.map((s: any, i: number) => (
             <li key={s.key} className="ms-6">
-              <span className={cx('absolute -start-[11px] size-5 rounded-full grid place-items-center ring-4 ring-white text-[10px]', s.done ? 'bg-teal-600 text-white' : i === firstOpen ? 'bg-amber-400' : 'bg-sand-300')}>{s.done ? '✓' : ''}</span>
-              <div className={cx('font-medium flex items-center gap-2', !s.done && 'text-navy-400')}>{s.label}{t.delayed && i === firstOpen && <Badge tone="amber">מתעכב</Badge>}</div>
-              {s.date && <div className="text-xs text-navy-400">{date(s.date)}</div>}
+              <span className={cx('absolute -start-[11px] size-5 rounded-full grid place-items-center ring-4 ring-white text-[10px]', s.done ? 'bg-brand-600 text-white' : i === firstOpen ? 'bg-amber-400' : 'bg-paper-300')}>{s.done ? '✓' : ''}</span>
+              <div className={cx('font-medium flex items-center gap-2', !s.done && 'text-ink-400')}>{s.label}{t.delayed && i === firstOpen && <Badge tone="amber">מתעכב</Badge>}</div>
+              {s.date && <div className="text-xs text-ink-400">{date(s.date)}</div>}
             </li>
           ))}
         </ol>
@@ -292,11 +292,11 @@ export function MeStats() {
   return (
     <div className="grid gap-5">
       <div className="flex flex-wrap items-center justify-between gap-3"><h1 className="text-2xl font-semibold">נתונים</h1>
-        <div role="group" aria-label="טווח זמן" className="inline-flex rounded-xl bg-white border border-sand-200 p-1 text-sm">
-          {([[7, '7 ימים'], [30, '30 ימים'], [90, '3 חודשים'], ['custom', 'מותאם']] as const).map(([k, l]) => <button key={k} aria-pressed={days === k} onClick={() => setDays(k)} className={cx('px-3 h-8 rounded-lg transition', days === k ? 'bg-navy-800 text-white' : 'text-navy-500 hover:bg-sand-100')}>{l}</button>)}
+        <div role="group" aria-label="טווח זמן" className="inline-flex rounded-xl bg-white border border-paper-200 p-1 text-sm">
+          {([[7, '7 ימים'], [30, '30 ימים'], [90, '3 חודשים'], ['custom', 'מותאם']] as const).map(([k, l]) => <button key={k} aria-pressed={days === k} onClick={() => setDays(k)} className={cx('px-3 h-8 rounded-lg transition', days === k ? 'bg-ink-800 text-white' : 'text-ink-500 hover:bg-paper-100')}>{l}</button>)}
         </div>
       </div>
-      {days === 'custom' && <Card className="flex flex-wrap items-end gap-3"><Field label="מתאריך"><Input type="date" value={range.from} max={range.to} onChange={(e) => e.target.value && setRange({ ...range, from: e.target.value })} className="w-44" /></Field><Field label="עד תאריך"><Input type="date" value={range.to} min={range.from} max={today} onChange={(e) => e.target.value && setRange({ ...range, to: e.target.value })} className="w-44" /></Field><span className="text-xs text-navy-400 pb-2">עד שנה אחת</span></Card>}
+      {days === 'custom' && <Card className="flex flex-wrap items-end gap-3"><Field label="מתאריך"><Input type="date" value={range.from} max={range.to} onChange={(e) => e.target.value && setRange({ ...range, from: e.target.value })} className="w-44" /></Field><Field label="עד תאריך"><Input type="date" value={range.to} min={range.from} max={today} onChange={(e) => e.target.value && setRange({ ...range, to: e.target.value })} className="w-44" /></Field><span className="text-xs text-ink-400 pb-2">עד שנה אחת</span></Card>}
       <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
         <Stat label="סריקות" value={num(s.totals.scans)} />
         <Stat label="כניסות מהגלופה" value={s.totals.visitsFromPlaque !== undefined ? num(s.totals.visitsFromPlaque) : '—'} sub={s.totals.visitsFromPlaque === undefined ? 'במסלול פלוס' : undefined} />
@@ -304,14 +304,14 @@ export function MeStats() {
       </div>
       <Card>
         <div className="flex flex-wrap items-center justify-between gap-2 mb-3"><div className="font-medium">פעילות לאורך זמן</div>
-          <div className="flex gap-3 text-xs text-navy-600">{meSeries.map((x) => <span key={x.key} className="flex items-center gap-1.5"><span aria-hidden="true" className="w-3.5 h-[3px] rounded-full" style={{ background: x.color }} />{x.name}</span>)}</div></div>
+          <div className="flex gap-3 text-xs text-ink-600">{meSeries.map((x) => <span key={x.key} className="flex items-center gap-1.5"><span aria-hidden="true" className="w-3.5 h-[3px] rounded-full" style={{ background: x.color }} />{x.name}</span>)}</div></div>
         <div className="h-64 -mx-2" dir="ltr">
           <ResponsiveContainer>
             <AreaChart data={s.series} margin={{ left: 0, right: 8, top: 8 }}>
               <CartesianGrid stroke={C.grid} vertical={false} />
               <XAxis dataKey="date" tick={{ fontSize: 11, fill: C.axis }} tickLine={false} axisLine={false} minTickGap={20} />
               <YAxis allowDecimals={false} tick={{ fontSize: 11, fill: C.axis }} tickLine={false} axisLine={false} width={28} />
-              <Tooltip cursor={{ stroke: '#8299c0', strokeDasharray: '3 3' }} content={<ChartTip series={meSeries} />} />
+              <Tooltip cursor={{ stroke: '#a3a3ac', strokeDasharray: '3 3' }} content={<ChartTip series={meSeries} />} />
               <Area type="monotone" dataKey="scans" name="סריקות" stroke={C.s1} strokeWidth={2} fill={C.s1} fillOpacity={0.08} activeDot={{ r: 4.5, stroke: '#fff', strokeWidth: 2 }} />
               {s.series[0]?.visits !== undefined && <Area type="monotone" dataKey="visits" name="כניסות" stroke={C.s2} strokeWidth={2} fill="transparent" activeDot={{ r: 4.5, stroke: '#fff', strokeWidth: 2 }} />}
             </AreaChart>
@@ -322,7 +322,7 @@ export function MeStats() {
         <Card>
           <div className="font-medium mb-3">לפי מקור</div>
           <div className="grid gap-2 text-sm">
-            {([['סריקות הגלופה', s.totals.scans], ['כניסות לכרטיס מהגלופה', s.totals.visitsFromPlaque], ['כניסות משיתוף עצמי וקישור ישיר', s.totals.visitsFromShare], ['שמירות איש קשר (vCard)', clicks?.VCARD ?? 0]] as [string, number][]).map(([l, v]) => <div key={l} className="flex justify-between py-1.5 border-b border-sand-100 last:border-0"><span className="text-navy-500">{l}</span><span className="num font-medium">{num(v)}</span></div>)}
+            {([['סריקות הגלופה', s.totals.scans], ['כניסות לכרטיס מהגלופה', s.totals.visitsFromPlaque], ['כניסות משיתוף עצמי וקישור ישיר', s.totals.visitsFromShare], ['שמירות איש קשר (vCard)', clicks?.VCARD ?? 0]] as [string, number][]).map(([l, v]) => <div key={l} className="flex justify-between py-1.5 border-b border-paper-100 last:border-0"><span className="text-ink-500">{l}</span><span className="num font-medium">{num(v)}</span></div>)}
           </div>
         </Card>
       )}
@@ -333,13 +333,13 @@ export function MeStats() {
             <div className="grid gap-2">
               {Object.entries(clicks).sort((a, b) => b[1] - a[1]).map(([k, v]) => {
                 const max = Math.max(...Object.values(clicks));
-                return <div key={k} className="flex items-center gap-3 text-sm"><span className="w-28 text-navy-500">{CH[k] ?? k}</span><div className="flex-1 h-2.5 bg-sand-100 rounded-full overflow-hidden"><div className="h-full bg-teal-600 rounded-full" style={{ width: `${(v / max) * 100}%` }} /></div><span className="num w-10 text-left">{v}</span></div>;
+                return <div key={k} className="flex items-center gap-3 text-sm"><span className="w-28 text-ink-500">{CH[k] ?? k}</span><div className="flex-1 h-2.5 bg-paper-100 rounded-full overflow-hidden"><div className="h-full bg-brand-600 rounded-full" style={{ width: `${(v / max) * 100}%` }} /></div><span className="num w-10 text-left">{v}</span></div>;
               })}
             </div>
-          ) : <div className="text-sm text-navy-400">אין לחיצות בתקופה זו</div>}
+          ) : <div className="text-sm text-ink-400">אין לחיצות בתקופה זו</div>}
         </Card>
       )}
-      <p className="text-xs text-navy-400">{s.disclaimer}{s.updatedAt && ` · עודכן ${date(s.updatedAt)}`}</p>
+      <p className="text-xs text-ink-400">{s.disclaimer}{s.updatedAt && ` · עודכן ${date(s.updatedAt)}`}</p>
     </div>
   );
 }
@@ -358,7 +358,7 @@ export function MeSubscription() {
   if (q.isLoading) return <Loading />;
   if (q.error) return <ErrorBox error={q.error} />;
   const s = q.data;
-  if (!s) return <Card><div className="text-center py-8 text-navy-400">אין מנוי</div></Card>;
+  if (!s) return <Card><div className="text-center py-8 text-ink-400">אין מנוי</div></Card>;
   return (
     <div className="grid gap-5">
       <h1 className="text-2xl font-semibold">המנוי שלי</h1>
@@ -372,7 +372,7 @@ export function MeSubscription() {
       </Section>
       {s.upgrades.length > 0 && (
         <Section title="שדרוג מסלול">
-          {s.upgrades.map((p: any) => <div key={p.id} className="flex items-center justify-between"><div><div className="font-medium">{p.name}</div><div className="text-sm text-navy-400">{ils(p.monthlyPrice)} לחודש · כרטיס ביקור דיגיטלי ונתונים מלאים</div></div><Button variant="teal" loading={upgrade.isPending} onClick={() => upgrade.mutate(p.id)}>שדרוג</Button></div>)}
+          {s.upgrades.map((p: any) => <div key={p.id} className="flex items-center justify-between"><div><div className="font-medium">{p.name}</div><div className="text-sm text-ink-400">{ils(p.monthlyPrice)} לחודש · כרטיס ביקור דיגיטלי ונתונים מלאים</div></div><Button variant="teal" loading={upgrade.isPending} onClick={() => upgrade.mutate(p.id)}>שדרוג</Button></div>)}
         </Section>
       )}
       <Section title="היסטוריית תשלומים">
@@ -381,7 +381,7 @@ export function MeSubscription() {
           { key: 'kind', label: 'סוג', render: (p: any) => PAYMENT_KIND[p.kind] ?? p.kind },
           { key: 'amount', label: 'סכום', render: (p: any) => <span className="num">{ils(p.amount)}</span> },
           { key: 'status', label: 'סטטוס', render: (p: any) => <StatusBadge map={PAYMENT} value={p.status} /> },
-          { key: 'docs', label: 'מסמך', render: (p: any) => p.documents.map((d: any) => <a key={d.id} href={`/api/me/documents/${d.id}`} target="_blank" className="text-teal-700 underline num me-2">{d.number}</a>) },
+          { key: 'docs', label: 'מסמך', render: (p: any) => p.documents.map((d: any) => <a key={d.id} href={`/api/me/documents/${d.id}`} target="_blank" className="text-brand-700 underline num me-2">{d.number}</a>) },
         ]} />
       </Section>
       <Section title="הגדרות חשבון">
@@ -391,7 +391,7 @@ export function MeSubscription() {
         </div>
       </Section>
       <Modal open={cancel} onClose={() => setCancel(false)} title="בקשה לביטול מנוי" footer={<><Button variant="danger" loading={cancelM.isPending} onClick={() => cancelM.mutate()}>שליחת בקשה</Button><Button variant="ghost" onClick={() => setCancel(false)}>חזרה</Button></>}>
-        <p className="text-sm text-navy-500 mb-3">נציג יחזור אליך לטיפול בבקשה. המנוי נשאר פעיל עד לסיום הטיפול.</p>
+        <p className="text-sm text-ink-500 mb-3">נציג יחזור אליך לטיפול בבקשה. המנוי נשאר פעיל עד לסיום הטיפול.</p>
         <Field label="סיבה (רשות)"><Textarea value={reason} onChange={(e) => setReason(e.target.value)} rows={3} /></Field>
       </Modal>
       <PhoneChange open={phoneOpen} onClose={() => setPhoneOpen(false)} />
@@ -432,7 +432,7 @@ export function HostPortal() {
   if (loading) return <Loading />;
   if (!me || me.kind !== 'HOST') return <Navigate to="/login" replace />;
   const d = q.data;
-  const money = (v: number | 'UPDATING') => (v === 'UPDATING' ? <span className="text-base text-navy-400">מתעדכן…</span> : ils(v));
+  const money = (v: number | 'UPDATING') => (v === 'UPDATING' ? <span className="text-base text-ink-400">מתעדכן…</span> : ils(v));
   return (
     <PortalShell tone="wood" subtitle="אזור אישי · צפייה בלבד" nav={[{ to: '/host', label: 'ראשי', icon: I('M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z') }]}>
       {q.isLoading ? <Loading /> : q.error ? <ErrorBox error={q.error} /> : (
@@ -449,14 +449,14 @@ export function HostPortal() {
           </div>
           <div className="grid md:grid-cols-2 gap-5">
             <Section title="התקנות קרובות">
-              {d.installations.length ? d.installations.map((i: any) => <div key={i.date} className="flex justify-between py-2 border-b border-sand-100 last:border-0 text-sm"><span>{date(i.date)}</span><span className="num">{i.plaques} גלופות</span></div>) : <div className="text-sm text-navy-400">אין התקנות מתוכננות</div>}
+              {d.installations.length ? d.installations.map((i: any) => <div key={i.date} className="flex justify-between py-2 border-b border-paper-100 last:border-0 text-sm"><span>{date(i.date)}</span><span className="num">{i.plaques} גלופות</span></div>) : <div className="text-sm text-ink-400">אין התקנות מתוכננות</div>}
             </Section>
             <Section title="היסטוריית תשלומים">
-              {d.payments.length ? d.payments.map((p: any, i: number) => <div key={i} className="flex justify-between py-2 border-b border-sand-100 last:border-0 text-sm"><span>{date(p.date)}</span><span className="num font-medium">{ils(p.amount)}</span></div>) : <div className="text-sm text-navy-400">טרם בוצעו תשלומים</div>}
+              {d.payments.length ? d.payments.map((p: any, i: number) => <div key={i} className="flex justify-between py-2 border-b border-paper-100 last:border-0 text-sm"><span>{date(p.date)}</span><span className="num font-medium">{ils(p.amount)}</span></div>) : <div className="text-sm text-ink-400">טרם בוצעו תשלומים</div>}
             </Section>
           </div>
-          <p className="text-xs text-navy-400">ההכנסה מחושבת מחיובים שנגבו בפועל. פרטי המפרסמים והמחירים אינם מוצגים באזור זה.</p>
-          <Card className="text-sm text-navy-500">שירות לקוחות: <a className="num text-teal-700 underline" href={`tel:${d.support.phone}`}>{d.support.phone}</a> · {d.support.hours}</Card>
+          <p className="text-xs text-ink-400">ההכנסה מחושבת מחיובים שנגבו בפועל. פרטי המפרסמים והמחירים אינם מוצגים באזור זה.</p>
+          <Card className="text-sm text-ink-500">שירות לקוחות: <a className="num text-brand-700 underline" href={`tel:${d.support.phone}`}>{d.support.phone}</a> · {d.support.hours}</Card>
           <SupportBox endpoint="/api/host/support" />
         </div>
       )}

@@ -35,8 +35,8 @@ function Templates() {
   return (
     <Card>
       <Table rows={q.data!} onRow={(r) => setEdit(r)} cols={[
-        { key: 'name', label: 'תבנית', render: (r: any) => <div><div className="font-medium">{r.name}</div><div className="text-xs text-navy-400 ltr text-right">{r.key}</div></div> },
-        { key: 'trigger', label: 'טריגר', render: (r: any) => <span className="text-navy-500 text-sm">{r.trigger}</span> },
+        { key: 'name', label: 'תבנית', render: (r: any) => <div><div className="font-medium">{r.name}</div><div className="text-xs text-ink-400 ltr text-right">{r.key}</div></div> },
+        { key: 'trigger', label: 'טריגר', render: (r: any) => <span className="text-ink-500 text-sm">{r.trigger}</span> },
         { key: 'aud', label: 'קהל', render: (r: any) => AUD[r.audience] ?? r.audience },
         { key: 'ch', label: 'ערוץ', render: (r: any) => CHANNEL[r.channel] ?? r.channel },
         { key: 'st', label: 'סטטוס', render: (r: any) => <div className="flex gap-1"><Badge tone={r.status === 'ACTIVE' ? 'green' : r.status === 'DRAFT' ? 'amber' : 'gray'}>{r.status === 'ACTIVE' ? 'פעילה' : r.status === 'DRAFT' ? 'טיוטה' : 'מושבתת'}</Badge>{r.isMarketing && <Badge tone="blue">שיווקית</Badge>}</div> },
@@ -67,7 +67,7 @@ function TemplateModal({ t, canEdit, onClose }: { t: any; canEdit: boolean; onCl
           <Field label="סטטוס"><Select value={f.status} disabled={!canEdit || t.key === 'otp_code'} onChange={(e) => setF({ ...f, status: e.target.value })}><option value="ACTIVE">פעילה</option><option value="DRAFT">טיוטה</option><option value="DISABLED">מושבתת</option></Select></Field>
         </div>
         <Field label="נוסח" hint={`משתנים: ${vars.join(' ') || '—'}`}><Textarea value={f.body} disabled={!canEdit} onChange={(e) => setF({ ...f, body: e.target.value })} rows={6} /></Field>
-        <div className="text-xs text-navy-400">טריגר: {t.trigger} · אישור ספק (WhatsApp): {t.providerApproval}</div>
+        <div className="text-xs text-ink-400">טריגר: {t.trigger} · אישור ספק (WhatsApp): {t.providerApproval}</div>
         {preview && <div className="rounded-2xl bg-[#e7f7e3] p-4 text-sm whitespace-pre-wrap max-w-md shadow-sm">{preview}</div>}
       </div>
     </Modal>
@@ -99,11 +99,11 @@ function Log() {
         {q.isLoading ? <Loading /> : q.error ? <ErrorBox error={q.error} /> : (
           <>
             <Table pageSize={Infinity} rows={q.data.rows} dense cols={[
-              { key: 'at', label: 'זמן', render: (r: any) => <span className="num text-xs text-navy-500">{dateTime(r.createdAt)}</span> },
+              { key: 'at', label: 'זמן', render: (r: any) => <span className="num text-xs text-ink-500">{dateTime(r.createdAt)}</span> },
               { key: 'to', label: 'נמען', render: (r: any) => <span className="num ltr text-xs">{r.toAddress}</span> },
               { key: 'tpl', label: 'תבנית', render: (r: any) => <span className="text-xs">{r.templateKey ?? 'ידני'}</span> },
               { key: 'ch', label: 'ערוץ', render: (r: any) => <span className="text-xs">{CHANNEL[r.channel] ?? r.channel}</span> },
-              { key: 'body', label: 'תוכן', render: (r: any) => <div className="max-w-md text-xs text-navy-600 line-clamp-2">{r.body}</div> },
+              { key: 'body', label: 'תוכן', render: (r: any) => <div className="max-w-md text-xs text-ink-600 line-clamp-2">{r.body}</div> },
               { key: 'st', label: 'סטטוס', render: (r: any) => { const s = MSG_STATUS[r.status] ?? [r.status, 'gray']; return <div><Badge tone={s[1]}>{s[0]}</Badge>{r.error && <div className="text-[11px] text-red-600 mt-0.5">{r.error}</div>}</div>; } },
               { key: 'act', label: '', render: (r: any) => can('messages.send') && r.status === 'FAILED' && r.templateKey !== 'otp_code' ? <Button size="sm" variant="secondary" onClick={() => resend.mutate(r.id)}>שליחה חוזרת</Button> : null },
             ]} />

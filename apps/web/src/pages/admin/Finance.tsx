@@ -74,12 +74,12 @@ function Payments() {
         {q.isLoading ? <Loading /> : q.error ? <ErrorBox error={q.error} /> : (
           <>
             <Table pageSize={Infinity} rows={q.data.rows} onRow={(r: any) => { const n = new URLSearchParams(sp); n.set('payment', r.id); setSp(n); }} cols={[
-              { key: 'date', label: 'תאריך', sort: (r: any) => r.createdAt, render: (r: any) => <span className="num text-navy-500">{dateTime(r.createdAt)}</span> },
-              { key: 'adv', label: 'מפרסם', render: (r: any) => <div><div className="font-medium">{r.advertiser.businessName || r.advertiser.fullName}</div><div className="text-xs text-navy-400">{r.advertiser.advCode} · {r.subscription?.host?.businessName ?? '—'}</div></div> },
-              { key: 'kind', label: 'סוג', render: (r: any) => <span>{PAYMENT_KIND[r.kind] ?? r.kind}{r.periodKey && r.periodKey !== 'JOIN' && <span className="text-xs text-navy-400 num"> · {r.periodKey}</span>}</span> },
+              { key: 'date', label: 'תאריך', sort: (r: any) => r.createdAt, render: (r: any) => <span className="num text-ink-500">{dateTime(r.createdAt)}</span> },
+              { key: 'adv', label: 'מפרסם', render: (r: any) => <div><div className="font-medium">{r.advertiser.businessName || r.advertiser.fullName}</div><div className="text-xs text-ink-400">{r.advertiser.advCode} · {r.subscription?.host?.businessName ?? '—'}</div></div> },
+              { key: 'kind', label: 'סוג', render: (r: any) => <span>{PAYMENT_KIND[r.kind] ?? r.kind}{r.periodKey && r.periodKey !== 'JOIN' && <span className="text-xs text-ink-400 num"> · {r.periodKey}</span>}</span> },
               { key: 'amount', label: 'סכום', sort: (r: any) => r.amount, render: (r: any) => <span className="num font-medium">{ils(r.amount, 2)}</span> },
               { key: 'status', label: 'סטטוס', render: (r: any) => <StatusBadge map={PAYMENT} value={r.status} /> },
-              { key: 'doc', label: 'מסמך', render: (r: any) => r.documents.length ? r.documents.map((d: any) => <a key={d.id} href={`/api/admin/documents/${d.id}`} target="_blank" rel="noreferrer" onClick={(e) => e.stopPropagation()} className="text-teal-700 underline num text-xs me-2">{d.number}</a>) : <span className="text-navy-400">—</span> },
+              { key: 'doc', label: 'מסמך', render: (r: any) => r.documents.length ? r.documents.map((d: any) => <a key={d.id} href={`/api/admin/documents/${d.id}`} target="_blank" rel="noreferrer" onClick={(e) => e.stopPropagation()} className="text-brand-700 underline num text-xs me-2">{d.number}</a>) : <span className="text-ink-400">—</span> },
             ]} />
             <Pager total={q.data.total} page={Number(f.page)} size={q.data.pageSize} onPage={(p) => { const n = new URLSearchParams(sp); n.set('page', String(p)); setSp(n); }} />
           </>
@@ -111,7 +111,7 @@ function PaymentModal({ id, onClose }: { id: string; onClose: () => void }) {
       {q.isLoading ? <Loading /> : q.error ? <ErrorBox error={q.error} /> : (
         <div className="grid gap-5">
           <KV items={[
-            ['מפרסם', <Link className="text-teal-700 underline" to={`/admin/advertisers/${p.advertiser.id}`}>{p.advertiser.businessName || p.advertiser.fullName} ({p.advertiser.advCode})</Link>],
+            ['מפרסם', <Link className="text-brand-700 underline" to={`/admin/advertisers/${p.advertiser.id}`}>{p.advertiser.businessName || p.advertiser.fullName} ({p.advertiser.advCode})</Link>],
             ['מארח', p.subscription?.host?.businessName], ['מסלול', p.subscription?.plan?.name],
             ['סוג', PAYMENT_KIND[p.kind] ?? p.kind], ['תקופה', p.periodKey], ['סכום', <span className="num">{ils(p.amount, 2)}</span>],
             ['הוחזר', <span className="num">{ils(p.refundedAmount, 2)}</span>], ['סטטוס', <StatusBadge map={PAYMENT} value={p.status} />],
@@ -119,17 +119,17 @@ function PaymentModal({ id, onClose }: { id: string; onClose: () => void }) {
           ]} />
           <div>
             <h4 className="font-medium mb-2">ניסיונות חיוב</h4>
-            {p.attemptLog.map((a: any) => <div key={a.id} className="text-sm py-1.5 border-b border-sand-100 flex gap-3"><span className="num text-navy-400">{dateTime(a.at)}</span><Badge tone={a.result === 'OK' || a.result === 'SUCCEEDED' ? 'green' : 'red'}>{a.result}</Badge><span className="text-navy-500">{a.error ?? ''}</span></div>)}
-            {!p.attemptLog.length && <div className="text-sm text-navy-400">אין ניסיונות</div>}
+            {p.attemptLog.map((a: any) => <div key={a.id} className="text-sm py-1.5 border-b border-paper-100 flex gap-3"><span className="num text-ink-400">{dateTime(a.at)}</span><Badge tone={a.result === 'OK' || a.result === 'SUCCEEDED' ? 'green' : 'red'}>{a.result}</Badge><span className="text-ink-500">{a.error ?? ''}</span></div>)}
+            {!p.attemptLog.length && <div className="text-sm text-ink-400">אין ניסיונות</div>}
           </div>
           {p.refunds.length > 0 && (
             <div><h4 className="font-medium mb-2">החזרים</h4>
-              {p.refunds.map((r: any) => <div key={r.id} className="text-sm py-1.5 flex gap-3 items-center"><span className="num">{ils(r.amount, 2)}</span><StatusBadge map={REFUND_STATUS} value={r.status} /><span className="text-navy-500">{r.reason}</span></div>)}
+              {p.refunds.map((r: any) => <div key={r.id} className="text-sm py-1.5 flex gap-3 items-center"><span className="num">{ils(r.amount, 2)}</span><StatusBadge map={REFUND_STATUS} value={r.status} /><span className="text-ink-500">{r.reason}</span></div>)}
             </div>
           )}
           {p.documents.length > 0 && (
             <div><h4 className="font-medium mb-2">מסמכים</h4>
-              {p.documents.map((d: any) => <a key={d.id} href={`/api/admin/documents/${d.id}`} target="_blank" rel="noreferrer" className="block text-sm text-teal-700 underline">{DOC_KIND[d.kind] ?? d.kind} {d.number} · {ils(d.amount, 2)}</a>)}
+              {p.documents.map((d: any) => <a key={d.id} href={`/api/admin/documents/${d.id}`} target="_blank" rel="noreferrer" className="block text-sm text-brand-700 underline">{DOC_KIND[d.kind] ?? d.kind} {d.number} · {ils(d.amount, 2)}</a>)}
             </div>
           )}
         </div>
@@ -180,7 +180,7 @@ function Failed() {
         { key: 'adv', label: 'מפרסם', render: (r: any) => <Link to={`/admin/advertisers/${r.advertiser.id}`} className="font-medium hover:underline">{r.advertiser.businessName || r.advertiser.fullName}</Link> },
         { key: 'phone', label: 'טלפון', render: (r: any) => <span className="num">{phone(r.advertiser.phone)}</span> },
         { key: 'amount', label: 'סכום', sort: (r: any) => r.amount, render: (r: any) => <span className="num">{ils(r.amount, 2)}</span> },
-        { key: 'reason', label: 'סיבה', render: (r: any) => <span className="text-navy-500">{r.failureReason ?? '—'}</span> },
+        { key: 'reason', label: 'סיבה', render: (r: any) => <span className="text-ink-500">{r.failureReason ?? '—'}</span> },
         { key: 'att', label: 'ניסיונות', sort: (r: any) => r.attempts, render: (r: any) => <span className="num">{r.attempts}</span> },
         { key: 'sub', label: 'מנוי', render: (r: any) => r.subscription ? <Badge tone={r.subscription.status === 'PAST_DUE' ? 'red' : 'gray'}>{r.subscription.status}</Badge> : '—' },
         { key: 'act', label: '', render: (r: any) => <div className="flex gap-1.5">
@@ -205,7 +205,7 @@ function Refunds() {
         { key: 'adv', label: 'מפרסם', render: (r: any) => r.payment.advertiser.businessName || r.payment.advertiser.fullName },
         { key: 'kind', label: 'סוג', render: (r: any) => r.kind === 'CREDIT' ? 'זיכוי' : 'החזר' },
         { key: 'amount', label: 'סכום', render: (r: any) => <span className="num">{ils(r.amount, 2)}</span> },
-        { key: 'reason', label: 'סיבה', render: (r: any) => <span className="text-navy-500">{r.reason}</span> },
+        { key: 'reason', label: 'סיבה', render: (r: any) => <span className="text-ink-500">{r.reason}</span> },
         { key: 'status', label: 'סטטוס', render: (r: any) => <StatusBadge map={REFUND_STATUS} value={r.status} /> },
       ]} />
     </Card>
@@ -310,7 +310,7 @@ function SandboxControls() {
       </Section>
       <Section title="כרטיסי בדיקה">
         <div className="grid gap-2 text-sm">
-          {Object.entries(q.data.testCards ?? {}).map(([k, v]: any) => <div key={k} className="flex justify-between gap-3"><span className="ltr num">{k.replace(/(\d{4})(?=\d)/g, '$1 ')}</span><span className="text-navy-500">{v.label}</span></div>)}
+          {Object.entries(q.data.testCards ?? {}).map(([k, v]: any) => <div key={k} className="flex justify-between gap-3"><span className="ltr num">{k.replace(/(\d{4})(?=\d)/g, '$1 ')}</span><span className="text-ink-500">{v.label}</span></div>)}
         </div>
         <div className="mt-4 flex gap-2">
           <Button variant={down ? 'teal' : 'danger'} loading={m.isPending} onClick={() => m.mutate(!down)}>{down ? 'החזרת ספק התשלומים לפעולה' : 'הדמיית תקלה בספק התשלומים'}</Button>
@@ -357,7 +357,7 @@ export function Payouts() {
       <Card>
         {q.isLoading ? <Loading /> : q.error ? <ErrorBox error={q.error} /> : (
           <Table rows={rows} onRow={(r: any) => setDetail(r.id)} empty="אין תשלומים לתקופה. לחצו 'הכנת תשלומים'." cols={[
-            { key: 'host', label: 'מארח', render: (r: any) => <div><div className="font-medium">{r.host.businessName}</div><div className="text-xs text-navy-400 num">{r.host.code}</div></div> },
+            { key: 'host', label: 'מארח', render: (r: any) => <div><div className="font-medium">{r.host.businessName}</div><div className="text-xs text-ink-400 num">{r.host.code}</div></div> },
             { key: 'amount', label: 'סכום', render: (r: any) => <span className="num font-medium">{ils(r.amount, 2)}</span> },
             { key: 'bank', label: 'חשבון', render: (r: any) => r.host.bankLast4 ? <span className="num">••{r.host.bankLast4}</span> : <Badge tone="red">חסר</Badge> },
             { key: 'status', label: 'סטטוס', render: (r: any) => <StatusBadge map={PAYOUT_STATUS} value={r.status} /> },
@@ -385,10 +385,10 @@ function PayoutModal({ id, onClose }: { id: string; onClose: () => void }) {
     </>}>
       {q.isLoading ? <Loading /> : q.error ? <ErrorBox error={q.error} /> : (
         <div className="grid gap-5">
-          <KV items={[['מארח', <Link to={`/admin/hosts/${p.host.id}`} className="text-teal-700 underline">{p.host.businessName}</Link>], ['תקופה', <span className="num">{p.periodMonth}</span>], ['סכום', <span className="num">{ils(p.amount, 2)}</span>], ['קיזוז החזרים', <span className="num">{ils(p.reversals, 2)}</span>], ['סטטוס', <StatusBadge map={PAYOUT_STATUS} value={p.status} />]]} />
+          <KV items={[['מארח', <Link to={`/admin/hosts/${p.host.id}`} className="text-brand-700 underline">{p.host.businessName}</Link>], ['תקופה', <span className="num">{p.periodMonth}</span>], ['סכום', <span className="num">{ils(p.amount, 2)}</span>], ['קיזוז החזרים', <span className="num">{ils(p.reversals, 2)}</span>], ['סטטוס', <StatusBadge map={PAYOUT_STATUS} value={p.status} />]]} />
           <div>
             <h4 className="font-medium mb-2">לפי מסלול</h4>
-            {Object.entries(p.byPlan).map(([k, v]: any) => <div key={k} className="flex justify-between text-sm py-1 border-b border-sand-100"><span>{k}</span><span className="num">{v.count} × · {ils(v.amount, 2)}</span></div>)}
+            {Object.entries(p.byPlan).map(([k, v]: any) => <div key={k} className="flex justify-between text-sm py-1 border-b border-paper-100"><span>{k}</span><span className="num">{v.count} × · {ils(v.amount, 2)}</span></div>)}
           </div>
           {p.status === 'PENDING_APPROVAL' && <Notice tone="amber">התשלום ממתין לאישור בתור האישורים.</Notice>}
           {p.status === 'BLOCKED_NO_BANK' && <Notice tone="red">לא ניתן לשלם: חסרים פרטי בנק במארח.</Notice>}

@@ -87,13 +87,13 @@ export function PlaqueDetail() {
       <PageHeader back="/admin/plaques" title={<span className="flex items-center gap-3 num">{p.code} <StatusBadge map={ROUTE} value={r?.status} /></span>} subtitle={`${p.kind === 'JOIN' ? 'גלופת הצטרפות' : p.category?.name ?? ''} · מס׳ סידורי ${p.serial} · ${PHYSICAL[p.physicalStatus]}`} />
       <div className="grid lg:grid-cols-[280px_1fr] gap-5 items-start">
         <Card className="text-center">
-          <img src={`/api/admin/plaques/${id}/qr.svg`} alt="QR" className="w-full max-w-56 mx-auto bg-white rounded-xl border border-sand-200 p-2" />
-          <div className="ltr text-xs text-navy-500 break-all mt-3">{url}</div>
+          <img src={`/api/admin/plaques/${id}/qr.svg`} alt="QR" className="w-full max-w-56 mx-auto bg-white rounded-xl border border-paper-200 p-2" />
+          <div className="ltr text-xs text-ink-500 break-all mt-3">{url}</div>
           <div className="flex justify-center gap-4 mt-3 text-sm">
-            <a className="text-teal-700 underline" href={`/api/admin/plaques/${id}/qr.svg?download=1`}>הורדת SVG לדפוס</a>
-            {r?.code && <a className="text-teal-700 underline" href={`/q/${r.code}`} target="_blank" rel="noreferrer">בדיקת סריקה ↗</a>}
+            <a className="text-brand-700 underline" href={`/api/admin/plaques/${id}/qr.svg?download=1`}>הורדת SVG לדפוס</a>
+            {r?.code && <a className="text-brand-700 underline" href={`/q/${r.code}`} target="_blank" rel="noreferrer">בדיקת סריקה ↗</a>}
           </div>
-          <div className="grid grid-cols-2 gap-2 mt-4 text-sm"><div className="bg-sand-50 rounded-xl p-2"><div className="text-navy-400 text-xs">סריקות 30 יום</div><div className="font-semibold num">{num(scans30)}</div></div><div className="bg-sand-50 rounded-xl p-2"><div className="text-navy-400 text-xs">סריקה אחרונה</div><div className="font-medium text-xs">{dateTime(lastScanAt)}</div></div></div>
+          <div className="grid grid-cols-2 gap-2 mt-4 text-sm"><div className="bg-paper-50 rounded-xl p-2"><div className="text-ink-400 text-xs">סריקות 30 יום</div><div className="font-semibold num">{num(scans30)}</div></div><div className="bg-paper-50 rounded-xl p-2"><div className="text-ink-400 text-xs">סריקה אחרונה</div><div className="font-medium text-xs">{dateTime(lastScanAt)}</div></div></div>
         </Card>
         <div className="grid gap-5">
           <Tabs value={tab} onChange={setTab} tabs={[{ key: 'overview', label: 'פרטים ופעולות' }, { key: 'events', label: 'אירועי סטטוס', count: p.statusEvents.length }, { key: 'history', label: 'יומן' }]} />
@@ -102,7 +102,7 @@ export function PlaqueDetail() {
               <div className="grid md:grid-cols-2 gap-5">
                 <Section title="שיוך נוכחי">
                   {a ? <KV items={[['מפרסם', <Link className="underline" to={`/admin/advertisers/${a.advertiserId}`}>{a.advertiser.fullName}</Link>], ['מארח', <Link className="underline" to={`/admin/hosts/${a.hostId}`}>{a.host.businessName}</Link>], ['מאז', date(a.startedAt)]]} />
-                    : p.joinHost ? <KV items={[['מארח', <Link className="underline" to={`/admin/hosts/${p.joinHostId}`}>{p.joinHost.businessName}</Link>]]} /> : <div className="text-sm text-navy-400">לא משויכת</div>}
+                    : p.joinHost ? <KV items={[['מארח', <Link className="underline" to={`/admin/hosts/${p.joinHostId}`}>{p.joinHost.businessName}</Link>]]} /> : <div className="text-sm text-ink-400">לא משויכת</div>}
                 </Section>
                 <Section title="ניתוב QR">
                   <KV items={[['מצב', <StatusBadge map={ROUTE} value={r?.status} />], ['עקיפת יעד', r?.overrideUrl ? <span className="ltr text-xs break-all">{r.overrideUrl}</span> : '—'], ['סיבת השבתה', r?.disabledReason]]} />
@@ -116,7 +116,7 @@ export function PlaqueDetail() {
               </div>
               <Section title="מצב פיזי" subtitle={PHYSICAL[p.physicalStatus]}>
                 <KV items={[['ספק', p.supplier], ['הזמנת ייצור', p.productionOrder?.number], ['התקבלה', date(p.receivedAt)], ['שובצה', date(p.scheduledAt)], ['הותקנה', date(p.installedAt)], ['נאספה', date(p.collectedAt)], ['מצב', p.condition]]} />
-                {installPhotoUrl && <img src={installPhotoUrl} alt="תמונת התקנה" className="mt-3 max-h-48 rounded-xl border border-sand-200" />}
+                {installPhotoUrl && <img src={installPhotoUrl} alt="תמונת התקנה" className="mt-3 max-h-48 rounded-xl border border-paper-200" />}
                 {can('plaques.write') && <div className="flex flex-wrap gap-2 mt-4">
                   {p.physicalStatus === 'IN_PRODUCTION' && phys('receive', 'סימון התקבלה')}
                   {p.physicalStatus === 'INSTALLED' && phys('request_collection', 'בקשת איסוף')}
@@ -172,7 +172,7 @@ export function Inventory() {
           { key: 'inStock', label: 'במלאי', sort: (r: any) => r.inStock, render: (r: any) => <span className="num">{r.inStock}</span> },
           { key: 'inProduction', label: 'בייצור', render: (r: any) => <span className="num">{r.inProduction}</span> },
           { key: 'demand', label: 'ביקוש', sort: (r: any) => r.demand, render: (r: any) => <span className="num">{r.demand}</span> },
-          { key: 'gap', label: 'פער', sort: (r: any) => r.gap, render: (r: any) => r.gap < 0 ? <Badge tone="red">{-r.gap} חסרות</Badge> : <span className="text-navy-400 num">+{r.gap}</span> },
+          { key: 'gap', label: 'פער', sort: (r: any) => r.gap, render: (r: any) => r.gap < 0 ? <Badge tone="red">{-r.gap} חסרות</Badge> : <span className="text-ink-400 num">+{r.gap}</span> },
           { key: 'order', label: 'להזמנה', render: (r: any) => can('plaques.write') && r.productionApproved && <Input type="number" min={0} className="h-8 w-20" value={order[r.categoryId] ?? ''} placeholder={r.gap < 0 ? String(-r.gap) : '0'} onChange={(e) => setOrder({ ...order, [r.categoryId]: Number(e.target.value) })} /> },
         ]} />
       </Section>
@@ -227,8 +227,8 @@ export function Installations() {
             {can('installations.write') && <Button size="sm" variant="secondary" disabled={open > 0} onClick={() => post(`batches/${b.id}/close`)}>סגירת סבב</Button>}
           </>}>
             <Table dense rows={b.tasks} empty="אין משימות בסבב" cols={[
-              { key: 'sel', label: '', className: 'w-8', render: (t: any) => ['PLANNED', 'ASSIGNED'].includes(t.status) && <input type="checkbox" aria-label="בחירת שורה" className="accent-teal-600" checked={sel.includes(t.id)} onChange={(e) => setSel(e.target.checked ? [...sel, t.id] : sel.filter((x) => x !== t.id))} /> },
-              { key: 'host', label: 'מארח', render: (t: any) => <div><Link className="font-medium hover:text-teal-700" to={`/admin/hosts/${t.hostId}`}>{t.host.businessName}</Link><div className="text-xs text-navy-400">{t.host.address}, {t.host.city}</div></div> },
+              { key: 'sel', label: '', className: 'w-8', render: (t: any) => ['PLANNED', 'ASSIGNED'].includes(t.status) && <input type="checkbox" aria-label="בחירת שורה" className="accent-brand-600" checked={sel.includes(t.id)} onChange={(e) => setSel(e.target.checked ? [...sel, t.id] : sel.filter((x) => x !== t.id))} /> },
+              { key: 'host', label: 'מארח', render: (t: any) => <div><Link className="font-medium hover:text-brand-700" to={`/admin/hosts/${t.hostId}`}>{t.host.businessName}</Link><div className="text-xs text-ink-400">{t.host.address}, {t.host.city}</div></div> },
               { key: 'kind', label: 'סוג', render: (t: any) => TASK_KIND[t.kind] },
               { key: 'plaque', label: 'גלופה', render: (t: any) => <Link className="num underline text-xs" to={`/admin/plaques/${t.plaqueId}`}>{t.plaque.code}</Link> },
               { key: 'cat', label: 'תחום', render: (t: any) => t.plaque.category?.name ?? '—' },
@@ -237,13 +237,13 @@ export function Installations() {
               { key: 'act', label: '', render: (t: any) => can('installations.write') && <div className="flex gap-1">
                 {['PLANNED', 'ASSIGNED'].includes(t.status) && <Button size="sm" variant="ghost" onClick={() => setMove({ id: t.id, date: '' })}>העברה</Button>}
                 {['PLANNED', 'ASSIGNED'].includes(t.status) && <Button size="sm" variant="ghost" onClick={() => reason.ask({ title: 'לא בוצע', label: 'סיבה (המשימה תשובץ לסבב הבא והלקוח יעודכן)', confirm: 'עדכון', run: (x) => api.post(`/api/admin/installations/tasks/${t.id}/not-done`, { reason: x }).then(refresh) })}>לא בוצע</Button>}
-                {t.status === 'DONE_PENDING_APPROVAL' && <Link to="/admin/work?tab=approvals" className="text-xs text-teal-700 underline">לאישור</Link>}
+                {t.status === 'DONE_PENDING_APPROVAL' && <Link to="/admin/work?tab=approvals" className="text-xs text-brand-700 underline">לאישור</Link>}
               </div> },
             ]} />
           </Section>
         );
       })}
-      {!upcoming.length && <Card><div className="text-center py-10 text-navy-400">אין סבבים פתוחים</div></Card>}
+      {!upcoming.length && <Card><div className="text-center py-10 text-ink-400">אין סבבים פתוחים</div></Card>}
       <Modal open={!!move} onClose={() => setMove(null)} title="העברת משימה לסבב אחר" footer={<Button disabled={!move?.date} onClick={() => post(`tasks/${move.id}/move`, { date: move.date }).then(() => setMove(null))}>העברה</Button>}>
         <Field label="תאריך סבב (1 או 15 לחודש)"><Input type="date" value={move?.date ?? ''} onChange={(e) => setMove({ ...move, date: e.target.value })} /></Field>
       </Modal>
@@ -276,28 +276,28 @@ export function InstallerApp() {
   const byDate = new Map<string, any[]>();
   for (const t of q.data ?? []) byDate.set(t.date ?? '', [...(byDate.get(t.date ?? '') ?? []), t]);
   return (
-    <div className="min-h-dvh bg-sand-100">
-      <header className="bg-navy-800 text-white px-5 py-4 flex items-center justify-between sticky top-0 z-10"><Logo light /><div className="text-sm flex items-center gap-3"><span className="text-white/70">{me.name}</span><button onClick={logout} className="text-white/50">יציאה</button></div></header>
+    <div className="min-h-dvh bg-paper-100">
+      <header className="bg-ink-800 text-white px-5 py-4 flex items-center justify-between sticky top-0 z-10"><Logo light /><div className="text-sm flex items-center gap-3"><span className="text-white/70">{me.name}</span><button onClick={logout} className="text-white/50">יציאה</button></div></header>
       <main className="max-w-lg mx-auto p-4 grid gap-4">
         <h1 className="text-xl font-semibold">המשימות שלי</h1>
-        {q.isLoading ? <Loading /> : !q.data?.length ? <Card><div className="text-center py-10 text-navy-400">אין משימות משובצות</div></Card> : [...byDate.entries()].map(([d, tasks]) => (
+        {q.isLoading ? <Loading /> : !q.data?.length ? <Card><div className="text-center py-10 text-ink-400">אין משימות משובצות</div></Card> : [...byDate.entries()].map(([d, tasks]) => (
           <div key={d} className="grid gap-3">
-            <div className="text-sm font-medium text-navy-500">סבב {date(d)}</div>
+            <div className="text-sm font-medium text-ink-500">סבב {date(d)}</div>
             {tasks.map((t: any, i: number) => (
               <Card key={t.id} className={cx(t.status === 'DONE_PENDING_APPROVAL' && 'opacity-60')}>
                 <div className="flex items-start justify-between gap-3">
-                  <div><div className="text-xs text-navy-400 num">#{i + 1} · {TASK_KIND[t.kind]}</div><div className="font-semibold text-lg">{t.host.businessName}</div><div className="text-sm text-navy-500">{t.host.address}, {t.host.city}</div></div>
+                  <div><div className="text-xs text-ink-400 num">#{i + 1} · {TASK_KIND[t.kind]}</div><div className="font-semibold text-lg">{t.host.businessName}</div><div className="text-sm text-ink-500">{t.host.address}, {t.host.city}</div></div>
                   <StatusBadge map={TASK_STATUS} value={t.status} />
                 </div>
                 <div className="grid grid-cols-2 gap-2 mt-3 text-sm">
-                  <a href={`tel:${t.host.phone}`} className="h-10 rounded-xl bg-sand-100 grid place-items-center">חיוג <span className="num ms-1">{phone(t.host.phone)}</span></a>
-                  <a href={`https://waze.com/ul?q=${encodeURIComponent(`${t.host.address} ${t.host.city}`)}`} target="_blank" className="h-10 rounded-xl bg-sand-100 grid place-items-center">ניווט</a>
+                  <a href={`tel:${t.host.phone}`} className="h-10 rounded-xl bg-paper-100 grid place-items-center">חיוג <span className="num ms-1">{phone(t.host.phone)}</span></a>
+                  <a href={`https://waze.com/ul?q=${encodeURIComponent(`${t.host.address} ${t.host.city}`)}`} target="_blank" className="h-10 rounded-xl bg-paper-100 grid place-items-center">ניווט</a>
                 </div>
-                <div className="text-sm mt-3 flex justify-between"><span className="text-navy-400">גלופה</span><span className="num font-medium">{t.plaque.code} · {t.plaque.category?.name ?? 'הצטרפות'}</span></div>
-                {t.host.hours && <div className="text-xs text-navy-400 mt-1">שעות: {t.host.hours}</div>}
+                <div className="text-sm mt-3 flex justify-between"><span className="text-ink-400">גלופה</span><span className="num font-medium">{t.plaque.code} · {t.plaque.category?.name ?? 'הצטרפות'}</span></div>
+                {t.host.hours && <div className="text-xs text-ink-400 mt-1">שעות: {t.host.hours}</div>}
                 {['ASSIGNED', 'NOT_DONE'].includes(t.status) && (
                   <div className="grid grid-cols-[1fr_auto] gap-2 mt-4">
-                    <label className={cx('h-12 rounded-xl bg-teal-600 text-white font-medium grid place-items-center cursor-pointer', busy === t.id && 'opacity-60')}>
+                    <label className={cx('h-12 rounded-xl bg-brand-600 text-white font-medium grid place-items-center cursor-pointer', busy === t.id && 'opacity-60')}>
                       <input type="file" accept="image/*" capture="environment" className="hidden" disabled={!!busy} onChange={(e) => e.target.files?.[0] && done(t, e.target.files[0])} />
                       {busy === t.id ? 'מעלה…' : '📷 צילום וסימון בוצע'}
                     </label>

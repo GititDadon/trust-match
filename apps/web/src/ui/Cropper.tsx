@@ -36,7 +36,7 @@ export function CropModal({ file, onCancel, onDone, busy }: { file: File | null;
       <div className="grid gap-4 justify-items-center">
         <div
           dir="ltr"
-          className="relative overflow-hidden rounded-2xl bg-sand-200 touch-none cursor-grab active:cursor-grabbing select-none"
+          className="relative overflow-hidden rounded-2xl bg-paper-200 touch-none cursor-grab active:cursor-grabbing select-none"
           style={{ width: FRAME, height: FRAME }}
           onPointerDown={(e) => { (e.target as HTMLElement).setPointerCapture(e.pointerId); drag.current = { x: e.clientX, y: e.clientY, px: pos.x, py: pos.y }; }}
           onPointerMove={(e) => { const d = drag.current; if (d) setPos(clamp({ x: d.px + e.clientX - d.x, y: d.py + e.clientY - d.y })); }}
@@ -50,10 +50,10 @@ export function CropModal({ file, onCancel, onDone, busy }: { file: File | null;
           <div className="absolute inset-0 rounded-full ring-[999px] ring-black/35 pointer-events-none" />
         </div>
         <label className="flex items-center gap-3 text-sm w-full max-w-[260px]">
-          <span className="text-navy-500">הגדלה</span>
-          <input type="range" min={1} max={3} step={0.01} value={zoom} onChange={(e) => setZoom(Number(e.target.value))} className="flex-1 accent-teal-600" />
+          <span className="text-ink-500">הגדלה</span>
+          <input type="range" min={1} max={3} step={0.01} value={zoom} onChange={(e) => setZoom(Number(e.target.value))} className="flex-1 accent-brand-600" />
         </label>
-        <p className="text-xs text-navy-400 text-center">גררו את התמונה כדי למקם אותה. כך היא תוצג בכרטיס.</p>
+        <p className="text-xs text-ink-400 text-center">גררו את התמונה כדי למקם אותה. כך היא תוצג בכרטיס.</p>
       </div>
     </Modal>
   );

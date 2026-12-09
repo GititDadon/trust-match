@@ -91,6 +91,8 @@ async function staffLogin(ctx) {
     ['admin-hosts', 'staff', '/admin/hosts'],
     ['admin-host-detail', 'staff', hostId && `/admin/hosts/${hostId}`],
     ['admin-cards', 'staff', '/admin/cards'],
+    ['admin-gallery', 'staff', '/admin/gallery'],
+    ['admin-gallery-list', 'staff', '/admin/gallery?view=list'],
     ['admin-plaques', 'staff', '/admin/plaques'],
     ['admin-finance', 'staff', '/admin/finance'],
     ['admin-settings', 'staff', '/admin/settings'],

@@ -44,9 +44,9 @@ export function CardEditor({ initial, editable, draftKey, icon, imageUrl, hostNa
         {header}
         {!editable && <Notice tone="sand">עריכת הכרטיס זמינה במסלול פלוס.</Notice>}
         {draft && <Notice tone="blue">{saveLabel.includes('פרסום') ? 'יש שינויים שטרם פורסמו' : 'יש שינויים שטרם נשמרו'}. הם שמורים במכשיר הזה עד לשמירה.</Notice>}
-        <div className="flex items-center justify-between gap-2 lg:hidden"><span className="text-sm text-navy-500">רוצים לראות איך זה ייראה?</span><Button size="sm" variant="secondary" onClick={() => setPreview(true)}>תצוגה בנייד</Button></div>
+        <div className="flex items-center justify-between gap-2 lg:hidden"><span className="text-sm text-ink-500">רוצים לראות איך זה ייראה?</span><Button size="sm" variant="secondary" onClick={() => setPreview(true)}>תצוגה בנייד</Button></div>
         <Section title="עיצוב">
-          <div className="grid grid-cols-3 gap-2">{TEMPLATES.map((t) => <button key={t.key} type="button" disabled={!editable} aria-pressed={cur.template === t.key} onClick={() => setDraft({ ...cur, template: t.key })} className={cx('rounded-xl border-2 p-2.5 text-right transition', cur.template === t.key ? 'border-teal-600 bg-teal-600/5' : 'border-sand-200 hover:border-sand-300')}><TemplateThumb k={t.key} /><div className="font-medium text-sm mt-2">{t.name}</div><div className="text-xs text-navy-400 mt-0.5">{t.desc}</div></button>)}</div>
+          <div className="grid grid-cols-3 gap-2">{TEMPLATES.map((t) => <button key={t.key} type="button" disabled={!editable} aria-pressed={cur.template === t.key} onClick={() => setDraft({ ...cur, template: t.key })} className={cx('rounded-xl border-2 p-2.5 text-right transition', cur.template === t.key ? 'border-brand-600 bg-brand-600/5' : 'border-paper-200 hover:border-paper-300')}><TemplateThumb k={t.key} /><div className="font-medium text-sm mt-2">{t.name}</div><div className="text-xs text-ink-400 mt-0.5">{t.desc}</div></button>)}</div>
         </Section>
         <Card className="p-0 overflow-hidden">
           <div className="px-4 pt-1"><Tabs value={tab} onChange={setTab} tabs={[{ key: 'details', label: 'פרטי העסק' }, { key: 'services', label: 'שירותים' }, { key: 'links', label: 'קשר וקישורים' }, { key: 'image', label: 'תמונה ולוגו' }]} /></div>
@@ -75,22 +75,22 @@ export function CardEditor({ initial, editable, draftKey, icon, imageUrl, hostNa
               <Field label="לינקדאין"><Input value={cur.data.linkedin ?? ''} onChange={u('linkedin')} className="ltr text-right" placeholder="https://linkedin.com/in/…" /></Field>
             </div>}
             {tab === 'image' && <div className="grid gap-3">
-              <p className="text-sm text-navy-500">בחרו מה יוצג בראש הכרטיס: הסמל המקצועי, הלוגו של העסק או תמונה אישית. התמונה נשמרת ומתעדכנת בכרטיס מיד.</p>
+              <p className="text-sm text-ink-500">בחרו מה יוצג בראש הכרטיס: הסמל המקצועי, הלוגו של העסק או תמונה אישית. התמונה נשמרת ומתעדכנת בכרטיס מיד.</p>
               <div className="flex flex-wrap gap-2">
                 <Button type="button" variant="secondary" size="sm" loading={imageBusy} onClick={() => onImage('ICON').then(() => toast.ok('הכרטיס מציג כעת את סמל התחום'), toast.err)}>סמל התחום</Button>
                 {(['LOGO', 'PHOTO'] as const).map((k) => (
-                  <label key={k} className="inline-flex items-center h-8 px-3 rounded-xl border border-sand-300 text-sm cursor-pointer hover:bg-sand-50 focus-within:ring-2 focus-within:ring-teal-500">
+                  <label key={k} className="inline-flex items-center h-8 px-3 rounded-xl border border-paper-300 text-sm cursor-pointer hover:bg-paper-50 focus-within:ring-2 focus-within:ring-brand-500">
                     <input type="file" accept="image/png,image/jpeg,image/webp" className="sr-only" onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; if (!f) return; if (f.size > 8 * 1024 * 1024) return toast.err('הקובץ גדול מדי (עד 8MB)'); setCropFile({ kind: k, file: f }); }} />{k === 'LOGO' ? 'העלאת לוגו' : 'העלאת תמונה'}
                   </label>
                 ))}
               </div>
-              <p className="text-xs text-navy-400">PNG, JPG או WEBP עד 8MB. אחרי הבחירה אפשר לחתוך ולמקם.</p>
+              <p className="text-xs text-ink-400">PNG, JPG או WEBP עד 8MB. אחרי הבחירה אפשר לחתוך ולמקם.</p>
             </div>}
           </fieldset>
         </Card>
-        {draft && <div className="sticky bottom-20 md:bottom-4 z-10 flex flex-wrap gap-2 bg-sand-100/90 backdrop-blur rounded-2xl p-2 -m-2"><Button size="lg" loading={saving} onClick={save}>{saveLabel}</Button><Button size="lg" variant="secondary" onClick={() => setPreview(true)}>תצוגה מקדימה</Button><Button size="lg" variant="ghost" onClick={() => setDraft(null)}>ביטול שינויים</Button></div>}
+        {draft && <div className="sticky bottom-20 md:bottom-4 z-10 flex flex-wrap gap-2 bg-paper-100/90 backdrop-blur rounded-2xl p-2 -m-2"><Button size="lg" loading={saving} onClick={save}>{saveLabel}</Button><Button size="lg" variant="secondary" onClick={() => setPreview(true)}>תצוגה מקדימה</Button><Button size="lg" variant="ghost" onClick={() => setDraft(null)}>ביטול שינויים</Button></div>}
       </div>
-      <div className="hidden lg:block lg:sticky lg:top-6"><div className="text-sm text-navy-400 mb-2 text-center">תצוגה מקדימה {draft ? '(כולל שינויים שטרם נשמרו)' : ''}</div>{previewEl}</div>
+      <div className="hidden lg:block lg:sticky lg:top-6"><div className="text-sm text-ink-400 mb-2 text-center">תצוגה מקדימה {draft ? '(כולל שינויים שטרם נשמרו)' : ''}</div>{previewEl}</div>
       <Modal open={preview} onClose={() => setPreview(false)} title="תצוגה מקדימה">{previewEl}</Modal>
       <CropModal file={cropFile?.file ?? null} busy={imageBusy} onCancel={() => setCropFile(null)} onDone={(crop) => cropFile && onImage(cropFile.kind, cropFile.file, crop).then(() => { toast.ok('התמונה נשמרה בכרטיס'); setCropFile(null); }, toast.err)} />
     </div>

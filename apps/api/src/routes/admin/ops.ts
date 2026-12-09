@@ -316,7 +316,7 @@ adminOps.get('/installations/batches/:id/print', requirePerm('installations.read
   const rows = b.tasks.map((t, i) => `<tr><td>${i + 1}</td><td>${esc(t.host.businessName)}</td><td>${esc(t.host.address)}, ${esc(t.host.city)}</td><td>${esc(t.host.phone)}</td><td>${t.plaque.code}</td><td>${esc(t.plaque.category?.name ?? 'הצטרפות')}</td><td>${t.kind}</td><td>${esc(t.installer?.name ?? '')}</td><td></td></tr>`).join('');
   res.type('html').send(`<!doctype html><html lang="he" dir="rtl"><meta charset="utf-8"><title>סבב התקנות ${b.date.toISOString().slice(0, 10)}</title>
 <style>body{font-family:system-ui;padding:24px}table{border-collapse:collapse;width:100%}td,th{border:1px solid #ccc;padding:6px;text-align:right}th{background:#0f2340;color:#fff}</style>
-<h1>סבב התקנות ${b.date.toLocaleDateString('he-IL')}</h1><table><tr><th>#</th><th>מארח</th><th>כתובת</th><th>טלפון</th><th>קוד גלופה</th><th>מקצוע</th><th>סוג</th><th>מתקין</th><th>בוצע ✓</th></tr>${rows}</table><script>print()</script></html>`);
+<h1>סבב התקנות ${b.date.toLocaleDateString('he-IL')}</h1><table><tr><th>#</th><th>מארח</th><th>כתובת</th><th>טלפון</th><th>קוד גלופה</th><th>מקצוע</th><th>סוג</th><th>מתקין</th><th>בוצע ✓</th></tr>${rows}</table><script nonce="${res.locals.cspNonce}">print()</script></html>`);
 }));
 const esc = (s: string) => s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
 

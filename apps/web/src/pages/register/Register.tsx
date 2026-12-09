@@ -54,7 +54,7 @@ function Wizard({ token }: { token: string }) {
   }, [screen, token]);
 
   if (q.isLoading) return <Shell><Loading /></Shell>;
-  if (q.error) return <Shell><Card><ErrorBox error={q.error} /><p className="text-sm text-navy-500 mt-3">ייתכן שהקישור אינו תקין. ניתן להתחיל הרשמה חדשה דרך סריקת קוד ההצטרפות בבית העסק.</p></Card></Shell>;
+  if (q.error) return <Shell><Card><ErrorBox error={q.error} /><p className="text-sm text-ink-500 mt-3">ייתכן שהקישור אינו תקין. ניתן להתחיל הרשמה חדשה דרך סריקת קוד ההצטרפות בבית העסק.</p></Card></Shell>;
   if (!d || !screen) return <Shell><Loading /></Shell>;
   const set = (v: Draft) => qc.setQueryData(['draft', token], v);
   const refresh = () => qc.invalidateQueries({ queryKey: ['draft', token] });
@@ -93,50 +93,82 @@ type P = { d: Draft; token: string; set: (d: Draft) => void; refresh: () => void
 
 // Progress: the 13 screens are grouped into the stages a registrant recognises. Each screen keeps its own place.
 const STAGE_OF: Record<string, number> = { landing: 0, category: 0, other: 0, details: 0, verify: 0, plan: 1, mockup: 1, questionnaire: 2, image: 2, card: 2, cardDone: 2, summary: 3 };
-function Progress({ step, screen, plus }: { step: [number, number]; screen?: string; plus?: boolean }) {
+function stageInfo(screen?: string, plus?: boolean) {
   const stages = plus ? ['פרטים', 'מסלול', 'כרטיס', 'סיום'] : ['פרטים', 'מסלול', 'סיום'];
   const cur = screen === 'payment' ? stages.length - 1 : Math.min(STAGE_OF[screen ?? 'landing'] ?? 0, 3);
-  const at = plus ? cur : cur === 3 ? 2 : cur;
+  return { stages, at: plus ? cur : cur === 3 ? 2 : cur };
+}
+function Progress({ step, screen, plus }: { step: [number, number]; screen?: string; plus?: boolean }) {
+  const { stages, at } = stageInfo(screen, plus);
   return (
-    <div className="max-w-xl mx-auto px-5 pb-3.5">
-      <div className="flex items-center justify-between text-[12px] text-white/75 mb-2">
+    <div className="max-w-xl lg:max-w-none mx-auto px-5 pb-3 lg:hidden">
+      <div className="flex items-center justify-between text-[12px] text-ink-500 mb-2">
         <span className="num">שלב {step[0]} מתוך {step[1]}</span>
       </div>
       <ol className="grid gap-1.5" style={{ gridTemplateColumns: `repeat(${stages.length}, minmax(0,1fr))` }} aria-label="התקדמות ההרשמה">
         {stages.map((st, i) => (
           <li key={st} aria-current={i === at ? 'step' : undefined}>
-            <div className="h-1.5 rounded-full bg-white/10 overflow-hidden"><div className="h-full bg-teal-400 rounded-full transition-all duration-500" style={{ width: i < at ? '100%' : i === at ? '50%' : '0%' }} /></div>
-            <div className={cx('text-[11px] mt-1.5', i <= at ? 'text-white/90' : 'text-white/60')}>{i < at && <span aria-hidden="true">✓ </span>}{st}</div>
+            <div className="h-1 rounded-full bg-ink-100 overflow-hidden"><div className="h-full bg-ink-800 rounded-full transition-all duration-500" style={{ width: i < at ? '100%' : i === at ? '50%' : '0%' }} /></div>
+            <div className={cx('text-[11px] mt-1.5', i <= at ? 'text-ink-800 font-medium' : 'text-ink-400')}>{i < at && <span aria-hidden="true">✓ </span>}{st}</div>
           </li>
         ))}
       </ol>
     </div>
   );
 }
+/** Desktop side panel: vertical stepper and the promises that matter before paying. */
+function Journey({ step, screen, plus, host }: { step: [number, number]; screen?: string; plus?: boolean; host?: string | null }) {
+  const { stages, at } = stageInfo(screen, plus);
+  return (
+    <aside className="hidden lg:block sticky top-24 self-start">
+      <div className="rounded-xl bg-white border border-paper-200 shadow-card p-6">
+        <div className="text-[12px] text-ink-400 num">שלב {step[0]} מתוך {step[1]}</div>
+        <ol className="mt-4 grid gap-0" aria-label="התקדמות ההרשמה">
+          {stages.map((st, i) => (
+            <li key={st} aria-current={i === at ? 'step' : undefined} className="relative flex items-center gap-3 pb-5 last:pb-0">
+              {i < stages.length - 1 && <span aria-hidden="true" className={cx('absolute start-[11px] top-6 bottom-0 w-px', i < at ? 'bg-ink-800' : 'bg-paper-300')} />}
+              <span aria-hidden="true" className={cx('relative size-6 rounded-full grid place-items-center text-[11px] font-semibold transition-colors', i < at ? 'bg-ink-800 text-white' : i === at ? 'bg-white text-ink-900 ring-2 ring-ink-800' : 'bg-paper-100 text-ink-400 ring-1 ring-paper-300')}>{i < at ? '✓' : i + 1}</span>
+              <span className={cx('text-[14px]', i === at ? 'text-ink-900 font-semibold' : i < at ? 'text-ink-700' : 'text-ink-400')}>{st}</span>
+            </li>
+          ))}
+        </ol>
+      </div>
+      <ul className="mt-4 grid gap-3 text-[13px] text-ink-500 px-1">
+        {host && <li className="flex gap-2"><span aria-hidden="true" className="text-brand-600">◆</span>הצטרפות דרך {host}</li>}
+        <li className="flex gap-2"><span aria-hidden="true" className="text-brand-600">◆</span>תשלום רק אחרי אישור בית העסק</li>
+        <li className="flex gap-2"><span aria-hidden="true" className="text-brand-600">◆</span>החיוב החודשי מתחיל מההתקנה</li>
+        <li className="flex gap-2"><span aria-hidden="true" className="text-brand-600">◆</span>ההתקדמות נשמרת – אפשר לחזור בכל רגע</li>
+      </ul>
+    </aside>
+  );
+}
 
 function Shell({ children, host, step, screen, plus }: { children: ReactNode; host?: string | null; step?: [number, number]; screen?: string; plus?: boolean }) {
   const sandbox = useIsSandbox();
   return (
-    <div className="min-h-dvh bg-sand-100">
+    <div className="min-h-dvh bg-paper-100">
       {sandbox && <SandboxRibbon />}
-      <header className="bg-navy-800 text-white">
-        <div className="max-w-xl mx-auto px-5 py-4 flex items-center justify-between">
-          <Logo light />
-          {host && <span className="text-xs text-white/70 truncate max-w-[50%]">דרך {host}</span>}
+      <header className="sticky top-0 z-30 bg-paper-100/85 backdrop-blur-md border-b border-paper-200">
+        <div className="max-w-5xl mx-auto px-5 h-14 sm:h-16 flex items-center justify-between">
+          <Logo />
+          {host && <span className="text-[12px] text-ink-500 truncate max-w-[50%]">דרך <span className="text-ink-800 font-medium">{host}</span></span>}
         </div>
         {step && <Progress step={step} screen={screen} plus={plus} />}
       </header>
-      <main className="max-w-xl mx-auto px-5 py-6 sm:py-10 rise" key={step?.[0]}>{children}</main>
+      <div className={cx('mx-auto px-5', step ? 'max-w-5xl lg:grid lg:grid-cols-[minmax(0,1fr)_280px] lg:gap-14' : 'max-w-xl')}>
+        <main className="max-w-xl w-full py-7 sm:py-12 rise" key={step?.[0]}>{children}</main>
+        {step && <div className="py-12"><Journey step={step} screen={screen} plus={plus} host={host} /></div>}
+      </div>
     </div>
   );
 }
 
 function Title({ children, sub }: { children: ReactNode; sub?: ReactNode }) {
-  return <div className="mb-6"><h1 className="text-[26px] leading-tight font-semibold tracking-tight">{children}</h1>{sub && <p className="text-navy-500 mt-2 leading-7">{sub}</p>}</div>;
+  return <div className="mb-7"><h1 className="font-display text-[30px] sm:text-[34px] leading-[1.15] tracking-tight text-ink-900">{children}</h1>{sub && <p className="text-ink-500 mt-3 leading-7">{sub}</p>}</div>;
 }
 function Nav({ back, children }: { back?: () => void; children: ReactNode }) {
   return (
-    <div className="sticky bottom-0 -mx-5 px-5 py-4 mt-8 bg-gradient-to-t from-sand-100 via-sand-100 to-transparent flex gap-3 items-center">
+    <div className="sticky bottom-0 -mx-5 px-5 py-4 mt-8 bg-gradient-to-t from-paper-100 via-paper-100 to-transparent flex gap-3 items-center">
       <div className="flex-1 grid">{children}</div>
       {back && <Button variant="ghost" onClick={back}>חזרה</Button>}
     </div>
@@ -148,10 +180,10 @@ function Landing({ d, next }: P) {
   const cat = useQuery({ queryKey: ['catalog'], queryFn: () => api.get<{ id: string; name: string; icon: string }[]>('/api/register/catalog'), staleTime: 300_000 });
   return (
     <div>
-      <div className="rounded-3xl bg-navy-800 text-white p-6 sm:p-8 relative overflow-hidden">
-        <div className="absolute -left-16 -top-16 size-56 rounded-full bg-teal-500/20 blur-2xl" />
-        <div className="text-teal-300 text-sm font-medium mb-2">רשת ההמלצות של העסקים השכונתיים</div>
-        <h1 className="text-[28px] leading-tight font-semibold">{d.host ? <>להיות בעל המקצוע המומלץ של <span className="text-teal-300">{d.host.name}</span></> : 'להיות בעל המקצוע המומלץ בשכונה'}</h1>
+      <div className="rounded-3xl bg-ink-800 text-white p-6 sm:p-8 relative overflow-hidden">
+        <div className="absolute -left-16 -top-16 size-56 rounded-full bg-brand-500/20 blur-2xl" />
+        <div className="text-brand-300 text-sm font-medium mb-2">רשת ההמלצות של העסקים השכונתיים</div>
+        <h1 className="text-[28px] leading-tight font-semibold">{d.host ? <>להיות בעל המקצוע המומלץ של <span className="text-brand-300">{d.host.name}</span></> : 'להיות בעל המקצוע המומלץ בשכונה'}</h1>
         <p className="text-white/75 mt-3 leading-7">גלופה ממותגת עם קוד QR מוצבת בבית העסק. לקוחות סורקים ומגיעים ישירות אליך, לוואטסאפ או לכרטיס ביקור דיגיטלי.</p>
         <div className="flex flex-wrap gap-2 mt-5 text-sm">
           {d.plans.length > 0 && <span className="rounded-full bg-white/10 ring-1 ring-white/15 px-3 py-1">החל מ-<span className="num">{ils(Math.min(...d.plans.map((p) => p.monthlyPrice)))}</span> לחודש</span>}
@@ -161,11 +193,11 @@ function Landing({ d, next }: P) {
       </div>
       <div className="mt-6 relative">
         <PlaqueBoard hostName={d.host?.name} name="המקצוע שלך" neighbours={(cat.data ?? []).slice(0, 5)} />
-        <span className="absolute top-2 left-2 rounded-full bg-white/90 text-navy-700 text-[11px] font-medium px-2.5 py-1">הדמיה</span>
+        <span className="absolute top-2 left-2 rounded-full bg-white/90 text-ink-700 text-[11px] font-medium px-2.5 py-1">הדמיה</span>
       </div>
       <div className="grid sm:grid-cols-3 gap-3 mt-6">
         {[['פניות מלקוחות שכבר סומכים', 'ההמלצה מגיעה מבית עסק שהלקוחות מכירים.'], ['בלי אפליקציה ובלי הרשמה', 'הלקוח סורק ומגיע אליך ישירות.'], ['נתונים באזור האישי', 'סריקות, כניסות ולחיצות בכל רגע.']].map(([t, x]) => (
-          <div key={t} className="rounded-2xl bg-white border border-sand-200 p-4"><div className="font-medium text-sm">{t}</div><div className="text-xs text-navy-500 mt-1 leading-5">{x}</div></div>
+          <div key={t} className="rounded-2xl bg-white border border-paper-200 p-4"><div className="font-medium text-sm">{t}</div><div className="text-xs text-ink-500 mt-1 leading-5">{x}</div></div>
         ))}
       </div>
       <h2 className="font-semibold mt-8">איך זה עובד</h2>
@@ -176,8 +208,8 @@ function Landing({ d, next }: P) {
           ['מתקינים ומתחילים', 'הגלופה מותקנת בסבב ההתקנות הקרוב. החיוב החודשי מתחיל רק אחרי ההתקנה.'],
         ].map(([t, s], i) => (
           <Card key={i} className="flex gap-4 items-start">
-            <div className="size-9 shrink-0 rounded-xl bg-teal-600/10 text-teal-700 grid place-items-center font-semibold num">{i + 1}</div>
-            <div><div className="font-medium">{t}</div><div className="text-sm text-navy-500 mt-0.5 leading-6">{s}</div></div>
+            <div className="size-9 shrink-0 rounded-xl bg-brand-600/10 text-brand-700 grid place-items-center font-semibold num">{i + 1}</div>
+            <div><div className="font-medium">{t}</div><div className="text-sm text-ink-500 mt-0.5 leading-6">{s}</div></div>
           </Card>
         ))}
       </div>
@@ -206,14 +238,14 @@ function Category({ d, token, set, go }: P) {
         <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
           {list.map((c) => (
             <button key={c.id} onClick={() => pick.mutate(c.id)} disabled={pick.isPending}
-              className={cx('bg-white rounded-2xl border p-4 text-center transition hover:shadow-card hover:border-teal-500/40', d.category?.id === c.id ? 'border-teal-500 ring-4 ring-teal-500/10' : 'border-sand-200')}>
-              <IconSvg svg={c.icon} className="size-10 text-navy-700 mx-auto" />
+              className={cx('bg-white rounded-2xl border p-4 text-center transition hover:shadow-card hover:border-brand-500/40', d.category?.id === c.id ? 'border-brand-500 ring-4 ring-brand-500/10' : 'border-paper-200')}>
+              <IconSvg svg={c.icon} className="size-10 text-ink-700 mx-auto" />
               <div className="mt-2 text-sm font-medium">{c.name}</div>
             </button>
           ))}
-          <button onClick={() => go('other')} className="rounded-2xl border border-dashed border-navy-200 p-4 text-center hover:bg-white transition">
-            <div className="size-10 mx-auto grid place-items-center text-2xl text-navy-400">+</div>
-            <div className="mt-2 text-sm font-medium text-navy-600">תחום אחר</div>
+          <button onClick={() => go('other')} className="rounded-2xl border border-dashed border-ink-200 p-4 text-center hover:bg-white transition">
+            <div className="size-10 mx-auto grid place-items-center text-2xl text-ink-400">+</div>
+            <div className="mt-2 text-sm font-medium text-ink-600">תחום אחר</div>
           </button>
         </div>
       )}
@@ -245,7 +277,7 @@ function Other({ d, token, set, go }: P) {
       <Field label="תחום העיסוק" hint="לדוגמה: מאלף כלבים, יועצת שינה לתינוקות">
         <Input value={text} maxLength={80} onChange={(e) => setText(e.target.value)} className="h-12" />
       </Field>
-      <div className="text-xs text-navy-400 mt-1 num text-left">{text.trim().length}/80</div>
+      <div className="text-xs text-ink-400 mt-1 num text-left">{text.trim().length}/80</div>
       {send.isPending && <AiProgress />}
       {!r && !send.isPending && <Nav back={() => go('category')}><Button size="lg" disabled={text.trim().length < 2} onClick={() => send.mutate()}>המשך</Button></Nav>}
       {r?.status === 'MATCHED' && (
@@ -272,7 +304,7 @@ function Other({ d, token, set, go }: P) {
       {r?.status === 'UNCLEAR' && (
         <Card className="mt-6">
           <div className="font-medium mb-1">לא הצלחנו להבין את התחום</div>
-          <p className="text-sm text-navy-500 mb-3">נסו לנסח אחרת, או בחרו אחד מהתחומים הבאים:</p>
+          <p className="text-sm text-ink-500 mb-3">נסו לנסח אחרת, או בחרו אחד מהתחומים הבאים:</p>
           <div className="flex flex-wrap gap-2">{r.suggestions.map((c: any) => <Button key={c.id} size="sm" variant="secondary" onClick={() => resolve.mutate({ categoryId: c.id })}>{c.name}</Button>)}</div>
           <Button variant="ghost" className="mt-3" onClick={() => setRes(null)}>לנסח מחדש</Button>
         </Card>
@@ -291,8 +323,8 @@ function AiProgress() {
     <Card className="mt-6" aria-live="polite">
       <ol className="grid gap-2.5">
         {steps.map((s, k) => (
-          <li key={s} className={cx('flex items-center gap-3 text-sm', k > i && 'text-navy-400')}>
-            <span className={cx('size-5 rounded-full grid place-items-center text-[10px]', k < i ? 'bg-teal-600 text-white' : k === i ? 'border-2 border-teal-600 border-t-transparent animate-spin' : 'bg-sand-200')}>{k < i ? '✓' : ''}</span>{s}
+          <li key={s} className={cx('flex items-center gap-3 text-sm', k > i && 'text-ink-400')}>
+            <span className={cx('size-5 rounded-full grid place-items-center text-[10px]', k < i ? 'bg-brand-600 text-white' : k === i ? 'border-2 border-brand-600 border-t-transparent animate-spin' : 'bg-paper-200')}>{k < i ? '✓' : ''}</span>{s}
           </li>
         ))}
       </ol>
@@ -302,9 +334,9 @@ function AiProgress() {
 function ResultCard({ icon, title, text, children }: { icon?: string | null; title: string; text: string; children: ReactNode }) {
   return (
     <Card className="mt-6 text-center rise">
-      <div className="mx-auto size-16 rounded-2xl bg-sand-100 grid place-items-center text-navy-700"><IconSvg svg={icon} className="size-10" /></div>
+      <div className="mx-auto size-16 rounded-2xl bg-paper-100 grid place-items-center text-ink-700"><IconSvg svg={icon} className="size-10" /></div>
       <div className="font-semibold text-lg mt-3">{title}</div>
-      <p className="text-sm text-navy-500 mt-1 mb-5">{text}</p>
+      <p className="text-sm text-ink-500 mt-1 mb-5">{text}</p>
       <div className="grid">{children}</div>
     </Card>
   );
@@ -362,8 +394,8 @@ function Verify({ d, token, set, go }: P) {
       <Title sub={<>שלחנו קוד בן 6 ספרות למספר <span className="num font-medium">{d.details.phone?.replace('+972', '0')}</span></>}>אימות מספר הטלפון</Title>
       <OtpInput value={code} onChange={setCode} autoFocus onComplete={(c) => !verify.isPending && verify.mutate(c)} />
       <div className="flex items-center justify-between mt-4 text-sm">
-        <button className="text-teal-700 disabled:text-navy-400" disabled={wait > 0 || send.isPending} onClick={() => send.mutate()}>{wait > 0 ? `שליחה חוזרת בעוד ${wait} שניות` : 'שליחת קוד חדש'}</button>
-        <button className="text-navy-400" onClick={() => go('details')}>שינוי מספר</button>
+        <button className="text-brand-700 disabled:text-ink-400" disabled={wait > 0 || send.isPending} onClick={() => send.mutate()}>{wait > 0 ? `שליחה חוזרת בעוד ${wait} שניות` : 'שליחת קוד חדש'}</button>
+        <button className="text-ink-400" onClick={() => go('details')}>שינוי מספר</button>
       </div>
       {sandbox && <Notice tone="amber" className="mt-5" title="סביבת בדיקה">הודעות אינן נשלחות באמת. את הקוד אפשר לראות ב<a className="underline font-medium" href={`/sandbox/inbox?phone=${encodeURIComponent(d.details.phone ?? '')}`} target="_blank">תיבת ההודעות של סביבת הבדיקה</a>.</Notice>}
       <Nav back={() => go('details')}><Button size="lg" disabled={code.length < 6} loading={verify.isPending} onClick={() => verify.mutate(code)}>אימות והמשך</Button></Nav>
@@ -379,21 +411,21 @@ function Plan({ d, token, set, next, back }: P) {
   return (
     <div>
       <Title sub="המחיר שמוצג כאן הוא המחיר שיחול עליך. דמי ההצטרפות נגבים רק לאחר אישור בית העסק.">בחירת מסלול</Title>
-      <div className="grid gap-4" role="group" aria-label="מסלולים">
+      <div className="grid gap-4 md:grid-cols-2 md:items-stretch" role="group" aria-label="מסלולים">
         {d.plans.map((p) => (
-          <button key={p.id} aria-pressed={sel === p.id} onClick={() => setSel(p.id)} className={cx('text-right bg-white rounded-2xl border-2 p-5 transition relative hover:-translate-y-0.5', sel === p.id ? 'border-teal-600 shadow-lift' : 'border-sand-200 shadow-card hover:border-navy-200')}>
-            {p.code === 'PLUS' && <span className="absolute -top-3 left-4 bg-teal-600 text-white text-xs px-2.5 py-1 rounded-full">הכי משתלם</span>}
+          <button key={p.id} aria-pressed={sel === p.id} onClick={() => setSel(p.id)} className={cx('text-right bg-white rounded-2xl border-2 p-5 transition relative hover:-translate-y-0.5', sel === p.id ? 'border-brand-600 shadow-lift' : 'border-paper-200 shadow-card hover:border-ink-200')}>
+            {p.code === 'PLUS' && <span className="absolute -top-3 left-4 bg-brand-600 text-white text-xs px-2.5 py-1 rounded-full">הכי משתלם</span>}
             <div className="flex items-start justify-between gap-3">
               <div className="flex items-start gap-3">
-                <span aria-hidden="true" className={cx('mt-1 size-5 rounded-full border-2 grid place-items-center shrink-0 transition', sel === p.id ? 'border-teal-600 bg-teal-600' : 'border-sand-300')}>{sel === p.id && <svg viewBox="0 0 12 12" className="size-3 text-white"><path d="M2.5 6.2l2.3 2.3 4.7-4.9" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" /></svg>}</span>
-                <div><div className="font-semibold text-lg">{p.name}</div><div className="text-sm text-navy-500">{p.description}</div></div>
+                <span aria-hidden="true" className={cx('mt-1 size-5 rounded-full border-2 grid place-items-center shrink-0 transition', sel === p.id ? 'border-brand-600 bg-brand-600' : 'border-paper-300')}>{sel === p.id && <svg viewBox="0 0 12 12" className="size-3 text-white"><path d="M2.5 6.2l2.3 2.3 4.7-4.9" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" /></svg>}</span>
+                <div><div className="font-semibold text-lg">{p.name}</div><div className="text-sm text-ink-500">{p.description}</div></div>
               </div>
-              <div className="text-left shrink-0"><div className="text-[28px] leading-none font-semibold num tracking-tight">{ils(p.monthlyPrice)}</div><div className="text-xs text-navy-500 mt-1">לחודש</div></div>
+              <div className="text-left shrink-0"><div className="text-[28px] leading-none font-semibold num tracking-tight">{ils(p.monthlyPrice)}</div><div className="text-xs text-ink-500 mt-1">לחודש</div></div>
             </div>
-            <ul className="mt-4 grid gap-1.5 text-sm text-navy-600">
-              {p.highlights?.map((h) => <li key={h} className="flex gap-2"><span aria-hidden="true" className="text-teal-600">✓</span>{h}</li>)}
+            <ul className="mt-4 grid gap-1.5 text-sm text-ink-600">
+              {p.highlights?.map((h) => <li key={h} className="flex gap-2"><span aria-hidden="true" className="text-brand-600">✓</span>{h}</li>)}
             </ul>
-            <div className="mt-4 pt-3 border-t border-sand-200 text-xs text-navy-400">דמי הצטרפות חד-פעמיים: <span className="num">{ils(p.joinFee)}</span></div>
+            <div className="mt-4 pt-3 border-t border-paper-200 text-xs text-ink-400">דמי הצטרפות חד-פעמיים: <span className="num">{ils(p.joinFee)}</span></div>
           </button>
         ))}
       </div>
@@ -411,11 +443,11 @@ function Mockup({ d, next, back }: P) {
       <Title sub="כך תיראה הגלופה שלך על לוח ההמלצות בבית העסק. העיצוב אחיד לכל בעלי המקצוע ברשת.">הגלופה שלך</Title>
       <div className="relative">
         <PlaqueBoard hostName={d.host?.name} icon={d.category?.icon} name={d.category?.name ?? ''} neighbours={neighbours} />
-        <span className="absolute top-2 left-2 rounded-full bg-white/90 text-navy-700 text-[11px] font-medium px-2.5 py-1">הדמיה בלבד</span>
+        <span className="absolute top-2 left-2 rounded-full bg-white/90 text-ink-700 text-[11px] font-medium px-2.5 py-1">הדמיה בלבד</span>
       </div>
       <div className="grid grid-cols-2 gap-3 mt-4 text-sm">
-        <Card className="py-3"><div className="text-navy-400 text-xs">מיקום</div><div className="font-medium">{d.host?.name ?? 'ייקבע לפני ההתקנה'}</div></Card>
-        <Card className="py-3"><div className="text-navy-400 text-xs">תחום על הגלופה</div><div className="font-medium">{d.category?.name}</div></Card>
+        <Card className="py-3"><div className="text-ink-400 text-xs">מיקום</div><div className="font-medium">{d.host?.name ?? 'ייקבע לפני ההתקנה'}</div></Card>
+        <Card className="py-3"><div className="text-ink-400 text-xs">תחום על הגלופה</div><div className="font-medium">{d.category?.name}</div></Card>
       </div>
       <Notice tone="sand" className="mt-4">לקוחות שסורקים את הקוד {d.plan?.features.card ? 'יגיעו לכרטיס הביקור הדיגיטלי שלך' : 'יפתחו איתך שיחת וואטסאפ עם הודעה מוכנה מראש'}.</Notice>
       <Nav back={back}><Button size="lg" onClick={next}>{d.plan?.features.card ? 'המשך לבניית הכרטיס' : 'המשך לסיכום'}</Button></Nav>
@@ -438,7 +470,7 @@ function Questionnaire({ d, token, next, back }: P) {
       <div className="grid gap-4">
         {q.data?.map((qq) => (
           <Card key={qq.key}>
-            <div className="font-medium mb-3">{qq.title}{qq.optional && <span className="text-xs text-navy-400 ms-2">רשות</span>}</div>
+            <div className="font-medium mb-3">{qq.title}{qq.optional && <span className="text-xs text-ink-400 ms-2">רשות</span>}</div>
             {qq.type === 'links' ? (
               <div className="grid gap-2">
                 {[['website', 'אתר'], ['facebook', 'פייסבוק'], ['instagram', 'אינסטגרם'], ['linkedin', 'לינקדאין']].map(([k, l]) => (
@@ -449,7 +481,7 @@ function Questionnaire({ d, token, next, back }: P) {
               <div className="flex flex-wrap gap-2">
                 {[...qq.options, ...(qq.key === 'services' ? (a.services ?? []).filter((s: string) => !qq.options.includes(s)) : [])].map((o) => {
                   const on = qq.type === 'single' ? a[qq.key] === o : (a[qq.key] ?? []).includes(o);
-                  return <button key={o} onClick={() => (qq.type === 'single' ? setA({ ...a, [qq.key]: o }) : toggle(qq.key, o))} className={cx('px-3.5 py-2 rounded-full text-sm border transition', on ? 'bg-navy-800 text-white border-navy-800' : 'bg-white border-sand-300 hover:border-navy-300')}>{o}</button>;
+                  return <button key={o} onClick={() => (qq.type === 'single' ? setA({ ...a, [qq.key]: o }) : toggle(qq.key, o))} className={cx('px-3.5 py-2 rounded-full text-sm border transition', on ? 'bg-ink-800 text-white border-ink-800' : 'bg-white border-paper-300 hover:border-ink-300')}>{o}</button>;
                 })}
                 {qq.key === 'services' && (
                   <form className="flex gap-2 w-full mt-1" onSubmit={(e) => { e.preventDefault(); if (custom.trim()) { toggle('services', custom.trim()); setCustom(''); } }}>
@@ -497,20 +529,20 @@ function ImageStep({ d, token, set, refresh, next, back }: P) {
       <Title sub="התמונה תופיע בכרטיס הביקור הדיגיטלי. אפשר להשתמש באייקון התחום, בלוגו או בתמונה אישית.">תמונה לכרטיס</Title>
       <div className="grid grid-cols-3 gap-2.5">
         {([['ICON', 'אייקון התחום'], ['LOGO', 'לוגו'], ['PHOTO', 'תמונה אישית']] as const).map(([k, l]) => (
-          <button key={k} onClick={() => { setKind(k); if (k === 'ICON') useIcon(); }} className={cx('rounded-2xl border-2 p-4 text-sm bg-white', kind === k ? 'border-teal-600' : 'border-sand-200')}>{l}</button>
+          <button key={k} onClick={() => { setKind(k); if (k === 'ICON') useIcon(); }} className={cx('rounded-2xl border-2 p-4 text-sm bg-white', kind === k ? 'border-brand-600' : 'border-paper-200')}>{l}</button>
         ))}
       </div>
       <Card className="mt-4 text-center">
-        <div className="mx-auto size-28 rounded-full bg-sand-100 overflow-hidden grid place-items-center text-navy-700">
+        <div className="mx-auto size-28 rounded-full bg-paper-100 overflow-hidden grid place-items-center text-ink-700">
           {kind !== 'ICON' && preview ? <img src={preview} alt="" className="size-full object-cover" /> : <IconSvg svg={d.category?.icon} className="size-14" />}
         </div>
         {kind !== 'ICON' && (
           <label className="mt-4 inline-flex">
             <input type="file" accept="image/jpeg,image/png,image/webp" className="sr-only" onChange={(e) => { if (e.target.files?.[0]) pickFile(e.target.files[0]); e.target.value = ''; }} />
-            <span className="inline-flex items-center gap-2 rounded-xl border border-sand-300 px-4 h-10 cursor-pointer hover:bg-sand-50">{busy ? 'מעלה…' : 'בחירת קובץ'}</span>
+            <span className="inline-flex items-center gap-2 rounded-xl border border-paper-300 px-4 h-10 cursor-pointer hover:bg-paper-50">{busy ? 'מעלה…' : 'בחירת קובץ'}</span>
           </label>
         )}
-        <p className="text-xs text-navy-400 mt-3">JPG / PNG / WEBP עד 8MB. אחרי הבחירה אפשר לחתוך ולמקם.</p>
+        <p className="text-xs text-ink-400 mt-3">JPG / PNG / WEBP עד 8MB. אחרי הבחירה אפשר לחתוך ולמקם.</p>
       </Card>
       <CropModal file={pending} busy={busy} onCancel={() => setPending(null)} onDone={(c) => pending && upload(pending, c)} />
       <Nav back={back}><Button size="lg" onClick={next}>המשך</Button></Nav>
@@ -533,7 +565,7 @@ function CardStep({ d, token, set, go, back }: P) {
     <div>
       <Title sub="הכנו טיוטה על סמך התשובות שלך. אפשר לערוך כל שדה ולבחור עיצוב. רק מה שתאשרו יפורסם.">כרטיס הביקור הדיגיטלי שלך</Title>
       <div className="flex gap-2 mb-4 overflow-x-auto">
-        {TEMPLATES.map((t) => <button key={t.key} aria-pressed={template === t.key} onClick={() => setTemplate(t.key)} className={cx('w-28 shrink-0 p-2 rounded-xl border-2 text-sm text-right transition', template === t.key ? 'border-teal-600 bg-teal-600/5' : 'bg-white border-sand-200 hover:border-sand-300')}><TemplateThumb k={t.key} /><span className="block mt-1.5 font-medium">{t.name}</span></button>)}
+        {TEMPLATES.map((t) => <button key={t.key} aria-pressed={template === t.key} onClick={() => setTemplate(t.key)} className={cx('w-28 shrink-0 p-2 rounded-xl border-2 text-sm text-right transition', template === t.key ? 'border-brand-600 bg-brand-600/5' : 'bg-white border-paper-200 hover:border-paper-300')}><TemplateThumb k={t.key} /><span className="block mt-1.5 font-medium">{t.name}</span></button>)}
       </div>
       <CardPreview data={card} template={template} icon={d.category?.icon} imageUrl={d.cardImageUrl} hostName={d.host?.name} category={d.category?.name} />
       <Card className="mt-5 grid gap-3">
@@ -562,7 +594,7 @@ function CardDone({ d, token, go, next }: P) {
       name={d.card.businessName || d.card.fullName}
       onEdit={() => go('card')}
       primary={{ label: 'המשך להשלמת ההרשמה', onClick: next }}
-      secondary={<p className="text-xs text-center text-navy-400">לאחר ההצטרפות הכרטיס יופיע באזור האישי, תחת "כרטיס הביקור שלי", שם אפשר לערוך אותו בכל עת.</p>}
+      secondary={<p className="text-xs text-center text-ink-400">לאחר ההצטרפות הכרטיס יופיע באזור האישי, תחת "כרטיס הביקור שלי", שם אפשר לערוך אותו בכל עת.</p>}
     />
   );
 }
@@ -602,13 +634,13 @@ function Summary({ d, token, set, back, go }: P) {
       <Title sub={`הבקשה תישלח ל${d.host?.name ?? 'בית העסק'} לאישור. לאחר האישור נשלח אליך קישור לתשלום דמי ההצטרפות.`}>סיכום ושליחה</Title>
       <Card pad={false}>
         {rows.map(([k, v, s]) => (
-          <div key={k} className="flex items-center justify-between px-5 py-3.5 border-b border-sand-100 last:border-0 text-sm">
-            <span className="text-navy-400 w-28 shrink-0">{k}</span><span className="flex-1 font-medium">{v}</span>
-            <button className="text-teal-700 text-xs" onClick={() => go(s)}>עריכה</button>
+          <div key={k} className="flex items-center justify-between px-5 py-3.5 border-b border-paper-100 last:border-0 text-sm">
+            <span className="text-ink-400 w-28 shrink-0">{k}</span><span className="flex-1 font-medium">{v}</span>
+            <button className="text-brand-700 text-xs" onClick={() => go(s)}>עריכה</button>
           </div>
         ))}
       </Card>
-      {d.plan?.features.card && d.card && <div className="mt-5 grid gap-2"><CardPreview data={d.card} template={d.template} icon={d.category?.icon} imageUrl={d.cardImageUrl} category={d.category?.name} compact />{d.cardUrl && <div className="text-center text-xs text-navy-500">הכרטיס שמור בכתובת <span className="ltr font-medium">{d.cardUrl.replace(/^https?:\/\//, '')}</span> · <button className="text-teal-700 underline" onClick={() => go('card')}>עריכה</button></div>}</div>}
+      {d.plan?.features.card && d.card && <div className="mt-5 grid gap-2"><CardPreview data={d.card} template={d.template} icon={d.category?.icon} imageUrl={d.cardImageUrl} category={d.category?.name} compact />{d.cardUrl && <div className="text-center text-xs text-ink-500">הכרטיס שמור בכתובת <span className="ltr font-medium">{d.cardUrl.replace(/^https?:\/\//, '')}</span> · <button className="text-brand-700 underline" onClick={() => go('card')}>עריכה</button></div>}</div>}
       <Notice tone="sand" className="mt-5">לא יבוצע חיוב בשלב זה. החיוב החודשי יתחיל רק לאחר התקנת הגלופה.</Notice>
       <Nav back={back}><Button size="lg" loading={submit.isPending} onClick={() => submit.mutate()}>שליחת הבקשה לבית העסק</Button></Nav>
     </div>
@@ -622,24 +654,24 @@ function PendingHost({ d, token, onChange }: { d: Draft; token: string; onChange
   const resend = useMutation({ mutationFn: () => api.post<Draft>(`/api/register/${token}/resend-approval`), onSuccess: (v) => { onChange(v); toast.ok('הבקשה נשלחה שוב'); }, onError: toast.err });
   return (
     <div className="text-center">
-      <div className="mx-auto size-20 rounded-full bg-teal-600/10 grid place-items-center text-4xl">⏳</div>
+      <div className="mx-auto size-20 rounded-full bg-brand-600/10 grid place-items-center text-4xl">⏳</div>
       <h1 className="text-2xl font-semibold mt-5">הבקשה נשלחה ל{d.host?.name ?? 'בית העסק'}</h1>
-      <p className="text-navy-500 mt-2 leading-7">ברגע שבית העסק יאשר, נשלח אליך הודעת וואטסאפ עם קישור להשלמת ההרשמה ותשלום דמי ההצטרפות. אפשר לסגור את הדף.</p>
+      <p className="text-ink-500 mt-2 leading-7">ברגע שבית העסק יאשר, נשלח אליך הודעת וואטסאפ עם קישור להשלמת ההרשמה ותשלום דמי ההצטרפות. אפשר לסגור את הדף.</p>
       {expired && (
         <Notice tone="amber" className="mt-6 text-right" title="תוקף הבקשה פג">בית העסק לא הגיב בזמן. אפשר לשלוח את הבקשה שוב.
           <div className="mt-3"><Button size="sm" loading={resend.isPending} onClick={() => resend.mutate()}>שליחה חוזרת</Button></div>
         </Notice>
       )}
-      {d.approval && <div className="text-xs text-navy-400 mt-6">נשלח ב-{date(d.approval.sentAt)}</div>}
+      {d.approval && <div className="text-xs text-ink-400 mt-6">נשלח ב-{date(d.approval.sentAt)}</div>}
     </div>
   );
 }
 function Rejected() {
   return (
     <div className="text-center">
-      <div className="mx-auto size-20 rounded-full bg-sand-200 grid place-items-center text-3xl">🙏</div>
+      <div className="mx-auto size-20 rounded-full bg-paper-200 grid place-items-center text-3xl">🙏</div>
       <h1 className="text-2xl font-semibold mt-5">הפעם בית העסק לא אישר</h1>
-      <p className="text-navy-500 mt-2 leading-7">לא בוצע שום חיוב. נשמח לעזור לך למצוא בית עסק מארח אחר – צוות השירות שלנו יחזור אליך.</p>
+      <p className="text-ink-500 mt-2 leading-7">לא בוצע שום חיוב. נשמח לעזור לך למצוא בית עסק מארח אחר – צוות השירות שלנו יחזור אליך.</p>
     </div>
   );
 }
@@ -655,14 +687,14 @@ function Payment({ d, token }: { d: Draft; token: string }) {
       <Title sub={`${d.host?.name ?? 'בית העסק'} אישר את הצטרפותך. נותר רק לאשר את התנאים ולשלם את דמי ההצטרפות.`}>כמעט סיימנו 🎉</Title>
       {d.status === 'PAYMENT_FAILED' && <Notice tone="red" className="mb-4" title="התשלום לא עבר">{d.payment?.failureReason ?? 'נסו שוב או השתמשו בכרטיס אחר.'}</Notice>}
       <Card pad={false}>
-        <div className="flex justify-between px-5 py-4 border-b border-sand-100"><span className="text-navy-500">דמי הצטרפות (חד-פעמי)</span><span className="font-semibold num">{ils(d.joinFee)}</span></div>
-        <div className="flex justify-between px-5 py-4"><span className="text-navy-500">מנוי {d.plan?.name} – החל מההתקנה</span><span className="num">{ils(d.priceMonthly)} / חודש</span></div>
+        <div className="flex justify-between px-5 py-4 border-b border-paper-100"><span className="text-ink-500">דמי הצטרפות (חד-פעמי)</span><span className="font-semibold num">{ils(d.joinFee)}</span></div>
+        <div className="flex justify-between px-5 py-4"><span className="text-ink-500">מנוי {d.plan?.name} – החל מההתקנה</span><span className="num">{ils(d.priceMonthly)} / חודש</span></div>
       </Card>
       <Card className="mt-4">
-        <Checkbox checked={ok} onChange={setOk}>קראתי ואני מסכים/ה ל<button className="underline text-teal-700" onClick={(e) => { e.preventDefault(); setOpen(!open); }}>{d.agreement?.title ?? 'תנאי ההתקשרות'}</button> (גרסה <span className="num">{d.agreement?.version}</span>)</Checkbox>
-        {open && <div className="mt-3 max-h-64 overflow-y-auto text-sm text-navy-600 whitespace-pre-line bg-sand-50 rounded-xl p-4 leading-6">{d.agreement?.body}</div>}
+        <Checkbox checked={ok} onChange={setOk}>קראתי ואני מסכים/ה ל<button className="underline text-brand-700" onClick={(e) => { e.preventDefault(); setOpen(!open); }}>{d.agreement?.title ?? 'תנאי ההתקשרות'}</button> (גרסה <span className="num">{d.agreement?.version}</span>)</Checkbox>
+        {open && <div className="mt-3 max-h-64 overflow-y-auto text-sm text-ink-600 whitespace-pre-line bg-paper-50 rounded-xl p-4 leading-6">{d.agreement?.body}</div>}
       </Card>
-      <p className="text-xs text-navy-400 mt-4 leading-5">התשלום מתבצע בעמוד מאובטח של ספק הסליקה. פרטי הכרטיס אינם נשמרים במערכת Trust Match.</p>
+      <p className="text-xs text-ink-400 mt-4 leading-5">התשלום מתבצע בעמוד מאובטח של ספק הסליקה. פרטי הכרטיס אינם נשמרים במערכת Trust Match.</p>
       <Nav><Button size="lg" variant="teal" disabled={!ok} loading={pay.isPending} onClick={() => pay.mutate()}>תשלום <span className="num">{ils(d.joinFee)}</span> והשלמת ההרשמה</Button></Nav>
     </div>
   );
@@ -674,20 +706,20 @@ function Done({ d }: { d: Draft }) {
     <div className="text-center">
       <div className="mx-auto size-20 rounded-full bg-emerald-50 grid place-items-center"><svg viewBox="0 0 24 24" className="size-10 text-emerald-600" fill="none" stroke="currentColor" strokeWidth="2.5"><path d="M5 12.5l4.5 4.5L19 7.5" strokeLinecap="round" strokeLinejoin="round" /></svg></div>
       <h1 className="text-[26px] font-semibold mt-5">ברוכים הבאים ל-Trust Match!</h1>
-      <p className="text-navy-500 mt-2 leading-7">התשלום התקבל וההצטרפות הושלמה. שלחנו אליך הודעת וואטסאפ עם קישור לאזור האישי.</p>
+      <p className="text-ink-500 mt-2 leading-7">התשלום התקבל וההצטרפות הושלמה. שלחנו אליך הודעת וואטסאפ עם קישור לאזור האישי.</p>
       <Card className="mt-6 text-right">
-        <ol className="grid gap-2.5 text-sm mb-4 pb-4 border-b border-sand-100">
+        <ol className="grid gap-2.5 text-sm mb-4 pb-4 border-b border-paper-100">
           {([['ההרשמה הושלמה', true], ['בית העסק אישר', true], ['דמי ההצטרפות שולמו', true], ['הכנת הגלופה', false], ['התקנה והפעלה', false]] as const).map(([l, ok]) => (
-            <li key={l} className={cx('flex items-center gap-3', !ok && 'text-navy-400')}><span className={cx('size-5 rounded-full grid place-items-center text-[10px]', ok ? 'bg-teal-600 text-white' : 'bg-sand-200')}>{ok ? '✓' : ''}</span>{l}</li>
+            <li key={l} className={cx('flex items-center gap-3', !ok && 'text-ink-400')}><span className={cx('size-5 rounded-full grid place-items-center text-[10px]', ok ? 'bg-brand-600 text-white' : 'bg-paper-200')}>{ok ? '✓' : ''}</span>{l}</li>
           ))}
         </ol>
         <div className="grid gap-3 text-sm">
-          <div className="flex justify-between"><span className="text-navy-400">מספר מפרסם</span><span className="font-semibold num">{d.completion?.advCode}</span></div>
-          <div className="flex justify-between"><span className="text-navy-400">מועד התקנה משוער</span><span className="font-medium">{d.completion?.expectedInstallDate ? date(d.completion.expectedInstallDate) : 'יעודכן בקרוב'}</span></div>
-          <div className="flex justify-between"><span className="text-navy-400">החיוב החודשי</span><span>מתחיל לאחר ההתקנה</span></div>
+          <div className="flex justify-between"><span className="text-ink-400">מספר מפרסם</span><span className="font-semibold num">{d.completion?.advCode}</span></div>
+          <div className="flex justify-between"><span className="text-ink-400">מועד התקנה משוער</span><span className="font-medium">{d.completion?.expectedInstallDate ? date(d.completion.expectedInstallDate) : 'יעודכן בקרוב'}</span></div>
+          <div className="flex justify-between"><span className="text-ink-400">החיוב החודשי</span><span>מתחיל לאחר ההתקנה</span></div>
         </div>
       </Card>
-      <div className="mt-6 grid"><a href="/login" className="inline-flex items-center justify-center h-12 rounded-xl bg-navy-800 text-white font-medium">לאזור האישי</a></div>
+      <div className="mt-6 grid"><a href="/login" className="inline-flex items-center justify-center h-12 rounded-xl bg-ink-800 text-white font-medium">לאזור האישי</a></div>
     </div>
   );
 }

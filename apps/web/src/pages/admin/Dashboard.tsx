@@ -13,7 +13,7 @@ function Legend({ series, hidden, toggle }: { series: Series[]; hidden: Set<stri
   return (
     <div className="flex flex-wrap gap-1.5" role="group" aria-label="סדרות בגרף">
       {series.map((s) => (
-        <button key={s.key} type="button" aria-pressed={!hidden.has(s.key)} onClick={() => toggle(s.key)} className={cx('inline-flex items-center gap-2 h-8 px-2.5 rounded-lg text-xs border transition', hidden.has(s.key) ? 'border-sand-200 text-navy-400 bg-sand-50' : 'border-sand-300 text-navy-700 bg-white hover:border-navy-300')}>
+        <button key={s.key} type="button" aria-pressed={!hidden.has(s.key)} onClick={() => toggle(s.key)} className={cx('inline-flex items-center gap-2 h-8 px-2.5 rounded-lg text-xs border transition', hidden.has(s.key) ? 'border-paper-200 text-ink-400 bg-paper-50' : 'border-paper-300 text-ink-700 bg-white hover:border-ink-300')}>
           <span aria-hidden="true" className={cx(s.kind === 'line' ? 'w-3.5 h-[3px] rounded-full' : 'size-2.5 rounded-[3px]', hidden.has(s.key) && 'opacity-30')} style={{ background: s.color }} />{s.name}
         </button>
       ))}
@@ -27,8 +27,8 @@ function ChartCard({ title, subtitle, series, data, className, children }: { tit
   const toggle = (k: string) => setHidden((h) => { const n = new Set(h); if (n.has(k)) n.delete(k); else if (n.size < series.length - 1) n.add(k); return n; });
   return (
     <Section title={title} subtitle={subtitle} className={className} actions={
-      <div className="inline-flex rounded-lg bg-sand-100 p-0.5 text-xs" role="group" aria-label="תצוגה">
-        {(['chart', 'table'] as const).map((v) => <button key={v} type="button" aria-pressed={view === v} onClick={() => setView(v)} className={cx('h-7 px-3 rounded-md transition', view === v ? 'bg-white shadow-sm text-navy-800 font-medium' : 'text-navy-500 hover:text-navy-800')}>{v === 'chart' ? 'גרף' : 'טבלה'}</button>)}
+      <div className="inline-flex rounded-lg bg-paper-100 p-0.5 text-xs" role="group" aria-label="תצוגה">
+        {(['chart', 'table'] as const).map((v) => <button key={v} type="button" aria-pressed={view === v} onClick={() => setView(v)} className={cx('h-7 px-3 rounded-md transition', view === v ? 'bg-white shadow-sm text-ink-800 font-medium' : 'text-ink-500 hover:text-ink-800')}>{v === 'chart' ? 'גרף' : 'טבלה'}</button>)}
       </div>
     }>
       {view === 'chart' ? (
@@ -38,8 +38,8 @@ function ChartCard({ title, subtitle, series, data, className, children }: { tit
         </>
       ) : (
         <div className="overflow-x-auto -mx-5"><table className="w-full text-sm"><caption className="sr-only">{title}</caption>
-          <thead><tr className="text-xs text-navy-500 border-b border-sand-200"><th scope="col" className="text-right font-medium px-5 py-2">חודש</th>{series.map((s) => <th key={s.key} scope="col" className="text-left font-medium px-5 py-2">{s.name}</th>)}</tr></thead>
-          <tbody>{data.map((r) => <tr key={r.month} className="border-b border-sand-100 last:border-0"><th scope="row" className="text-right font-normal px-5 py-2 num">{r.month}</th>{series.map((s) => <td key={s.key} className="text-left px-5 py-2 num">{s.fmt(r[s.key] ?? 0)}</td>)}</tr>)}</tbody>
+          <thead><tr className="text-xs text-ink-500 border-b border-paper-200"><th scope="col" className="text-right font-medium px-5 py-2">חודש</th>{series.map((s) => <th key={s.key} scope="col" className="text-left font-medium px-5 py-2">{s.name}</th>)}</tr></thead>
+          <tbody>{data.map((r) => <tr key={r.month} className="border-b border-paper-100 last:border-0"><th scope="row" className="text-right font-normal px-5 py-2 num">{r.month}</th>{series.map((s) => <td key={s.key} className="text-left px-5 py-2 num">{s.fmt(r[s.key] ?? 0)}</td>)}</tr>)}</tbody>
         </table></div>
       )}
     </Section>
@@ -47,7 +47,7 @@ function ChartCard({ title, subtitle, series, data, className, children }: { tit
 }
 const axis = { tick: { fontSize: 11, fill: C.axis }, axisLine: false, tickLine: false } as const;
 function GroupTitle({ children }: { children: ReactNode }) {
-  return <h2 className="text-xs font-semibold tracking-wide text-navy-500 -mb-2">{children}</h2>;
+  return <h2 className="text-xs font-semibold tracking-wide text-ink-500 -mb-2">{children}</h2>;
 }
 
 const ACTIVITY: Series[] = [
@@ -127,9 +127,9 @@ export default function Dashboard() {
               ['משימות פתוחות', o.openTasks, '/admin/work?tab=tasks'],
               ['תקלות קריטיות', o.incidents, '/admin/work'],
             ].map(([l, v, to]) => (
-              <Link key={l as string} to={to as string} className="flex justify-between items-center py-1.5 border-b border-sand-100 last:border-0 hover:text-teal-700"><span className="text-navy-500">{l}</span><span className="font-semibold num">{num(v as number)}</span></Link>
+              <Link key={l as string} to={to as string} className="flex justify-between items-center py-1.5 border-b border-paper-100 last:border-0 hover:text-brand-700"><span className="text-ink-500">{l}</span><span className="font-semibold num">{num(v as number)}</span></Link>
             ))}
-            <div className="flex justify-between pt-2"><span className="text-navy-500">סבב ההתקנות הבא</span><span className="font-medium">{date(o.nextBatch)}</span></div>
+            <div className="flex justify-between pt-2"><span className="text-ink-500">סבב ההתקנות הבא</span><span className="font-medium">{date(o.nextBatch)}</span></div>
           </div>
         </Section>
       </div>
@@ -141,7 +141,7 @@ export default function Dashboard() {
                 <CartesianGrid stroke={C.grid} vertical={false} />
                 <XAxis dataKey="month" {...axis} />
                 <YAxis {...axis} width={40} allowDecimals={false} />
-                <Tooltip cursor={{ stroke: '#8299c0', strokeWidth: 1, strokeDasharray: '3 3' }} content={<ChartTip series={ACTIVITY} />} />
+                <Tooltip cursor={{ stroke: '#a3a3ac', strokeWidth: 1, strokeDasharray: '3 3' }} content={<ChartTip series={ACTIVITY} />} />
                 {ACTIVITY.filter((x) => !hidden.has(x.key)).map((x) => <Line key={x.key} dataKey={x.key} name={x.name} stroke={x.color} strokeWidth={2} dot={false} activeDot={{ r: 4.5, strokeWidth: 2, stroke: '#fff' }} isAnimationActive={false} />)}
               </LineChart>
             </ResponsiveContainer>
@@ -149,9 +149,9 @@ export default function Dashboard() {
         </ChartCard>
         <Card>
           <div className="font-semibold mb-3">מארחים מובילים</div>
-          {d.charts.topHosts.map((h: any, i: number) => <Link key={h.hostId} to={`/admin/hosts/${h.hostId}`} className="flex justify-between py-1.5 text-sm hover:text-teal-700"><span><span className="text-navy-400 num me-2">{i + 1}</span>{h.name}</span><span className="num font-medium">{h.count}</span></Link>)}
+          {d.charts.topHosts.map((h: any, i: number) => <Link key={h.hostId} to={`/admin/hosts/${h.hostId}`} className="flex justify-between py-1.5 text-sm hover:text-brand-700"><span><span className="text-ink-400 num me-2">{i + 1}</span>{h.name}</span><span className="num font-medium">{h.count}</span></Link>)}
           <div className="font-semibold mb-3 mt-5">תחומים מובילים</div>
-          {d.charts.topCategories.map((c: any, i: number) => <div key={c.categoryId} className="flex justify-between py-1.5 text-sm"><span><span className="text-navy-400 num me-2">{i + 1}</span>{c.name}</span><span className="num font-medium">{c.count}</span></div>)}
+          {d.charts.topCategories.map((c: any, i: number) => <div key={c.categoryId} className="flex justify-between py-1.5 text-sm"><span><span className="text-ink-400 num me-2">{i + 1}</span>{c.name}</span><span className="num font-medium">{c.count}</span></div>)}
         </Card>
       </div>
       {d.definitionsStatus === 'PROPOSED' && <Notice tone="sand">הגדרות המדדים מוצעות וממתינות לאישור החברה ורואה החשבון (החלטה פתוחה). הנתונים מחושבים מנתוני אמת בלבד.</Notice>}

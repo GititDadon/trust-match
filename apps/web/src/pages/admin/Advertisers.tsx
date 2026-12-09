@@ -35,15 +35,15 @@ export function AdvertisersList() {
         {q.isLoading ? <Loading /> : q.error ? <ErrorBox error={q.error} /> : (
           <>
             <Table pageSize={Infinity} rows={q.data.rows} onRow={(r: any) => nav(`/admin/advertisers/${r.id}`)} cols={[
-              { key: 'sel', label: '', className: 'w-8', render: (r: any) => <input type="checkbox" aria-label="בחירת שורה" className="accent-teal-600" checked={sel.includes(r.id)} onClick={(e) => e.stopPropagation()} onChange={(e) => setSel(e.target.checked ? [...sel, r.id] : sel.filter((x) => x !== r.id))} /> },
-              { key: 'name', label: 'מפרסם', className: 'min-w-40', sort: (r: any) => r.fullName, render: (r: any) => <div><div className="font-medium">{r.fullName}</div><div className="text-xs text-navy-400">{r.businessName}</div></div> },
+              { key: 'sel', label: '', className: 'w-8', render: (r: any) => <input type="checkbox" aria-label="בחירת שורה" className="accent-brand-600" checked={sel.includes(r.id)} onClick={(e) => e.stopPropagation()} onChange={(e) => setSel(e.target.checked ? [...sel, r.id] : sel.filter((x) => x !== r.id))} /> },
+              { key: 'name', label: 'מפרסם', className: 'min-w-40', sort: (r: any) => r.fullName, render: (r: any) => <div><div className="font-medium">{r.fullName}</div><div className="text-xs text-ink-400">{r.businessName}</div></div> },
               { key: 'category', label: 'תחום', sort: (r: any) => r.category },
               { key: 'host', label: 'מארח', className: 'min-w-32', sort: (r: any) => r.host, render: (r: any) => r.host ?? '—' },
-              { key: 'plan', label: 'מסלול', sort: (r: any) => r.price, render: (r: any) => r.plan ? <span>{r.plan} <span className="text-xs text-navy-400 num">{ils(r.price)}</span></span> : '—' },
+              { key: 'plan', label: 'מסלול', sort: (r: any) => r.price, render: (r: any) => r.plan ? <span>{r.plan} <span className="text-xs text-ink-400 num">{ils(r.price)}</span></span> : '—' },
               { key: 'status', label: 'סטטוס', sort: (r: any) => SUB_STATUS[r.status]?.label ?? r.status, render: (r: any) => <StatusBadge map={SUB_STATUS} value={r.status} /> },
               { key: 'act', label: 'סריקות 30 יום', className: 'hidden xl:table-cell', sort: (r: any) => r.scans30, render: (r: any) => <span className="num">{num(r.scans30)}</span> },
               { key: 'fail', label: '', render: (r: any) => r.failedPayments ? <Badge tone="red">{r.failedPayments} כשלים</Badge> : null },
-              { key: 'code', label: 'קוד', className: 'hidden xl:table-cell', sort: (r: any) => r.advCode, render: (r: any) => <span className="num text-xs text-navy-400">{r.advCode ?? '—'}</span> },
+              { key: 'code', label: 'קוד', className: 'hidden xl:table-cell', sort: (r: any) => r.advCode, render: (r: any) => <span className="num text-xs text-ink-400">{r.advCode ?? '—'}</span> },
             ]} />
             <Pager total={q.data.total} page={Number(f.page)} size={q.data.pageSize} onPage={(p) => { const n = new URLSearchParams(sp); n.set('page', String(p)); setSp(n); }} />
           </>
@@ -132,11 +132,11 @@ export function AdvertiserDetail() {
           )}
           {tracking && (
             <Section title="מעקב גלופה">
-              <div className="grid gap-2">{tracking.steps.map((st: any) => <div key={st.key} className="flex justify-between text-sm"><span className={st.done ? '' : 'text-navy-400'}>{st.done ? '✓ ' : '○ '}{st.label}</span><span className="text-navy-400">{date(st.date)}</span></div>)}</div>
+              <div className="grid gap-2">{tracking.steps.map((st: any) => <div key={st.key} className="flex justify-between text-sm"><span className={st.done ? '' : 'text-ink-400'}>{st.done ? '✓ ' : '○ '}{st.label}</span><span className="text-ink-400">{date(st.date)}</span></div>)}</div>
             </Section>
           )}
           <History type="Advertiser" id={id!} limit={5} onMore={() => setTab('history')} title="פעילות אחרונה" />
-          {home?.card && <Section title="קישורים"><KV items={[['כרטיס', <a className="text-teal-700 underline ltr" href={`/c/${home.card.slug}`} target="_blank">/c/{home.card.slug}</a>], ['QR', home.card.plaqueUrl ? <span className="ltr text-xs">{home.card.plaqueUrl}</span> : '—']]} /></Section>}
+          {home?.card && <Section title="קישורים"><KV items={[['כרטיס', <a className="text-brand-700 underline ltr" href={`/c/${home.card.slug}`} target="_blank">/c/{home.card.slug}</a>], ['QR', home.card.plaqueUrl ? <span className="ltr text-xs">{home.card.plaqueUrl}</span> : '—']]} /></Section>}
         </div>
       )}
       {tab === 'card' && <AdminCard a={a} />}
@@ -172,9 +172,9 @@ export function AdvertiserDetail() {
         {can('advertisers.write') && (
           <Card className="mt-4">
             <div className="text-sm font-semibold">פרטיות</div>
-            <p className="text-sm text-navy-500 mt-1 leading-6">עיון: הורדת כל המידע שנשמר על המפרסם. מחיקה: הסרת הפרטים האישיים לאחר סיום המנוי, רק באישור עובד נוסף. רשומות כספיות ומסמכי מס נשמרים כנדרש בחוק.</p>
+            <p className="text-sm text-ink-500 mt-1 leading-6">עיון: הורדת כל המידע שנשמר על המפרסם. מחיקה: הסרת הפרטים האישיים לאחר סיום המנוי, רק באישור עובד נוסף. רשומות כספיות ומסמכי מס נשמרים כנדרש בחוק.</p>
             <div className="flex flex-wrap gap-2 mt-3">
-              <a className="h-10 px-4 rounded-xl border border-sand-300 bg-white text-sm font-medium inline-flex items-center hover:bg-sand-50" href={`/api/admin/advertisers/${id}/privacy-export`} download>הורדת המידע (JSON)</a>
+              <a className="h-10 px-4 rounded-xl border border-paper-300 bg-white text-sm font-medium inline-flex items-center hover:bg-paper-50" href={`/api/admin/advertisers/${id}/privacy-export`} download>הורדת המידע (JSON)</a>
               {!a.anonymizedAt && <Button variant="ghost" onClick={() => reason.ask({ title: 'בקשת מחיקת פרטים אישיים', label: 'סיבה / מקור הבקשה', confirm: 'שליחה לאישור', danger: true, run: (r) => api.post(`/api/admin/advertisers/${id}/privacy-erase`, { reason: r }).then(() => toast.ok('הבקשה נשלחה לאישור עובד נוסף (תור האישורים)')) })}>בקשת מחיקת פרטים</Button>}
               {a.anonymizedAt && <Badge tone="gray">הפרטים הוסרו ב-{date(a.anonymizedAt)}</Badge>}
             </div>
@@ -196,18 +196,18 @@ function AdminCard({ a }: { a: any }) {
   if (!c) {
     return (
       <Section title="כרטיס ביקור דיגיטלי">
-        <p className="text-sm text-navy-500 mb-3">למפרסם עדיין אין כרטיס ביקור. אפשר ליצור כרטיס מתוך הפרטים הקיימים שלו ולערוך אותו מיד.</p>
+        <p className="text-sm text-ink-500 mb-3">למפרסם עדיין אין כרטיס ביקור. אפשר ליצור כרטיס מתוך הפרטים הקיימים שלו ולערוך אותו מיד.</p>
         {can('advertisers.write') ? <Button loading={create.isPending} disabled={create.isPending} onClick={() => create.mutate()}>יצירת כרטיס ביקור</Button> : <Notice tone="sand">אין לך הרשאה ליצור כרטיס.</Notice>}
       </Section>
     );
   }
   return (
     <div className="grid lg:grid-cols-[1fr_360px] gap-5 items-start">
-      <Section title="כרטיס ביקור דיגיטלי" actions={<Link to={`/admin/cards/${c.id}`} className="inline-flex items-center h-9 px-4 rounded-xl bg-navy-800 text-white text-sm font-medium">ניהול הכרטיס</Link>}>
+      <Section title="כרטיס ביקור דיגיטלי" actions={<Link to={`/admin/cards/${c.id}`} className="inline-flex items-center h-9 px-4 rounded-xl bg-ink-800 text-white text-sm font-medium">ניהול הכרטיס</Link>}>
         <div className="text-sm grid gap-2">
-          <div>כתובת קבועה: <a className="ltr text-teal-700 underline" href={`/c/${c.slug}${c.status === 'ACTIVE' ? '' : '?preview=1'}`} target="_blank" rel="noopener">/c/{c.slug}</a></div>
+          <div>כתובת קבועה: <a className="ltr text-brand-700 underline" href={`/c/${c.slug}${c.status === 'ACTIVE' ? '' : '?preview=1'}`} target="_blank" rel="noopener">/c/{c.slug}</a></div>
           <div>סטטוס: <Badge tone={c.status === 'ACTIVE' ? 'green' : c.status === 'INACTIVE' ? 'red' : 'amber'}>{({ DRAFT: 'טיוטה – טרם פורסם', ACTIVE: 'מפורסם', INACTIVE: 'מושבת' } as Record<string, string>)[c.status] ?? c.status}</Badge> · גרסה <span className="num">{c.version}</span> · עודכן {dateTime(c.updatedAt)}</div>
-          <p className="text-navy-500">עריכה, פרסום והשבתה מתבצעים במסך ניהול הכרטיס.</p>
+          <p className="text-ink-500">עריכה, פרסום והשבתה מתבצעים במסך ניהול הכרטיס.</p>
         </div>
       </Section>
       <CardPreview data={c.data} template={c.template} icon={a.category.icons?.[0]?.svg} category={a.category.name} compact />
@@ -239,7 +239,7 @@ function SubscriptionModals({ modal, close, s, advertiserId, payment }: { modal:
       </Modal>
       <Modal open={modal === 'refund'} onClose={close} title="בקשת החזר / זיכוי" footer={footer('שליחה לאישור', () => api.post(`/api/admin/payments/${payment?.id}/refund`, { amount: Math.round(Number(f.amount) * 100), reason: f.reason, kind: f.kind ?? 'REFUND' }), 'הבקשה נשלחה לאישור')}>
         <div className="grid gap-3">
-          <div className="text-sm text-navy-500">תשלום: {ils(payment?.amount)} · הוחזר: {ils(payment?.refundedAmount)}</div>
+          <div className="text-sm text-ink-500">תשלום: {ils(payment?.amount)} · הוחזר: {ils(payment?.refundedAmount)}</div>
           <Field label="סוג"><Select value={f.kind ?? 'REFUND'} onChange={u('kind')}><option value="REFUND">החזר לכרטיס</option><option value="CREDIT">זיכוי (מסמך בלבד)</option></Select></Field>
           <Field label="סכום (₪)"><Input type="number" value={f.amount ?? ''} onChange={u('amount')} /></Field>
           <Field label="סיבה"><Textarea value={f.reason ?? ''} onChange={u('reason')} rows={2} /></Field>
@@ -283,12 +283,12 @@ export function Requests() {
         <div className="flex gap-2 mb-4"><Select value={status} onChange={(e) => setStatus(e.target.value)} className="w-56 h-10"><option value="">כל הפתוחות</option>{Object.entries(STATUS).map(([k, v]) => <option key={k} value={k}>{v.label}</option>)}</Select></div>
         {q.isLoading ? <Loading /> : q.error ? <ErrorBox error={q.error} /> : (
           <Table rows={q.data!} cols={[
-            { key: 'name', label: 'שם', sort: (r: any) => r.fullName, render: (r: any) => <div><div className="font-medium">{r.fullName ?? '—'}</div><div className="text-xs text-navy-400 num">{phone(r.phone)}</div></div> },
+            { key: 'name', label: 'שם', sort: (r: any) => r.fullName, render: (r: any) => <div><div className="font-medium">{r.fullName ?? '—'}</div><div className="text-xs text-ink-400 num">{phone(r.phone)}</div></div> },
             { key: 'category', label: 'תחום', render: (r: any) => r.category ?? '—' },
             { key: 'host', label: 'מארח', render: (r: any) => r.host ?? <Badge tone="amber">ללא מארח</Badge> },
             { key: 'plan', label: 'מסלול', render: (r: any) => r.plan ? `${r.plan} · ${ils(r.price)}` : '—' },
             { key: 'status', label: 'סטטוס', render: (r: any) => <Badge tone={STATUS[r.status]?.tone}>{STATUS[r.status]?.label ?? r.status}</Badge> },
-            { key: 'step', label: 'שלב', render: (r: any) => <span className="text-xs text-navy-400">{r.step}</span> },
+            { key: 'step', label: 'שלב', render: (r: any) => <span className="text-xs text-ink-400">{r.step}</span> },
             { key: 'approval', label: 'אישור מארח', render: (r: any) => r.approval ? <span className="text-xs">{date(r.approval.sentAt)}{r.approval.reminders ? ` · ${r.approval.reminders} תזכורות` : ''}{r.approval.reason ? ` · ${r.approval.reason}` : ''}</span> : '—' },
             { key: 'last', label: 'פעילות אחרונה', sort: (r: any) => r.lastActivityAt, render: (r: any) => dateTime(r.lastActivityAt) },
             { key: 'act', label: '', render: (r: any) => can('advertisers.write') && <div className="flex gap-1">

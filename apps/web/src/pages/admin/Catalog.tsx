@@ -33,18 +33,18 @@ export function CatalogList() {
           {q.isLoading ? <Loading /> : q.error ? <ErrorBox error={q.error} /> : (
             <div className="grid sm:grid-cols-2 xl:grid-cols-4 gap-3">
               {q.data!.map((c) => (
-                <button key={c.id} onClick={() => nav(`/admin/catalog/${c.id}`)} className="text-right bg-sand-50 hover:bg-white hover:shadow-card border border-sand-200 rounded-2xl p-4 transition flex gap-3 items-start">
-                  <div className="size-12 shrink-0 rounded-xl bg-white grid place-items-center text-navy-700 border border-sand-200"><IconSvg svg={c.icon} className="size-8" /></div>
+                <button key={c.id} onClick={() => nav(`/admin/catalog/${c.id}`)} className="text-right bg-paper-50 hover:bg-white hover:shadow-card border border-paper-200 rounded-2xl p-4 transition flex gap-3 items-start">
+                  <div className="size-12 shrink-0 rounded-xl bg-white grid place-items-center text-ink-700 border border-paper-200"><IconSvg svg={c.icon} className="size-8" /></div>
                   <div className="min-w-0 flex-1">
                     <div className="font-medium truncate">{c.name}</div>
-                    <div className="text-xs text-navy-400 truncate">{c.superCategory ?? '—'} · {c.synonyms.length} מילים נרדפות</div>
+                    <div className="text-xs text-ink-400 truncate">{c.superCategory ?? '—'} · {c.synonyms.length} מילים נרדפות</div>
                     <div className="flex flex-wrap gap-1 mt-2">
                       <Badge tone={C_STATUS[c.status]?.[1]}>{C_STATUS[c.status]?.[0]}</Badge>
                       {c.productionApproved ? <Badge tone="teal">מאושר לייצור</Badge> : c.status !== 'MERGED' && <Badge tone="amber">טרם לייצור</Badge>}
                       {c.source === 'AI' && <Badge>AI</Badge>}
                       {c.iconSource === 'TEMPORARY' && <Badge tone="red">אייקון זמני</Badge>}
                     </div>
-                    <div className="text-xs text-navy-400 mt-2 num">{c._count.advertisers} מפרסמים · {c._count.plaques} גלופות</div>
+                    <div className="text-xs text-ink-400 mt-2 num">{c._count.advertisers} מפרסמים · {c._count.plaques} גלופות</div>
                   </div>
                 </button>
               ))}
@@ -54,7 +54,7 @@ export function CatalogList() {
       )}
       {tab === 'ai' && (
         <Card>
-          {ai.data && <div className="text-sm text-navy-500 mb-3">עלות 30 יום: <span className="num">${ai.data.cost30Usd}</span> · ספק: מקומי (ללא עלות) – ספק AI חיצוני דורש אישור</div>}
+          {ai.data && <div className="text-sm text-ink-500 mb-3">עלות 30 יום: <span className="num">${ai.data.cost30Usd}</span> · ספק: מקומי (ללא עלות) – ספק AI חיצוני דורש אישור</div>}
           {ai.isLoading ? <Loading /> : <Table dense rows={ai.data?.rows ?? []} cols={[
             { key: 'createdAt', label: 'זמן', render: (r: any) => dateTime(r.createdAt) },
             { key: 'kind', label: 'סוג', render: (r: any) => <Badge>{r.kind}</Badge> },
@@ -109,12 +109,12 @@ export function CategoryDetail() {
           <Section title="גרסאות אייקון" subtitle="אייקון קווי חד-צבעי, ללא טקסט, בעובי קו אחיד" actions={can('catalog.write') && <>
             <Input value={hint} onChange={(e) => setHint(e.target.value)} placeholder="רמז לעיצוב (רשות)" className="h-8 w-44 text-sm" />
             <Button size="sm" variant="secondary" onClick={() => post('icon/regenerate', { hint: hint || undefined })}>יצירת גרסה</Button>
-            <label className="inline-flex items-center h-8 px-3 rounded-xl border border-sand-300 text-sm cursor-pointer hover:bg-sand-50"><input type="file" accept=".svg,image/svg+xml" className="hidden" onChange={async (e) => { const f = e.target.files?.[0]; if (!f) return; const fd = new FormData(); fd.append('file', f); try { await api.upload(`/api/admin/categories/${id}/icon/upload`, fd); toast.ok('הועלה'); refresh(); } catch (er) { toast.err(er); } }} />העלאת SVG</label>
+            <label className="inline-flex items-center h-8 px-3 rounded-xl border border-paper-300 text-sm cursor-pointer hover:bg-paper-50"><input type="file" accept=".svg,image/svg+xml" className="hidden" onChange={async (e) => { const f = e.target.files?.[0]; if (!f) return; const fd = new FormData(); fd.append('file', f); try { await api.upload(`/api/admin/categories/${id}/icon/upload`, fd); toast.ok('הועלה'); refresh(); } catch (er) { toast.err(er); } }} />העלאת SVG</label>
           </>}>
             <div className="grid grid-cols-3 sm:grid-cols-5 gap-3">
               {icons.map((i: any) => (
-                <button key={i.id} disabled={!can('catalog.write')} onClick={() => post(`icon/${i.version}/current`)} className={cx('rounded-2xl border-2 p-3 bg-white text-center', i.isCurrent ? 'border-teal-600' : 'border-sand-200 hover:border-navy-200')}>
-                  <IconSvg svg={i.svg} className="size-12 text-navy-700 mx-auto" />
+                <button key={i.id} disabled={!can('catalog.write')} onClick={() => post(`icon/${i.version}/current`)} className={cx('rounded-2xl border-2 p-3 bg-white text-center', i.isCurrent ? 'border-brand-600' : 'border-paper-200 hover:border-ink-200')}>
+                  <IconSvg svg={i.svg} className="size-12 text-ink-700 mx-auto" />
                   <div className="text-xs mt-2 num">v{i.version} · {i.source}</div>
                   {i.checks && <div className={cx('text-[10px] mt-1', i.checks.passed ? 'text-emerald-700' : 'text-red-600')}>{i.checks.passed ? 'עובר בדיקות' : 'לא עומד בכללים'}</div>}
                 </button>
@@ -123,7 +123,7 @@ export function CategoryDetail() {
           </Section>
           <Section title="מילים נרדפות" subtitle="משמשות לחיפוש ולזיהוי תחום אוטומטי">
             <div className="flex flex-wrap gap-2 mb-3">
-              {(c.synonyms ?? []).map((s: any) => <span key={s.id} className="inline-flex items-center gap-1 bg-sand-100 rounded-full ps-3 pe-1.5 py-1 text-sm">{s.text}{can('catalog.write') && <button className="size-5 rounded-full hover:bg-sand-300 text-navy-400" onClick={() => api.del(`/api/admin/categories/${id}/synonyms/${s.id}`).then(() => qc.invalidateQueries({ queryKey: ['cats'] }))}>×</button>}</span>)}
+              {(c.synonyms ?? []).map((s: any) => <span key={s.id} className="inline-flex items-center gap-1 bg-paper-100 rounded-full ps-3 pe-1.5 py-1 text-sm">{s.text}{can('catalog.write') && <button className="size-5 rounded-full hover:bg-paper-300 text-ink-400" onClick={() => api.del(`/api/admin/categories/${id}/synonyms/${s.id}`).then(() => qc.invalidateQueries({ queryKey: ['cats'] }))}>×</button>}</span>)}
             </div>
             {can('catalog.write') && <form className="flex gap-2" onSubmit={(e) => { e.preventDefault(); post('synonyms', { text: syn }).then(() => { setSyn(''); qc.invalidateQueries({ queryKey: ['cats'] }); }); }}><Input value={syn} onChange={(e) => setSyn(e.target.value)} placeholder="מילה נרדפת" className="max-w-xs" /><Button variant="secondary" type="submit" disabled={syn.length < 2}>הוספה</Button></form>}
           </Section>
@@ -132,7 +132,7 @@ export function CategoryDetail() {
           </Section>
         </div>
         <Card className="text-center">
-          <div className="text-sm text-navy-400 mb-3">הדמיה על לוח עץ</div>
+          <div className="text-sm text-ink-400 mb-3">הדמיה על לוח עץ</div>
           <div className="plaque-wood rounded-2xl p-6 grid place-items-center"><Plate icon={current?.svg} name={c.name} /></div>
           <KV items={[['מפרסמים', num(c._count?.advertisers ?? 0)], ['גלופות', num(c._count?.plaques ?? 0)], ['תבנית כרטיס', c.defaultTemplate], ['אושר לייצור', c.productionApproved ? 'כן' : 'לא']]} />
         </Card>

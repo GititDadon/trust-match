@@ -92,7 +92,7 @@ publicRouter.get('/c/:slug', qrLimiter, ah(async (req, res) => {
     const data = (card?.data ?? draft.cardDraft) as Record<string, any>;
     const imageUrl = await cardImageSrc(data, draft.advertiserId, draft.id);
     res.setHeader('Cache-Control', 'no-store');
-    return res.type('html').send(cardPage({ slug, template: (card?.template ?? draft.template ?? 'CLASSIC') as never, data, iconSvg: (card?.advertiser.category ?? draft.category)?.icons[0]?.svg ?? iconSvg('generic'), imageUrl, source: 'DIRECT', preview: true, category: (card?.advertiser.category ?? draft.category)?.name }));
+    return res.type('html').send(cardPage({ slug, template: (card?.template ?? draft.template ?? 'CLASSIC') as never, data, iconSvg: (card?.advertiser.category ?? draft.category)?.icons[0]?.svg ?? iconSvg('generic'), imageUrl, source: 'DIRECT', preview: true, category: (card?.advertiser.category ?? draft.category)?.name, nonce: res.locals.cspNonce }));
   }
   if (!card) return res.status(404).type('html').send(neutralPage('הכרטיס לא נמצא', 'ייתכן שהקישור שגוי או שהכרטיס עדיין לא פורסם.', 404).html);
   const vis = await cardVisibility(card);
@@ -110,7 +110,7 @@ publicRouter.get('/c/:slug', qrLimiter, ah(async (req, res) => {
   const imageUrl = await cardImageSrc(data, card.advertiserId);
   res.setHeader('Cache-Control', preview ? 'no-store' : 'no-cache');
   if (preview) { res.setHeader('X-Robots-Tag', 'noindex'); res.setHeader('Referrer-Policy', 'no-referrer'); }
-  res.type('html').send(cardPage({ slug: card.slug, template: card.template, data, iconSvg: card.advertiser.category.icons[0]?.svg ?? iconSvg('generic'), imageUrl, source: src, preview, category: card.advertiser.category.name }));
+  res.type('html').send(cardPage({ slug: card.slug, template: card.template, data, iconSvg: card.advertiser.category.icons[0]?.svg ?? iconSvg('generic'), imageUrl, source: src, preview, category: card.advertiser.category.name, nonce: res.locals.cspNonce }));
 }));
 
 publicRouter.get('/c/:slug/vcard', qrLimiter, ah(async (req, res) => {

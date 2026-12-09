@@ -217,9 +217,10 @@ export async function setCardStatus(cardId: string, to: 'ACTIVE' | 'INACTIVE', a
 }
 
 /** Card list for the control center (spec: all cards, searchable, with plan, status and public link). */
-export async function listCards(q: { q?: string; status?: string; plan?: string; visibility?: string; take: number; skip: number }) {
+export async function listCards(q: { q?: string; status?: string; plan?: string; visibility?: string; categoryId?: string; take: number; skip: number }) {
   const where: Record<string, unknown> = {};
   if (q.status) where.status = q.status;
+  if (q.categoryId) where.advertiser = { categoryId: q.categoryId };
   const and: Record<string, unknown>[] = [];
   if (q.q) {
     const ph = normalizePhone(q.q);
@@ -250,7 +251,7 @@ export async function listCards(q: { q?: string; status?: string; plan?: string;
       template: c.template, version: c.version, createdAt: c.createdAt, updatedAt: c.updatedAt, publishedAt: c.publishedAt,
       imageUrl: d.imageKind && d.imageKind !== 'ICON' && d.imageFileId ? signedFileUrl(d.imageFileId, 3600) : null, iconSvg: c.advertiser.category.icons[0]?.svg ?? null,
       businessName: d.businessName || c.advertiser.businessName, fullName: d.fullName || c.advertiser.fullName,
-      advertiserId: c.advertiserId, advCode: c.advertiser.advCode, category: c.advertiser.category.name,
+      advertiserId: c.advertiserId, advCode: c.advertiser.advCode, category: c.advertiser.category.name, categoryId: c.advertiser.categoryId, title: d.title ?? null,
       plan: sub?.plan.code ?? null, planName: sub?.plan.name ?? null, subscriptionStatus: sub?.status ?? null,
       visitsPlaque30: a?.visitsPlaque ?? 0, visitsShare30: (a?.visitsShare ?? 0) + (a?.visitsDirect ?? 0),
     };

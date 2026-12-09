@@ -31,17 +31,17 @@ export function HostsList() {
         {q.isLoading ? <Loading /> : q.error ? <ErrorBox error={q.error} /> : (
           <>
             <Table pageSize={Infinity} rows={q.data.rows} onRow={(r: any) => nav(`/admin/hosts/${r.id}`)} cols={[
-              { key: 'businessName', label: 'בית העסק', sort: (r: any) => r.businessName, render: (r: any) => <div><div className="font-medium">{r.businessName}</div><div className="text-xs text-navy-400">{r.businessType} · {r.city}</div></div> },
-              { key: 'owner', label: 'בעלים', sort: (r: any) => r.ownerName, render: (r: any) => <div><div>{r.ownerName}</div><div className="text-xs text-navy-400 num">{phone(r.phone)}</div></div> },
+              { key: 'businessName', label: 'בית העסק', sort: (r: any) => r.businessName, render: (r: any) => <div><div className="font-medium">{r.businessName}</div><div className="text-xs text-ink-400">{r.businessType} · {r.city}</div></div> },
+              { key: 'owner', label: 'בעלים', sort: (r: any) => r.ownerName, render: (r: any) => <div><div>{r.ownerName}</div><div className="text-xs text-ink-400 num">{phone(r.phone)}</div></div> },
               { key: 'status', label: 'סטטוס', sort: (r: any) => HOST_STATUS[r.status]?.label ?? r.status, render: (r: any) => <StatusBadge map={HOST_STATUS} value={r.status} /> },
-              { key: 'active', label: 'מפרסמים פעילים', sort: (r: any) => r.activeAdvertisers, render: (r: any) => <span className="num">{r.activeAdvertisers}{r.pending ? <span className="text-navy-400"> (+{r.pending})</span> : null}</span> },
+              { key: 'active', label: 'מפרסמים פעילים', sort: (r: any) => r.activeAdvertisers, render: (r: any) => <span className="num">{r.activeAdvertisers}{r.pending ? <span className="text-ink-400"> (+{r.pending})</span> : null}</span> },
               { key: 'rev', label: 'הכנסה חודשית', sort: (r: any) => r.monthlyRevenue, render: (r: any) => <span className="num">{ils(r.monthlyRevenue)}</span> },
               ...(can('hosts.finance') ? [
                 { key: 'rate', label: 'עמלה', render: (r: any) => <span className="num">{r.rate ? pct(Number(r.rate)) : '—'}</span> },
                 { key: 'bal', label: 'יתרה', sort: (r: any) => r.balance, render: (r: any) => <span className="num">{ils(r.balance)}</span> },
                 { key: 'bank', label: 'בנק', render: (r: any) => r.hasBank ? <Badge tone="green">✓</Badge> : <Badge tone="amber">חסר</Badge> },
               ] : []),
-              { key: 'code', label: 'קוד', className: 'hidden xl:table-cell', sort: (r: any) => r.code, render: (r: any) => <span className="num text-xs text-navy-400">{r.code}</span> },
+              { key: 'code', label: 'קוד', className: 'hidden xl:table-cell', sort: (r: any) => r.code, render: (r: any) => <span className="num text-xs text-ink-400">{r.code}</span> },
             ]} />
             <Pager total={q.data.total} page={Number(f.page)} size={q.data.pageSize} onPage={(p) => { const n = new URLSearchParams(sp); n.set('page', String(p)); setSp(n); }} />
           </>
@@ -54,13 +54,13 @@ export function HostsList() {
 
 export function Pager({ total, page, size, onPage }: { total: number; page: number; size: number; onPage: (p: number) => void }) {
   const pages = Math.max(1, Math.ceil(total / size));
-  if (pages <= 1) return <div className="text-xs text-navy-500 mt-3 num">{num(total)} רשומות</div>;
+  if (pages <= 1) return <div className="text-xs text-ink-500 mt-3 num">{num(total)} רשומות</div>;
   return (
     <nav aria-label="דפדוף" className="flex flex-wrap items-center justify-between gap-2 mt-4 text-sm">
-      <span className="text-navy-500 num">מציג {num((page - 1) * size + 1)}–{num(Math.min(page * size, total))} מתוך {num(total)} · המיון חל על העמוד המוצג</span>
+      <span className="text-ink-500 num">מציג {num((page - 1) * size + 1)}–{num(Math.min(page * size, total))} מתוך {num(total)} · המיון חל על העמוד המוצג</span>
       <div className="flex gap-1 items-center">
         <Button size="sm" variant="secondary" disabled={page <= 1} onClick={() => onPage(page - 1)} aria-label="העמוד הקודם">→ הקודם</Button>
-        <span className="num text-navy-500 px-2" aria-live="polite">עמוד {page} מתוך {pages}</span>
+        <span className="num text-ink-500 px-2" aria-live="polite">עמוד {page} מתוך {pages}</span>
         <Button size="sm" variant="secondary" disabled={page >= pages} onClick={() => onPage(page + 1)} aria-label="העמוד הבא">הבא ←</Button>
       </div>
     </nav>
@@ -135,7 +135,7 @@ export function HostDetail() {
           <div className="font-semibold mb-3">תנאי הפעלה</div>
           <div className="grid sm:grid-cols-3 gap-3 text-sm">
             {[['הסכם מארח חתום', checklist.agreementSigned], ['גלופת הצטרפות מותקנת', checklist.joinPlaqueInstalled], ['פרטי בנק (נדרש לפני תשלום ראשון)', checklist.bankDetails]].map(([l, ok]) => (
-              <div key={l as string} className="flex items-center gap-2"><span className={ok ? 'text-emerald-700' : 'text-navy-400'}>{ok ? '✓' : '○'}</span>{l}</div>
+              <div key={l as string} className="flex items-center gap-2"><span className={ok ? 'text-emerald-700' : 'text-ink-400'}>{ok ? '✓' : '○'}</span>{l}</div>
             ))}
           </div>
           <div className="flex flex-wrap gap-2 mt-4">
@@ -158,12 +158,12 @@ export function HostDetail() {
           </Section>
           <Section title="קוד הצטרפות" subtitle="סריקה פותחת הרשמה של בעל מקצוע חדש אצל המארח" actions={can('hosts.write') && <Button size="sm" variant="ghost" onClick={() => reason.ask({ title: 'החלפת קוד הצטרפות', label: 'סיבה (הקוד הישן יפסיק לעבוד מיד)', confirm: 'החלפה', run: () => api.post(`/api/admin/hosts/${id}/join-code/regenerate`).then(() => qc.invalidateQueries()) })}>החלפת קוד</Button>}>
             <div className="flex gap-4 items-center">
-              <img src={`/api/admin/hosts/${id}/join-qr.svg`} className="size-32 rounded-xl border border-sand-200 bg-white p-1" alt="QR" />
+              <img src={`/api/admin/hosts/${id}/join-qr.svg`} className="size-32 rounded-xl border border-paper-200 bg-white p-1" alt="QR" />
               <div className="text-sm grid gap-1.5 min-w-0">
-                <div className="ltr text-xs text-navy-500 break-all">{joinUrl}</div>
+                <div className="ltr text-xs text-ink-500 break-all">{joinUrl}</div>
                 <div>סטטוס: {h.joinCodeActive ? <Badge tone="green">פעיל</Badge> : <Badge tone="gray">לא פעיל</Badge>}</div>
                 {joinPlaque && <div>גלופת הצטרפות: <Link className="underline num" to={`/admin/plaques/${joinPlaque.id}`}>{joinPlaque.code}</Link> · {PHYSICAL[joinPlaque.physicalStatus]}</div>}
-                <a className="text-teal-700 underline" href={`/api/admin/hosts/${id}/join-qr.svg`} download={`${h.code}-join.svg`}>הורדת QR</a>
+                <a className="text-brand-700 underline" href={`/api/admin/hosts/${id}/join-qr.svg`} download={`${h.code}-join.svg`}>הורדת QR</a>
               </div>
             </div>
           </Section>
@@ -174,17 +174,17 @@ export function HostDetail() {
           )}
           {can('hosts.finance') && (
             <Section title="תנאי עמלה" actions={<Button size="sm" variant="secondary" onClick={() => setComm(true)}>בקשת שינוי</Button>}>
-              {h.commissionTerms.map((t: any) => <div key={t.id} className="flex justify-between text-sm py-1.5 border-b border-sand-100 last:border-0"><span className="num">{pct(Number(t.rate))}</span><span className="text-navy-400">מ-{date(t.effectiveFrom)}{t.reason ? ` · ${t.reason}` : ''}</span></div>)}
+              {h.commissionTerms.map((t: any) => <div key={t.id} className="flex justify-between text-sm py-1.5 border-b border-paper-100 last:border-0"><span className="num">{pct(Number(t.rate))}</span><span className="text-ink-400">מ-{date(t.effectiveFrom)}{t.reason ? ` · ${t.reason}` : ''}</span></div>)}
             </Section>
           )}
           <Section title="אזור המארח" actions={<><Button size="sm" variant="secondary" onClick={async () => setPreview(await api.get(`/api/admin/hosts/${id}/portal-preview`))}>תצוגה כפי שהמארח רואה</Button>{can('hosts.write') && h.status === 'ACTIVE' && <Button size="sm" variant="ghost" onClick={() => act.mutate({ path: 'portal-link', body: { send: true } })}>שליחת קישור כניסה</Button>}</>}>
-            <p className="text-sm text-navy-500">המארח רואה רק מספר מנויים, הכנסה צפויה, צבירה ותשלומים – ללא פרטי מפרסמים, מחירים או מסלולים.</p>
+            <p className="text-sm text-ink-500">המארח רואה רק מספר מנויים, הכנסה צפויה, צבירה ותשלומים – ללא פרטי מפרסמים, מחירים או מסלולים.</p>
           </Section>
         </div>
       )}
       {tab === 'advertisers' && (
         <Card><Table rows={advertisers} onRow={undefined} cols={[
-          { key: 'name', label: 'מפרסם', sort: (r: any) => r.name, render: (r: any) => <Link className="font-medium hover:text-teal-700" to={`/admin/advertisers/${r.advertiserId}`}>{r.name}</Link> },
+          { key: 'name', label: 'מפרסם', sort: (r: any) => r.name, render: (r: any) => <Link className="font-medium hover:text-brand-700" to={`/admin/advertisers/${r.advertiserId}`}>{r.name}</Link> },
           { key: 'category', label: 'תחום' }, { key: 'plan', label: 'מסלול' },
           ...(can('hosts.finance') ? [{ key: 'price', label: 'מחיר', render: (r: any) => <span className="num">{ils(r.price)}</span> }] : []),
           { key: 'status', label: 'סטטוס', render: (r: any) => <StatusBadge map={SUB_STATUS} value={r.status} /> },
@@ -205,7 +205,7 @@ export function HostDetail() {
       <BankModal open={bank} onClose={() => setBank(false)} id={id!} />
       <CommissionModal open={comm} onClose={() => setComm(false)} id={id!} />
       <Modal open={!!preview} onClose={() => setPreview(null)} title="תצוגת אזור המארח (נתונים מוגבלים)">
-        <pre className="text-xs bg-sand-50 rounded-xl p-3 overflow-auto ltr text-left">{JSON.stringify(preview, null, 2)}</pre>
+        <pre className="text-xs bg-paper-50 rounded-xl p-3 overflow-auto ltr text-left">{JSON.stringify(preview, null, 2)}</pre>
       </Modal>
       {reason.dialog}
     </div>

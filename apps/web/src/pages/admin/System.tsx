@@ -42,12 +42,12 @@ function SettingsEditor() {
           <Section key={g} title={GROUPS[g] ?? g}>
             <div className="grid gap-0">
               {items.map(([k, v]) => (
-                <button key={k} onClick={() => setEdit(k)} className="text-right py-2.5 border-b border-sand-100 last:border-0 hover:bg-sand-50 -mx-2 px-2 rounded-lg grid gap-0.5">
+                <button key={k} onClick={() => setEdit(k)} className="text-right py-2.5 border-b border-paper-100 last:border-0 hover:bg-paper-50 -mx-2 px-2 rounded-lg grid gap-0.5">
                   <div className="flex items-center justify-between gap-3">
                     <span className="text-sm font-medium">{v.description}</span>
                     {/פתוח/.test(v.description) && <Badge tone="amber">פתוח</Badge>}
                   </div>
-                  <span className="text-xs text-navy-500 ltr text-right num truncate">{fmtVal(k, v.value)}</span>
+                  <span className="text-xs text-ink-500 ltr text-right num truncate">{fmtVal(k, v.value)}</span>
                 </button>
               ))}
             </div>
@@ -73,7 +73,7 @@ function SettingModal({ k, v, onClose }: { k: string; v: { value: unknown; descr
   return (
     <Modal open onClose={onClose} title={v.description} footer={<><Button loading={m.isPending} disabled={!!err} onClick={() => m.mutate()}>שמירה</Button><Button variant="ghost" onClick={onClose}>ביטול</Button></>}>
       <div className="grid gap-4">
-        <div className="text-xs text-navy-400 ltr text-right">{k}</div>
+        <div className="text-xs text-ink-400 ltr text-right">{k}</div>
         {kind === 'boolean' ? <Checkbox checked={bool} onChange={setBool}>מופעל</Checkbox>
           : kind === 'object' ? <Field label="ערך (JSON)" error={err}><Textarea value={text} onChange={(e) => setText(e.target.value)} rows={8} className="ltr text-left font-mono text-sm" /></Field>
           : <Field label="ערך" error={err} hint={k === 'billing.joinFee' ? 'באגורות. 20000 = ₪200' : undefined}><Input value={text} onChange={(e) => setText(e.target.value)} className="ltr text-left num" /></Field>}
@@ -95,14 +95,14 @@ function Plans() {
         {q.data!.map((p) => (
           <Card key={p.id} className="grid gap-3">
             <div className="flex items-center justify-between">
-              <div><div className="text-lg font-semibold">{p.name}</div><div className="text-xs text-navy-400 ltr text-right">{p.code}</div></div>
+              <div><div className="text-lg font-semibold">{p.name}</div><div className="text-xs text-ink-400 ltr text-right">{p.code}</div></div>
               <Badge tone={p.status === 'ACTIVE' ? 'green' : p.status === 'HIDDEN' ? 'gray' : 'amber'}>{p.status === 'ACTIVE' ? 'פעיל' : p.status === 'HIDDEN' ? 'מוסתר' : 'טיוטה'}</Badge>
             </div>
-            <div className="text-3xl font-semibold num">{p.monthlyPrice === null ? <span className="text-base text-navy-400">מחיר טרם נקבע</span> : <>{ils(p.monthlyPrice)}<span className="text-sm text-navy-400 font-normal"> / חודש</span></>}</div>
+            <div className="text-3xl font-semibold num">{p.monthlyPrice === null ? <span className="text-base text-ink-400">מחיר טרם נקבע</span> : <>{ils(p.monthlyPrice)}<span className="text-sm text-ink-400 font-normal"> / חודש</span></>}</div>
             <KV items={[['ניתוב', p.routing === 'CARD' ? 'כרטיס ביקור' : 'וואטסאפ'], ['עמלת מארח', pct(Number(p.hostShareRate))], ['מנויים פעילים', <span className="num">{p._count.subscriptions}</span>], ['מוצג בהרשמה', p.visibleInSignup ? 'כן' : 'לא']]} />
             <div className="flex flex-wrap gap-1">{Object.entries(p.features ?? {}).filter(([, v]) => v).map(([k]) => <Badge key={k} tone="teal">{FEATURES[k] ?? k}</Badge>)}</div>
             <Button variant="secondary" onClick={() => setEdit(p)}>עריכה</Button>
-            {p.priceHistory.length > 0 && <div className="text-xs text-navy-400 border-t border-sand-100 pt-2">{p.priceHistory.map((h: any) => <div key={h.id}>{date(h.createdAt)}: {ils(h.oldPrice)} ← {ils(h.newPrice)} {h.applyToExisting ? '(כולל קיימים)' : '(חדשים בלבד)'}</div>)}</div>}
+            {p.priceHistory.length > 0 && <div className="text-xs text-ink-400 border-t border-paper-100 pt-2">{p.priceHistory.map((h: any) => <div key={h.id}>{date(h.createdAt)}: {ils(h.oldPrice)} ← {ils(h.newPrice)} {h.applyToExisting ? '(כולל קיימים)' : '(חדשים בלבד)'}</div>)}</div>}
           </Card>
         ))}
       </div>
@@ -173,7 +173,7 @@ function Agreements() {
         { key: 'title', label: 'כותרת', render: (r: any) => r.title },
         { key: 'cur', label: '', render: (r: any) => r.isCurrent ? <Badge tone="green">נוכחית</Badge> : null },
         { key: 'acc', label: 'אישורים', render: (r: any) => <span className="num">{r._count.acceptances}</span> },
-        { key: 'hash', label: 'Hash', render: (r: any) => <span className="ltr num text-xs text-navy-400">{r.hash.slice(0, 12)}…</span> },
+        { key: 'hash', label: 'Hash', render: (r: any) => <span className="ltr num text-xs text-ink-400">{r.hash.slice(0, 12)}…</span> },
       ]} />
       {view && <Modal open wide onClose={() => setView(null)} title={`${view.title} · ${view.version}`}><div className="whitespace-pre-wrap text-sm leading-7">{view.body}</div></Modal>}
       {nw && <Modal open wide onClose={() => setNw(null)} title="גרסת הסכם חדשה" footer={<><Button loading={m.isPending} disabled={!nw.version || nw.body.length < 10} onClick={() => m.mutate()}>יצירה</Button><Button variant="ghost" onClick={() => setNw(null)}>ביטול</Button></>}>
@@ -235,7 +235,7 @@ export function Users() {
       <Card className="mt-5">
         {tab === 'users' ? (
           <Table rows={d.users} cols={[
-            { key: 'name', label: 'שם', render: (u: any) => <div><div className="font-medium">{u.name}{u.id === me?.id && <span className="text-xs text-navy-400"> (את/ה)</span>}</div><div className="text-xs text-navy-400 ltr text-right">{u.email}</div></div> },
+            { key: 'name', label: 'שם', render: (u: any) => <div><div className="font-medium">{u.name}{u.id === me?.id && <span className="text-xs text-ink-400"> (את/ה)</span>}</div><div className="text-xs text-ink-400 ltr text-right">{u.email}</div></div> },
             { key: 'role', label: 'תפקיד', render: (u: any) => <Select aria-label={`תפקיד של ${u.name}`} value={u.role ?? ''} className="h-9 w-44 text-sm" onChange={(e) => upd.mutate({ id: u.id, roleKey: e.target.value })}>{d.roles.map((r: any) => <option key={r.key} value={r.key}>{r.name}</option>)}</Select> },
             { key: '2fa', label: '2FA', render: (u: any) => u.totpEnabled ? <Badge tone="green">פעיל</Badge> : <Badge tone="amber">לא הוגדר</Badge> },
             { key: 'status', label: 'סטטוס', render: (u: any) => u.status === 'ACTIVE' ? <Badge tone="green">פעיל</Badge> : <Badge tone="red">חסום</Badge> },
@@ -247,7 +247,7 @@ export function Users() {
           ]} />
         ) : (
           <Table rows={d.roles} onRow={setRole} cols={[
-            { key: 'name', label: 'תפקיד', render: (r: any) => <div><div className="font-medium">{r.name}</div><div className="text-xs text-navy-400 ltr text-right">{r.key}</div></div> },
+            { key: 'name', label: 'תפקיד', render: (r: any) => <div><div className="font-medium">{r.name}</div><div className="text-xs text-ink-400 ltr text-right">{r.key}</div></div> },
             { key: 'n', label: 'הרשאות', render: (r: any) => <span className="num">{r.permissions.length}</span> },
             { key: '2fa', label: '2FA חובה', render: (r: any) => r.requires2fa ? <Badge tone="teal">כן</Badge> : <Badge>לא</Badge> },
             { key: 'sys', label: '', render: (r: any) => r.isSystem ? <Badge tone="gray">מערכת</Badge> : null },
@@ -299,7 +299,7 @@ function RoleModal({ role, perms, onClose }: { role: any; perms: Record<string, 
         </div>
         <div className="grid sm:grid-cols-2 gap-x-6 gap-y-4">
           {Object.entries(groups).map(([g, items]) => (
-            <div key={g}><div className="text-xs font-semibold text-navy-400 mb-1.5 ltr text-right">{g}</div>
+            <div key={g}><div className="text-xs font-semibold text-ink-400 mb-1.5 ltr text-right">{g}</div>
               {items.map(([k, v]) => <Checkbox key={k} checked={sel.has(k)} onChange={(c) => { const n = new Set(sel); c ? n.add(k) : n.delete(k); setSel(n); }}>{v}</Checkbox>)}
             </div>
           ))}
@@ -332,8 +332,8 @@ export function Audit() {
               { key: 'at', label: 'זמן', render: (r: any) => <span className="num text-xs">{dateTime(r.at)}</span> },
               { key: 'actor', label: 'מבצע', render: (r: any) => <span className="text-sm">{r.actorLabel ?? r.actorType}</span> },
               { key: 'action', label: 'פעולה', render: (r: any) => <span className="ltr text-xs font-medium">{r.action}</span> },
-              { key: 'entity', label: 'ישות', render: (r: any) => <span className="text-xs">{r.entityType} <span className="text-navy-400 ltr">{r.entityId.slice(0, 10)}</span></span> },
-              { key: 'reason', label: 'סיבה', render: (r: any) => <span className="text-xs text-navy-500">{r.reason ?? ''}</span> },
+              { key: 'entity', label: 'ישות', render: (r: any) => <span className="text-xs">{r.entityType} <span className="text-ink-400 ltr">{r.entityId.slice(0, 10)}</span></span> },
+              { key: 'reason', label: 'סיבה', render: (r: any) => <span className="text-xs text-ink-500">{r.reason ?? ''}</span> },
             ]} />
             <Pager total={q.data.total} page={Number(f.page)} size={q.data.pageSize} onPage={(p) => { const n = new URLSearchParams(sp); n.set('page', String(p)); setSp(n); }} />
           </>
@@ -343,8 +343,8 @@ export function Audit() {
         <div className="grid gap-3">
           <KV items={[['זמן', dateTime(row.at)], ['מבצע', `${row.actorLabel ?? ''} (${row.actorType})`], ['ישות', `${row.entityType} · ${row.entityId}`], ['סיבה', row.reason], ['אושר ע״י', row.approvedById], ['IP', row.ip]]} />
           <div className="grid md:grid-cols-2 gap-3">
-            <div><div className="text-xs text-navy-400 mb-1">לפני</div><pre className="text-xs bg-sand-50 rounded-xl p-3 overflow-auto max-h-72 ltr text-left">{JSON.stringify(row.before, null, 2) ?? '—'}</pre></div>
-            <div><div className="text-xs text-navy-400 mb-1">אחרי</div><pre className="text-xs bg-sand-50 rounded-xl p-3 overflow-auto max-h-72 ltr text-left">{JSON.stringify(row.after, null, 2) ?? '—'}</pre></div>
+            <div><div className="text-xs text-ink-400 mb-1">לפני</div><pre className="text-xs bg-paper-50 rounded-xl p-3 overflow-auto max-h-72 ltr text-left">{JSON.stringify(row.before, null, 2) ?? '—'}</pre></div>
+            <div><div className="text-xs text-ink-400 mb-1">אחרי</div><pre className="text-xs bg-paper-50 rounded-xl p-3 overflow-auto max-h-72 ltr text-left">{JSON.stringify(row.after, null, 2) ?? '—'}</pre></div>
           </div>
         </div>
       </Modal>}
@@ -370,11 +370,11 @@ export function Providers() {
         {d.providers.map((p: any) => (
           <Card key={p.kind} className="grid gap-3 content-start">
             <div className="flex items-start justify-between gap-3">
-              <div><div className="font-semibold">{p.label}</div><div className="text-xs text-navy-400 mt-0.5">החלטה פתוחה {p.decision}</div></div>
+              <div><div className="font-semibold">{p.label}</div><div className="text-xs text-ink-400 mt-0.5">החלטה פתוחה {p.decision}</div></div>
               <Badge tone={p.mode === 'LIVE' ? 'red' : 'amber'}>{p.mode === 'LIVE' ? 'אמיתי' : 'Sandbox'}</Badge>
             </div>
             <KV items={[['מתאם פעיל', <span className="num">{p.adapter}</span>], ['משתנה הגדרה', <span className="num ltr">{p.envVar}</span>], ['תקינות', p.ready ? <Badge tone="green">תקין</Badge> : <Badge tone="red">לא תקין</Badge>]]} />
-            <p className="text-sm text-navy-500">{p.description}</p>
+            <p className="text-sm text-ink-500">{p.description}</p>
             {p.problems.length > 0 && <Notice tone="red">{p.problems.join(' · ')}</Notice>}
           </Card>
         ))}
@@ -387,7 +387,7 @@ export function Providers() {
         ]} />
       </Section>
       <Section title="איך מחברים ספק אמיתי">
-        <ol className="list-decimal ps-5 grid gap-1.5 text-sm text-navy-600">
+        <ol className="list-decimal ps-5 grid gap-1.5 text-sm text-ink-600">
           <li>הלקוח בוחר ספק ומאשר את העלויות (החלטות פתוחות #14–#17).</li>
           <li>מפתחים מתאם לפי הממשק הקיים ומריצים עליו את בדיקות החוזה (apps/api/test/providers.test.ts) מול סביבת הבדיקה של הספק.</li>
           <li>מגדירים את הסודות כמשתני סביבה בשרת בלבד (לא ב-Git) ובוחרים את המתאם במשתנה ההגדרה.</li>

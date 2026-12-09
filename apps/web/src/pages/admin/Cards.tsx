@@ -6,7 +6,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { api, qs } from '../../lib/api';
 import { useAuth } from '../../lib/auth';
 import { date, dateTime, num } from '../../lib/format';
-import { Badge, Button, Card, ErrorBox, IconSvg, Input, Loading, Notice, PageHeader, Section, Select, Stat, Table, useReasonDialog, useToast } from '../../ui/kit';
+import { Badge, Button, Card, ErrorBox, IconSvg, Input, LinkButton, Loading, Notice, PageHeader, Section, Select, Stat, Table, useReasonDialog, useToast } from '../../ui/kit';
 import { CardPreview, type CardData, type CardTemplate } from '../../ui/brand';
 import { CardEditor } from '../../ui/CardEditor';
 import { CardLinkPanel, CardSuccess, copyText } from '../../ui/CardShare';
@@ -23,7 +23,7 @@ export function CardsList() {
   const upd = (k: string, v: string) => { const n = new URLSearchParams(sp); if (v) n.set(k, v); else n.delete(k); n.delete('page'); setSp(n); };
   return (
     <div>
-      <PageHeader title="כרטיסי ביקור" subtitle="כל כרטיסי הביקור הדיגיטליים ברשת, כולל טיוטות שטרם פורסמו" />
+      <PageHeader title="כרטיסי ביקור" subtitle="כל כרטיסי הביקור הדיגיטליים ברשת, כולל טיוטות שטרם פורסמו" actions={<LinkButton to="/admin/gallery" variant="secondary">תצוגת גלריה עם QR</LinkButton>} />
       <Card>
         <div className="flex flex-wrap gap-2 mb-4">
           <Input aria-label="חיפוש כרטיס" placeholder="חיפוש שם, עסק, טלפון, קוד או כתובת" defaultValue={f.q} onKeyDown={(e) => e.key === 'Enter' && upd('q', (e.target as HTMLInputElement).value.trim())} className="max-w-xs h-10" />
@@ -34,15 +34,15 @@ export function CardsList() {
         {q.isLoading ? <Loading /> : q.error ? <ErrorBox error={q.error} retry={() => q.refetch()} /> : (
           <>
             <Table pageSize={Infinity} dense rows={q.data.rows} onRow={(r: any) => nav(`/admin/cards/${r.id}`)} empty="לא נמצאו כרטיסים" cols={[
-              { key: 'img', label: '', className: 'w-14', render: (r: any) => <div className="size-11 rounded-xl bg-sand-100 grid place-items-center overflow-hidden text-teal-700">{r.imageUrl ? <img src={r.imageUrl} alt="" className="size-full object-cover" /> : <IconSvg svg={r.iconSvg} className="size-7" />}</div> },
-              { key: 'name', label: 'עסק ומפרסם', sort: (r: any) => r.businessName, render: (r: any) => <div className="min-w-0"><div className="font-medium truncate">{r.businessName}</div><div className="text-xs text-navy-400 truncate">{r.fullName}{r.advCode ? <> · <bdi className="num">{r.advCode}</bdi></> : null}</div></div> },
-              { key: 'category', label: 'תחום · מסלול', sort: (r: any) => r.category, className: 'max-w-[130px]', render: (r: any) => <div className="leading-5"><div>{r.category}</div><div className="text-xs text-navy-400">{r.planName ?? 'ללא מסלול'}</div></div> },
+              { key: 'img', label: '', className: 'w-14', render: (r: any) => <div className="size-11 rounded-xl bg-paper-100 grid place-items-center overflow-hidden text-brand-700">{r.imageUrl ? <img src={r.imageUrl} alt="" className="size-full object-cover" /> : <IconSvg svg={r.iconSvg} className="size-7" />}</div> },
+              { key: 'name', label: 'עסק ומפרסם', sort: (r: any) => r.businessName, render: (r: any) => <div className="min-w-0"><div className="font-medium truncate">{r.businessName}</div><div className="text-xs text-ink-400 truncate">{r.fullName}{r.advCode ? <> · <bdi className="num">{r.advCode}</bdi></> : null}</div></div> },
+              { key: 'category', label: 'תחום · מסלול', sort: (r: any) => r.category, className: 'max-w-[130px]', render: (r: any) => <div className="leading-5"><div>{r.category}</div><div className="text-xs text-ink-400">{r.planName ?? 'ללא מסלול'}</div></div> },
               { key: 'status', label: 'סטטוס', sort: (r: any) => r.statusLabel, render: (r: any) => <Badge dot tone={r.isPublic ? 'green' : r.status === 'INACTIVE' ? 'red' : 'amber'}>{r.statusLabel}</Badge> },
-              { key: 'dates', label: 'נוצר · עודכן', sort: (r: any) => r.createdAt, render: (r: any) => <div className="text-xs num text-navy-500">{date(r.createdAt)}<br />{date(r.updatedAt)}</div> },
+              { key: 'dates', label: 'נוצר · עודכן', sort: (r: any) => r.createdAt, render: (r: any) => <div className="text-xs num text-ink-500">{date(r.createdAt)}<br />{date(r.updatedAt)}</div> },
               { key: 'visits', label: 'כניסות 30 יום', sort: (r: any) => (r.visitsPlaque30 ?? 0) + (r.visitsShare30 ?? 0), render: (r: any) => <div className="text-xs whitespace-nowrap leading-5"><span className="num">{num(r.visitsPlaque30)}</span> מגלופה<br /><span className="num">{num(r.visitsShare30)}</span> משיתוף</div> },
               { key: 'link', label: 'קישור', render: (r: any) => <div className="flex items-center gap-2" onClick={(e) => e.stopPropagation()}>
-                <a className="text-teal-700 underline ltr text-xs truncate block max-w-[120px]" href={r.isPublic ? r.url : `/c/${r.slug}?preview=1`} target="_blank" rel="noopener">/c/{r.slug}</a>
-                <button type="button" className="text-xs text-navy-500 hover:text-navy-800 underline" onClick={async () => (await copyText(r.url)) ? toast.ok('הקישור הועתק') : toast.err('לא ניתן להעתיק')} aria-label={`העתקה של הקישור לכרטיס ${r.businessName}`}>העתקה</button>
+                <a className="text-brand-700 underline ltr text-xs truncate block max-w-[120px]" href={r.isPublic ? r.url : `/c/${r.slug}?preview=1`} target="_blank" rel="noopener">/c/{r.slug}</a>
+                <button type="button" className="text-xs text-ink-500 hover:text-ink-800 underline" onClick={async () => (await copyText(r.url)) ? toast.ok('הקישור הועתק') : toast.err('לא ניתן להעתיק')} aria-label={`העתקה של הקישור לכרטיס ${r.businessName}`}>העתקה</button>
               </div> },
             ]} />
             <Pager total={q.data.total} page={Number(f.page)} size={q.data.pageSize} onPage={(p) => { const n = new URLSearchParams(sp); n.set('page', String(p)); setSp(n); }} />
@@ -78,7 +78,7 @@ export function CardDetail() {
       <div className="max-w-xl mx-auto">
         <CardSuccess preview={preview} url={c.url} viewHref={viewHref} isPublic={c.isPublic} statusLabel={c.statusLabel} reason={c.visibilityReason} name={name}
           onEdit={() => { setSp({}); setEditing(true); }} primary={{ label: 'חזרה לרשימת הכרטיסים', href: '/admin/cards' }}
-          secondary={<div className="text-center text-sm"><Link className="text-teal-700 underline" to={`/admin/advertisers/${c.advertiser.id}`}>לכרטיס המפרסם</Link></div>} />
+          secondary={<div className="text-center text-sm"><Link className="text-brand-700 underline" to={`/admin/advertisers/${c.advertiser.id}`}>לכרטיס המפרסם</Link></div>} />
       </div>
     );
   }
@@ -114,7 +114,7 @@ export function CardDetail() {
             </div>
             <Section title="פרטים">
               <div className="grid sm:grid-cols-2 gap-x-6 gap-y-2 text-sm">
-                {([['מסלול', c.planName ?? '—'], ['סטטוס פרסום', STATUS[c.status]], ['נוצר', dateTime(c.createdAt)], ['עודכן לאחרונה', dateTime(c.updatedAt)], ['פורסם לראשונה', c.publishedAt ? dateTime(c.publishedAt) : '—'], ['עיצוב', c.template]] as [string, string][]).map(([k, v]) => <div key={k} className="flex justify-between gap-3 border-b border-sand-100 py-1.5"><span className="text-navy-400">{k}</span><span className="font-medium">{v}</span></div>)}
+                {([['מסלול', c.planName ?? '—'], ['סטטוס פרסום', STATUS[c.status]], ['נוצר', dateTime(c.createdAt)], ['עודכן לאחרונה', dateTime(c.updatedAt)], ['פורסם לראשונה', c.publishedAt ? dateTime(c.publishedAt) : '—'], ['עיצוב', c.template]] as [string, string][]).map(([k, v]) => <div key={k} className="flex justify-between gap-3 border-b border-paper-100 py-1.5"><span className="text-ink-400">{k}</span><span className="font-medium">{v}</span></div>)}
               </div>
               {!c.editable && <Notice tone="sand" className="mt-3">המנוי הנוכחי של המפרסם אינו כולל כרטיס ביקור, ולכן לא ניתן לערוך או לפרסם אותו.</Notice>}
             </Section>
@@ -122,7 +122,7 @@ export function CardDetail() {
               <Table dense rows={c.versions.map((v: any) => ({ ...v, id: String(v.version) }))} cols={[{ key: 'version', label: 'גרסה', render: (v: any) => <span className="num">{v.version}</span> }, { key: 'source', label: 'מקור', render: (v: any) => ({ AI: 'הצעת AI', USER: 'המפרסם', ADMIN: 'צוות' } as Record<string, string>)[v.source] ?? v.source }, { key: 'createdAt', label: 'תאריך', render: (v: any) => dateTime(v.createdAt) }]} />
             </Section>
           </div>
-          <div className="lg:sticky lg:top-6"><div className="text-sm text-navy-400 mb-2 text-center">כך הכרטיס נראה</div>{preview}</div>
+          <div className="lg:sticky lg:top-6"><div className="text-sm text-ink-400 mb-2 text-center">כך הכרטיס נראה</div>{preview}</div>
         </div>
       )}
       {reason.dialog}

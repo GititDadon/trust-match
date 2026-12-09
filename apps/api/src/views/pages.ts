@@ -3,21 +3,23 @@ import { config } from '../config.js';
 import fs from 'node:fs';
 import path from 'node:path';
 import { displayPhone, waDigits } from '../lib/phone.js';
+import { safeSvg } from '../lib/svg.js';
+import { iconSvg as iconSvgFallback } from '../ai/icons.js';
 
 const esc = (s: unknown) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
 
 const BASE_CSS = `
-*{box-sizing:border-box}html,body{margin:0}body{font-family:Heebo,'Assistant','Segoe UI',Arial,sans-serif;background:#f5f3ef;color:#0f2340;-webkit-font-smoothing:antialiased}
+*{box-sizing:border-box}html,body{margin:0}body{font-family:'IBM Plex Sans Hebrew','Segoe UI',Arial,sans-serif;background:#f8f7f4;color:#18181b;-webkit-font-smoothing:antialiased}
 a{color:inherit}.wrap{max-width:460px;margin:0 auto;min-height:100vh;background:#fff;box-shadow:0 0 40px rgba(15,35,64,.08)}
-.brand{font-size:12px;color:#64748b;text-align:center;padding:18px 0 28px}.brand b{color:#0f766e}`;
+.brand{font-size:12px;color:#64748b;text-align:center;padding:18px 0 28px}.brand b{color:#8a6326}`;
 
 export function neutralPage(title: string, body: string, status = 200) {
   return {
     status,
     html: `<!doctype html><html lang="he" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex">
-<title>${esc(title)} · ${esc(config.brandName)}</title><style>${BASE_CSS}
-.n{padding:64px 28px;text-align:center}.n .logo{width:64px;height:64px;border-radius:18px;background:#0f2340;color:#fff;display:inline-flex;align-items:center;justify-content:center;font-size:28px;margin-bottom:20px}
-.n h1{font-size:22px;margin:0 0 10px}.n p{color:#475569;line-height:1.7;margin:0 0 24px}.btn{display:inline-block;background:#0f766e;color:#fff;text-decoration:none;padding:14px 22px;border-radius:14px;font-weight:700}</style></head>
+<title>${esc(title)} · ${esc(config.brandName)}</title><style>${fontFace()}${BASE_CSS}
+.n{padding:64px 28px;text-align:center}.n .logo{width:64px;height:64px;border-radius:16px;background:#18181b;color:#fff;display:inline-flex;align-items:center;justify-content:center;font-size:28px;margin-bottom:20px}
+.n h1{font-size:22px;margin:0 0 10px}.n p{color:#475569;line-height:1.7;margin:0 0 24px}.btn{display:inline-block;background:#18181b;color:#fff;text-decoration:none;padding:14px 22px;border-radius:14px;font-weight:700}</style></head>
 <body><main class="wrap"><div class="n"><div class="logo" aria-hidden="true">◆</div><h1>${esc(title)}</h1><p>${body}</p><a class="btn" href="/">לאתר ${esc(config.brandName)}</a></div>
 <div class="brand">◆ חלק מרשת ההמלצות · <b>${esc(config.brandName)}</b></div></main></body></html>`,
   };
@@ -32,9 +34,9 @@ export function fallbackPage() {
 //  BOLD    – full-bleed colour band with the identity beside the logo, tile grids and a fixed call bar (field trades).
 //  WARM    – cream paper, wood-grain header, serif display type, open sections with ornaments (personal / boutique).
 const TEMPLATES = {
-  CLASSIC: { hero: '#0f2340', glow: 'rgba(45,212,191,.22)', accent: '#0f766e', accentDeep: '#0b5d57', tint: '#ecf7f5', ink: '#0f2340', display: "'Heebo',system-ui,sans-serif", page: '#fbfbfa' },
-  BOLD: { hero: '#1e3a8a', glow: 'rgba(125,211,252,.30)', accent: '#1d4ed8', accentDeep: '#1e3a8a', tint: '#eef4ff', ink: '#0b1f4d', display: "'Heebo',system-ui,sans-serif", page: '#f4f6fb' },
-  WARM: { hero: '#6b4423', glow: 'rgba(251,191,36,.22)', accent: '#8b5a2b', accentDeep: '#5c3a1c', tint: '#f6ecdd', ink: '#2b1a0e', display: "'Frank Ruhl Libre','Heebo',Georgia,serif", page: '#faf5ec' },
+  CLASSIC: { hero: '#18181b', glow: 'rgba(196,154,82,.22)', accent: '#8a6326', accentDeep: '#6d4d1d', tint: '#f5ebd8', ink: '#18181b', display: "'IBM Plex Sans Hebrew',system-ui,sans-serif", page: '#f8f7f4' },
+  BOLD: { hero: '#1e3a8a', glow: 'rgba(125,211,252,.30)', accent: '#1d4ed8', accentDeep: '#1e3a8a', tint: '#eef4ff', ink: '#0b1f4d', display: "'IBM Plex Sans Hebrew',system-ui,sans-serif", page: '#f4f6fb' },
+  WARM: { hero: '#6b4423', glow: 'rgba(251,191,36,.22)', accent: '#8b5a2b', accentDeep: '#5c3a1c', tint: '#f6ecdd', ink: '#2b1a0e', display: "'Frank Ruhl Libre','IBM Plex Sans Hebrew',Georgia,serif", page: '#faf5ec' },
 } as const;
 
 /** Layout rules per template, layered over the shared base styles (same markup, same links and tracking). */
@@ -84,6 +86,8 @@ export interface CardRenderInput {
   template: keyof typeof TEMPLATES;
   data: Record<string, any>;
   iconSvg: string;
+  /** CSP nonce for the inline beacon script (res.locals.cspNonce). */
+  nonce?: string;
   imageUrl: string | null;
   source: string;
   preview?: boolean;
@@ -108,7 +112,7 @@ const SOCIAL_LABEL: Record<string, string> = { website: 'אתר', facebook: 'פ�
 const safeUrl = (u: unknown) => (typeof u === 'string' && /^https?:\/\/[^\s"'<>]+$/i.test(u) ? u : null);
 const hostOf = (u: string) => { try { return new URL(u).hostname.replace(/^www\./, ''); } catch { return u; } };
 
-// Heebo is bundled with the web app; the card page reuses that file when it exists (no third-party font request).
+// IBM Plex Sans Hebrew is bundled with the web app; the card page reuses those files (no third-party font request).
 let fontCss: string | null = null;
 let serifCss: string | null = null;
 /** Frank Ruhl Libre (display serif of the WARM template), served from the web app's bundled font files. */
@@ -129,10 +133,13 @@ function fontFace() {
   fontCss = '';
   try {
     const dir = path.join(path.resolve(config.webDistDir), 'assets');
-    const f = fs.readdirSync(dir).find((x) => /^heebo-hebrew-wght-normal-.*\.woff2$/.test(x));
-    const l = fs.readdirSync(dir).find((x) => /^heebo-latin-wght-normal-.*\.woff2$/.test(x));
-    if (f) fontCss += `@font-face{font-family:'Heebo';font-style:normal;font-display:swap;font-weight:100 900;src:url(/assets/${f}) format('woff2');unicode-range:U+0307-0308,U+0590-05FF,U+200C-2010,U+20AA,U+25CC,U+FB1D-FB4F}`;
-    if (l) fontCss += `@font-face{font-family:'Heebo';font-style:normal;font-display:swap;font-weight:100 900;src:url(/assets/${l}) format('woff2');unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+2000-206F,U+20AC,U+2122,U+2212,U+2215}`;
+    const files = fs.readdirSync(dir);
+    for (const w of [400, 500, 600, 700]) {
+      const f = files.find((x) => new RegExp(`^ibm-plex-sans-hebrew-hebrew-${w}-normal-.*\\.woff2$`).test(x));
+      const l = files.find((x) => new RegExp(`^ibm-plex-sans-hebrew-latin-${w}-normal-.*\\.woff2$`).test(x));
+      if (f) fontCss += `@font-face{font-family:'IBM Plex Sans Hebrew';font-style:normal;font-display:swap;font-weight:${w};src:url(/assets/${f}) format('woff2');unicode-range:U+0307-0308,U+0590-05FF,U+200C-2010,U+20AA,U+25CC,U+FB1D-FB4F}`;
+      if (l) fontCss += `@font-face{font-family:'IBM Plex Sans Hebrew';font-style:normal;font-display:swap;font-weight:${w};src:url(/assets/${l}) format('woff2');unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+2000-206F,U+20AC,U+2122,U+2212,U+2215}`;
+    }
   } catch { /* fonts are optional */ }
   return fontCss;
 }
@@ -160,7 +167,7 @@ export function cardPage(c: CardRenderInput) {
 
   const avatar = c.imageUrl
     ? `<img class="av" src="${esc(c.imageUrl)}" alt="${esc(heading)}" width="112" height="112">`
-    : `<div class="av ic" role="img" aria-label="${esc(c.category ?? 'סמל מקצועי')}">${c.iconSvg}</div>`;
+    : `<div class="av ic" role="img" aria-label="${esc(c.category ?? 'סמל מקצועי')}">${safeSvg(c.iconSvg, iconSvgFallback('generic'))}</div>`;
   const primary = [
     wa && `<a class="cta wa" data-ch="WHATSAPP" href="https://wa.me/${esc(wa)}?text=${waText}" rel="noopener">${svg('whatsapp', 22)}<span>WhatsApp</span></a>`,
     tel && `<a class="cta call" data-ch="PHONE" href="tel:${esc(tel)}">${svg('phone', 22)}<span>חיוג</span></a>`,
@@ -181,7 +188,7 @@ ${c.imageUrl && !c.preview ? `<meta property="og:image" content="${esc(config.pu
 ${c.preview ? '<meta name="robots" content="noindex"><meta name="referrer" content="no-referrer">' : ''}<link rel="canonical" href="${esc(url)}">
 <style>${fontFace()}${c.template === 'WARM' ? serifFace() : ''}
 *{box-sizing:border-box}html,body{margin:0}
-body{font-family:'Heebo',system-ui,-apple-system,'Segoe UI',Arial,sans-serif;color:${t.ink};background:#eef0f3;-webkit-font-smoothing:antialiased;line-height:1.5}
+body{font-family:'IBM Plex Sans Hebrew',system-ui,-apple-system,'Segoe UI',Arial,sans-serif;color:${t.ink};background:#eef0f3;-webkit-font-smoothing:antialiased;line-height:1.5}
 @media(min-width:560px){body{background:radial-gradient(1200px 600px at 50% -10%,${t.glow},transparent),#e9ecf1;padding:32px 0}}
 a{color:inherit;text-decoration:none}a:focus-visible,button:focus-visible{outline:3px solid ${t.accent};outline-offset:3px;border-radius:14px}
 .ltr{direction:ltr;unicode-bidi:isolate}
@@ -192,7 +199,7 @@ a{color:inherit;text-decoration:none}a:focus-visible,button:focus-visible{outlin
 .hero:before{content:"";position:absolute;inset:0;background:radial-gradient(420px 220px at 85% 0%,${t.glow},transparent 70%),radial-gradient(300px 200px at 0% 100%,rgba(255,255,255,.08),transparent 70%);z-index:-1}
 .hero:after{content:"";position:absolute;inset:0;background-image:linear-gradient(rgba(255,255,255,.04) 1px,transparent 1px),linear-gradient(90deg,rgba(255,255,255,.04) 1px,transparent 1px);background-size:22px 22px;mask-image:linear-gradient(#000,transparent);z-index:-1}
 .bar{display:flex;align-items:center;justify-content:space-between;font-size:12px;letter-spacing:.02em;opacity:.9}
-.bar .mk{display:flex;align-items:center;gap:8px}.bar .dot{width:8px;height:8px;border-radius:2px;background:#5eead4;transform:rotate(45deg)}
+.bar .mk{display:flex;align-items:center;gap:8px}.bar .dot{width:8px;height:8px;border-radius:2px;background:#d6b26e;transform:rotate(45deg)}
 .ib{display:inline-grid;place-items:center;width:40px;height:40px;border-radius:14px;background:rgba(255,255,255,.12);border:1px solid rgba(255,255,255,.18);color:#fff;cursor:pointer;backdrop-filter:blur(6px)}
 .id{margin:-70px 20px 0;background:#fff;border-radius:28px;padding:0 22px 22px;text-align:center;box-shadow:0 18px 50px -18px rgba(15,35,64,.28),0 0 0 1px rgba(15,35,64,.05);position:relative}
 .av{display:inline-grid;place-items:center;width:112px;height:112px;border-radius:30px;object-fit:cover;background:#fff;margin-top:-56px;box-shadow:0 12px 30px -8px rgba(15,35,64,.35),0 0 0 5px #fff;color:${t.accent}}
@@ -212,7 +219,7 @@ section.blk{margin:14px 20px 0;background:#fff;border-radius:24px;padding:20px 2
 .ri{display:grid;place-items:center;width:42px;height:42px;border-radius:14px;background:${t.tint};color:${t.accentDeep};flex:none}
 .rt{display:grid;min-width:0}.rt small{font-size:12px;color:#64748b}.rt b{font-weight:600;font-size:15px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .acts{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:16px 20px 0}
-.act{display:flex;align-items:center;justify-content:center;gap:8px;height:52px;border-radius:18px;border:1px solid #e2e8f0;background:#fff;font:600 15px 'Heebo',system-ui,sans-serif;color:${t.ink};cursor:pointer}
+.act{display:flex;align-items:center;justify-content:center;gap:8px;height:52px;border-radius:18px;border:1px solid #e2e8f0;background:#fff;font:600 15px 'IBM Plex Sans Hebrew',system-ui,sans-serif;color:${t.ink};cursor:pointer}
 .foot{text-align:center;font-size:12px;color:#5b6b80;padding:22px 0 calc(28px + env(safe-area-inset-bottom))}.foot b{color:${t.accent}}
 .toast{position:fixed;left:50%;bottom:24px;transform:translate(-50%,20px);background:#0f172a;color:#fff;padding:10px 18px;border-radius:999px;font-size:14px;opacity:0;transition:all .2s;pointer-events:none}.toast.on{opacity:1;transform:translate(-50%,0)}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
@@ -227,7 +234,7 @@ ${services.length || areas.length ? `<section class="blk"><h2>שירותים ו�
 ${contacts.length ? `<section class="blk"><h2>פרטי התקשרות</h2>${contacts.join('')}</section>` : ''}
 <div class="acts"><a class="act" data-ch="VCARD" href="/c/${esc(c.slug)}/vcard"${c.preview ? ' aria-disabled="true" tabindex="-1" style="opacity:.5;pointer-events:none"' : ''}>${svg('save')}<span>שמירת איש קשר</span></a><button type="button" class="act" data-share data-ch="SHARE">${svg('share')}<span>שיתוף הכרטיס</span></button></div>
 <div class="foot">◆ חלק מרשת ההמלצות · <b>${esc(config.brandName)}</b></div><div class="toast" role="status" aria-live="polite" id="toast"></div></main>
-<script>(function(){var s=${JSON.stringify(c.source)},u='/api/c/${esc(c.slug)}/click',pv=${c.preview ? 'true' : 'false'},url=${JSON.stringify(url)};
+<script${c.nonce ? ` nonce="${esc(c.nonce)}"` : ''}>(function(){var s=${JSON.stringify(c.source)},u='/api/c/${esc(c.slug)}/click',pv=${c.preview ? 'true' : 'false'},url=${JSON.stringify(url)};
 function t(ch){if(pv)return;try{var b=JSON.stringify({channel:ch,source:s});navigator.sendBeacon?navigator.sendBeacon(u,new Blob([b],{type:'application/json'})):fetch(u,{method:'POST',headers:{'content-type':'application/json'},body:b,keepalive:true})}catch(e){}}
 function toast(m){var e=document.getElementById('toast');e.textContent=m;e.classList.add('on');setTimeout(function(){e.classList.remove('on')},2200)}
 document.querySelectorAll('[data-ch]').forEach(function(a){if(a.hasAttribute('data-share'))return;a.addEventListener('click',function(){t(a.getAttribute('data-ch'))})});

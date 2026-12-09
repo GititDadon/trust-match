@@ -23,6 +23,7 @@ const HostsList = L(() => import('./pages/admin/Hosts'), 'HostsList');
 const AdvertiserDetail = L(() => import('./pages/admin/Advertisers'), 'AdvertiserDetail');
 const CardsList = L(() => import('./pages/admin/Cards'), 'CardsList');
 const CardDetail = L(() => import('./pages/admin/Cards'), 'CardDetail');
+const CardsGallery = L(() => import('./pages/admin/Gallery'), 'CardsGallery');
 const AdvertisersList = L(() => import('./pages/admin/Advertisers'), 'AdvertisersList');
 const Requests = L(() => import('./pages/admin/Advertisers'), 'Requests');
 const Installations = L(() => import('./pages/admin/Ops'), 'Installations');
@@ -80,6 +81,7 @@ export default function App() {
         <Route path="advertisers/:id" element={<AdvertiserDetail />} />
         <Route path="cards" element={<CardsList />} />
         <Route path="cards/:id" element={<CardDetail />} />
+        <Route path="gallery" element={<CardsGallery />} />
         <Route path="requests" element={<Requests />} />
         <Route path="plaques" element={<PlaquesList />} />
         <Route path="plaques/:id" element={<PlaqueDetail />} />

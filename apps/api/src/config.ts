@@ -44,6 +44,10 @@ export const config = {
   // Preview/demo helpers (show demo staff 2FA code). Refused in production.
   demoMode: !isProd && process.env.DEMO_MODE === 'true',
   trustProxy: Number(process.env.TRUST_PROXY ?? 1),
+  // Requests per minute per signed-in session on the authenticated APIs (admin, portal, host, installer).
+  // Optional password gate for a shared staging/preview URL (HTTP Basic, any user name). Empty = no gate.
+  demoPassword: process.env.DEMO_PASSWORD ?? '',
+  apiRateLimit: Number(process.env.API_RATE_LIMIT ?? 600),
   runJobs: (process.env.RUN_JOBS ?? 'true') === 'true',
   cookieSecure: (process.env.COOKIE_SECURE ?? (isProd ? 'true' : 'false')) === 'true',
 };

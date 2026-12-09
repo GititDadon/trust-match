@@ -5,7 +5,7 @@ export function sendCsv(res: Response, filename: string, rows: Record<string, un
   const esc = (v: unknown) => {
     const s = v === null || v === undefined ? '' : v instanceof Date ? v.toISOString() : typeof v === 'object' ? JSON.stringify(v) : String(v);
     // CSV-injection guard
-    const safe = /^[=+\-@]/.test(s) ? `'${s}` : s;
+    const safe = /^[=+\-@\t\r]/.test(s) ? `'${s}` : s;
     return `"${safe.replace(/"/g, '""')}"`;
   };
   const body = [cols.map((c) => esc(c.label)).join(','), ...rows.map((r) => cols.map((c) => esc(r[c.key])).join(','))].join('\n');

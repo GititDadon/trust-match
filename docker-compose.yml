@@ -1,0 +1,35 @@
+# One-command demo:  docker compose up   →  http://localhost:4000
+# Private to your machine. Demo data is loaded only into an empty database; `docker compose down` keeps the data,
+# `docker compose down -v` deletes it. Optional password gate for the whole site: DEMO_PASSWORD=... docker compose up
+services:
+  app:
+    build: .
+    ports:
+      - "${PORT:-4000}:4000"
+    environment:
+      DATABASE_URL: postgresql://tm:tm@db:5432/trustmatch
+      PUBLIC_BASE_URL: ${PUBLIC_BASE_URL:-http://localhost:4000}
+      DEMO_PASSWORD: ${DEMO_PASSWORD:-}
+      TRUST_PROXY: "0"
+    volumes:
+      - appdata:/data
+    depends_on:
+      db:
+        condition: service_healthy
+    restart: unless-stopped
+  db:
+    image: postgres:16
+    environment:
+      POSTGRES_USER: tm
+      POSTGRES_PASSWORD: tm
+      POSTGRES_DB: trustmatch
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U tm -d trustmatch"]
+      interval: 3s
+      retries: 30
+    restart: unless-stopped
+volumes:
+  pgdata:
+  appdata:

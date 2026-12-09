@@ -1,5 +1,6 @@
 // Admin: hosts (spec p.24-30, p.69-71) and advertisers / pending requests (p.31-36, p.72-74).
 import { Router } from 'express';
+import QRCode from 'qrcode';
 import { z } from 'zod';
 import { prisma } from '../../db.js';
 import { ah, page, parse } from '../../lib/http.js';
@@ -331,9 +332,20 @@ adminPeople.post('/advertisers/:id/card', requirePerm('advertisers.write'), ah(a
 
 // ───── Digital cards (control center "כרטיסי ביקור") ─────
 adminPeople.get('/cards', requirePerm('advertisers.read'), ah(async (req, res) => {
-  const q = parse(z.object({ q: z.string().trim().max(100).optional(), status: z.enum(['DRAFT', 'ACTIVE', 'INACTIVE']).optional().or(z.literal('')), plan: z.string().max(20).optional(), visibility: z.enum(['public', 'hidden']).optional().or(z.literal('')) }), req.query);
+  const q = parse(z.object({ q: z.string().trim().max(100).optional(), status: z.enum(['DRAFT', 'ACTIVE', 'INACTIVE']).optional().or(z.literal('')), plan: z.enum(['BASIC', 'PLUS', 'PREMIUM']).optional().or(z.literal('')), visibility: z.enum(['public', 'hidden']).optional().or(z.literal('')), categoryId: z.string().max(40).regex(/^[a-z0-9]*$/i).optional() }), req.query);
   const p = page(req.query);
-  res.json({ ...(await listCards({ q: q.q || undefined, status: q.status || undefined, plan: q.plan || undefined, visibility: q.visibility || undefined, take: p.take, skip: p.skip })), ...p });
+  res.json({ ...(await listCards({ q: q.q || undefined, status: q.status || undefined, plan: q.plan || undefined, visibility: q.visibility || undefined, categoryId: q.categoryId || undefined, take: p.take, skip: p.skip })), ...p });
+}));
+/** QR code of the card's permanent link (gallery thumbnail and download). SVG by default, PNG with ?format=png. */
+adminPeople.get('/cards/:id/qr', requirePerm('advertisers.read'), ah(async (req, res) => {
+  const q = parse(z.object({ format: z.enum(['svg', 'png']).optional(), download: z.enum(['1']).optional() }), req.query);
+  const c = await prisma.digitalCard.findUnique({ where: { id: req.params.id }, select: { slug: true } });
+  if (!c) throw notFound('הכרטיס לא נמצא');
+  const url = cardUrl(c.slug);
+  res.setHeader('Cache-Control', 'private, max-age=300');
+  if (q.download) res.setHeader('Content-Disposition', `attachment; filename="card-${c.slug.replace(/[^a-z0-9-]/g, '')}-qr.${q.format ?? 'svg'}"`);
+  if (q.format === 'png') return res.type('png').send(await QRCode.toBuffer(url, { type: 'png', errorCorrectionLevel: 'M', margin: 2, width: 1024 }));
+  res.type('image/svg+xml').send(await QRCode.toString(url, { type: 'svg', errorCorrectionLevel: 'M', margin: 2, color: { dark: '#18181b', light: '#ffffff' } }));
 }));
 async function cardDetail(id: string) {
   const c = await prisma.digitalCard.findUnique({
