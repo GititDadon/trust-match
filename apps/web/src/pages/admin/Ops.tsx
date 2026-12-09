@@ -32,14 +32,14 @@ export function PlaquesList() {
         </div>
         {q.isLoading ? <Loading /> : q.error ? <ErrorBox error={q.error} /> : (
           <>
-            <Table rows={q.data.rows} onRow={(r: any) => nav(`/admin/plaques/${r.id}`)} cols={[
-              { key: 'code', label: 'קוד', render: (r: any) => <span className="num font-medium">{r.code}</span> },
+            <Table pageSize={Infinity} rows={q.data.rows} onRow={(r: any) => nav(`/admin/plaques/${r.id}`)} cols={[
+              { key: 'code', label: 'קוד', sort: (r: any) => r.code, render: (r: any) => <span className="num font-medium">{r.code}</span> },
               { key: 'kind', label: 'סוג', render: (r: any) => r.kind === 'JOIN' ? <Badge tone="teal">הצטרפות</Badge> : r.category },
-              { key: 'phys', label: 'מצב פיזי', render: (r: any) => PHYSICAL[r.physicalStatus] },
+              { key: 'phys', label: 'מצב פיזי', sort: (r: any) => PHYSICAL[r.physicalStatus], render: (r: any) => PHYSICAL[r.physicalStatus] },
               { key: 'route', label: 'ניתוב', render: (r: any) => <span className="flex items-center gap-1"><StatusBadge map={ROUTE} value={r.routeStatus} />{r.overrideUrl && <Badge tone="amber">עקיפה</Badge>}</span> },
-              { key: 'adv', label: 'מפרסם', render: (r: any) => r.advertiser ?? '—' },
-              { key: 'host', label: 'מארח', render: (r: any) => r.host ?? '—' },
-              { key: 'inst', label: 'הותקנה', render: (r: any) => date(r.installedAt) },
+              { key: 'adv', label: 'מפרסם', sort: (r: any) => r.advertiser, render: (r: any) => r.advertiser ?? '—' },
+              { key: 'host', label: 'מארח', sort: (r: any) => r.host, render: (r: any) => r.host ?? '—' },
+              { key: 'inst', label: 'הותקנה', className: 'hidden lg:table-cell', sort: (r: any) => r.installedAt, render: (r: any) => date(r.installedAt) },
             ]} />
             <Pager total={q.data.total} page={Number(f.page)} size={q.data.pageSize} onPage={(p) => { const n = new URLSearchParams(sp); n.set('page', String(p)); setSp(n); }} />
           </>
@@ -169,10 +169,10 @@ export function Inventory() {
       <Section title="מלאי לפי תחום" actions={can('plaques.write') && Object.values(order).some((v) => v > 0) && <Button loading={create.isPending} onClick={() => create.mutate()}>הוספה להזמנת ייצור</Button>}>
         <Table dense rows={d.rows.map((r: any) => ({ ...r, id: r.categoryId }))} cols={[
           { key: 'name', label: 'תחום', render: (r: any) => <span className="flex items-center gap-2">{r.name}{r.isNew && <Badge tone="teal">חדש</Badge>}{!r.productionApproved && <Badge tone="amber">טרם אושר לייצור</Badge>}</span> },
-          { key: 'inStock', label: 'במלאי', render: (r: any) => <span className="num">{r.inStock}</span> },
+          { key: 'inStock', label: 'במלאי', sort: (r: any) => r.inStock, render: (r: any) => <span className="num">{r.inStock}</span> },
           { key: 'inProduction', label: 'בייצור', render: (r: any) => <span className="num">{r.inProduction}</span> },
-          { key: 'demand', label: 'ביקוש', render: (r: any) => <span className="num">{r.demand}</span> },
-          { key: 'gap', label: 'פער', render: (r: any) => r.gap < 0 ? <Badge tone="red">{-r.gap} חסרות</Badge> : <span className="text-navy-400 num">+{r.gap}</span> },
+          { key: 'demand', label: 'ביקוש', sort: (r: any) => r.demand, render: (r: any) => <span className="num">{r.demand}</span> },
+          { key: 'gap', label: 'פער', sort: (r: any) => r.gap, render: (r: any) => r.gap < 0 ? <Badge tone="red">{-r.gap} חסרות</Badge> : <span className="text-navy-400 num">+{r.gap}</span> },
           { key: 'order', label: 'להזמנה', render: (r: any) => can('plaques.write') && r.productionApproved && <Input type="number" min={0} className="h-8 w-20" value={order[r.categoryId] ?? ''} placeholder={r.gap < 0 ? String(-r.gap) : '0'} onChange={(e) => setOrder({ ...order, [r.categoryId]: Number(e.target.value) })} /> },
         ]} />
       </Section>

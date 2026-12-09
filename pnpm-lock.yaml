@@ -109,6 +109,9 @@ importers:
 
   apps/web:
     dependencies:
+      '@fontsource-variable/frank-ruhl-libre':
+        specifier: 5.3.1
+        version: 5.3.1
       '@fontsource-variable/heebo':
         specifier: ^5.3.1
         version: 5.3.1
@@ -562,6 +565,9 @@ packages:
     engines: {node: '>=18'}
     cpu: [x64]
     os: [win32]
+
+  '@fontsource-variable/frank-ruhl-libre@5.3.1':
+    resolution: {integrity: sha512-iDZ0Pf6wheV+ji9sVVGlnfKTCOaFFw4IgeVDqWCxOEWUIFb+9mXD5XJTktgpjD8gLC/ylw93GcjndYOI+lgGFw==}
 
   '@fontsource-variable/heebo@5.3.1':
     resolution: {integrity: sha512-3c+S43gd/ch0cxBO731g7Dcs2BDdlSpfT6845HdGrEMYngHtoHQx8frbAmaxT8NjNK02jM3U5b72sWMolg9Uzw==}
@@ -2854,6 +2860,8 @@ snapshots:
 
   '@esbuild/win32-x64@0.28.2':
     optional: true
+
+  '@fontsource-variable/frank-ruhl-libre@5.3.1': {}
 
   '@fontsource-variable/heebo@5.3.1': {}
 

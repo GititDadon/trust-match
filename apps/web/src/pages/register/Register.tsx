@@ -9,7 +9,7 @@ import { useIsSandbox } from '../../lib/env';
 import { Button, Card, Checkbox, ErrorBox, Field, IconSvg, Input, Loading, Logo, Notice, OtpInput, SandboxRibbon, Textarea, cx, useToast } from '../../ui/kit';
 import { CropModal, type Crop } from '../../ui/Cropper';
 import { CardLinkPanel, CardSuccess } from '../../ui/CardShare';
-import { CardPreview, PlaqueBoard, TEMPLATES, type CardData, type CardTemplate } from '../../ui/brand';
+import { CardPreview, PlaqueBoard, TEMPLATES, TemplateThumb, type CardData, type CardTemplate } from '../../ui/brand';
 
 type Screen = 'landing' | 'category' | 'other' | 'details' | 'verify' | 'plan' | 'mockup' | 'questionnaire' | 'image' | 'card' | 'cardDone' | 'summary';
 interface Draft {
@@ -62,7 +62,7 @@ function Wizard({ token }: { token: string }) {
   // Server-driven states after submission
   if (d.status === 'PENDING_HOST') return <Shell host={d.host?.name}><PendingHost d={d} token={token} onChange={set} /><MyCard d={d} token={token} /></Shell>;
   if (d.status === 'HOST_REJECTED') return <Shell host={d.host?.name}><Rejected /></Shell>;
-  if (d.status === 'HOST_APPROVED' || d.status === 'PAYMENT_FAILED') return <Shell host={d.host?.name} step={[11, 12]}><Payment d={d} token={token} /><MyCard d={d} token={token} /></Shell>;
+  if (d.status === 'HOST_APPROVED' || d.status === 'PAYMENT_FAILED') return <Shell host={d.host?.name} step={[12, 13]} screen="payment" plus={!!d.plan?.features.card}><Payment d={d} token={token} /><MyCard d={d} token={token} /></Shell>;
   if (d.status === 'COMPLETED') return <Shell host={d.host?.name}><Done d={d} /><MyCard d={d} token={token} done /></Shell>;
 
   const order = d.plan?.features.card ? ORDER_PLUS : ORDER_BASIC;
@@ -73,7 +73,7 @@ function Wizard({ token }: { token: string }) {
   const props = { d, token, set, refresh, go, next, back };
 
   return (
-    <Shell host={d.host?.name} step={[idx + 1, order.length + 2]}>
+    <Shell host={d.host?.name} step={[idx + 1, order.length + 2]} screen={screen} plus={!!d.plan?.features.card}>
       {screen === 'landing' && <Landing {...props} />}
       {screen === 'category' && <Category {...props} />}
       {screen === 'other' && <Other {...props} />}
@@ -91,7 +91,30 @@ function Wizard({ token }: { token: string }) {
 }
 type P = { d: Draft; token: string; set: (d: Draft) => void; refresh: () => void; go: (s: Screen) => void; next: () => void; back?: () => void };
 
-function Shell({ children, host, step }: { children: ReactNode; host?: string | null; step?: [number, number] }) {
+// Progress: the 13 screens are grouped into the stages a registrant recognises. Each screen keeps its own place.
+const STAGE_OF: Record<string, number> = { landing: 0, category: 0, other: 0, details: 0, verify: 0, plan: 1, mockup: 1, questionnaire: 2, image: 2, card: 2, cardDone: 2, summary: 3 };
+function Progress({ step, screen, plus }: { step: [number, number]; screen?: string; plus?: boolean }) {
+  const stages = plus ? ['פרטים', 'מסלול', 'כרטיס', 'סיום'] : ['פרטים', 'מסלול', 'סיום'];
+  const cur = screen === 'payment' ? stages.length - 1 : Math.min(STAGE_OF[screen ?? 'landing'] ?? 0, 3);
+  const at = plus ? cur : cur === 3 ? 2 : cur;
+  return (
+    <div className="max-w-xl mx-auto px-5 pb-3.5">
+      <div className="flex items-center justify-between text-[12px] text-white/75 mb-2">
+        <span className="num">שלב {step[0]} מתוך {step[1]}</span>
+      </div>
+      <ol className="grid gap-1.5" style={{ gridTemplateColumns: `repeat(${stages.length}, minmax(0,1fr))` }} aria-label="התקדמות ההרשמה">
+        {stages.map((st, i) => (
+          <li key={st} aria-current={i === at ? 'step' : undefined}>
+            <div className="h-1.5 rounded-full bg-white/10 overflow-hidden"><div className="h-full bg-teal-400 rounded-full transition-all duration-500" style={{ width: i < at ? '100%' : i === at ? '50%' : '0%' }} /></div>
+            <div className={cx('text-[11px] mt-1.5', i <= at ? 'text-white/90' : 'text-white/60')}>{i < at && <span aria-hidden="true">✓ </span>}{st}</div>
+          </li>
+        ))}
+      </ol>
+    </div>
+  );
+}
+
+function Shell({ children, host, step, screen, plus }: { children: ReactNode; host?: string | null; step?: [number, number]; screen?: string; plus?: boolean }) {
   const sandbox = useIsSandbox();
   return (
     <div className="min-h-dvh bg-sand-100">
@@ -101,11 +124,7 @@ function Shell({ children, host, step }: { children: ReactNode; host?: string | 
           <Logo light />
           {host && <span className="text-xs text-white/70 truncate max-w-[50%]">דרך {host}</span>}
         </div>
-        {step && (
-          <div className="max-w-xl mx-auto px-5 pb-3">
-            <div className="h-1.5 bg-white/10 rounded-full overflow-hidden"><div className="h-full bg-teal-500 rounded-full transition-all duration-500" style={{ width: `${(step[0] / step[1]) * 100}%` }} /></div>
-          </div>
-        )}
+        {step && <Progress step={step} screen={screen} plus={plus} />}
       </header>
       <main className="max-w-xl mx-auto px-5 py-6 sm:py-10 rise" key={step?.[0]}>{children}</main>
     </div>
@@ -360,16 +379,19 @@ function Plan({ d, token, set, next, back }: P) {
   return (
     <div>
       <Title sub="המחיר שמוצג כאן הוא המחיר שיחול עליך. דמי ההצטרפות נגבים רק לאחר אישור בית העסק.">בחירת מסלול</Title>
-      <div className="grid gap-3">
+      <div className="grid gap-4" role="group" aria-label="מסלולים">
         {d.plans.map((p) => (
-          <button key={p.id} onClick={() => setSel(p.id)} className={cx('text-right bg-white rounded-2xl border-2 p-5 transition relative', sel === p.id ? 'border-teal-600 shadow-card' : 'border-sand-200 hover:border-navy-200')}>
+          <button key={p.id} aria-pressed={sel === p.id} onClick={() => setSel(p.id)} className={cx('text-right bg-white rounded-2xl border-2 p-5 transition relative hover:-translate-y-0.5', sel === p.id ? 'border-teal-600 shadow-lift' : 'border-sand-200 shadow-card hover:border-navy-200')}>
             {p.code === 'PLUS' && <span className="absolute -top-3 left-4 bg-teal-600 text-white text-xs px-2.5 py-1 rounded-full">הכי משתלם</span>}
             <div className="flex items-start justify-between gap-3">
-              <div><div className="font-semibold text-lg">{p.name}</div><div className="text-sm text-navy-500">{p.description}</div></div>
-              <div className="text-left"><div className="text-2xl font-semibold num">{ils(p.monthlyPrice)}</div><div className="text-xs text-navy-400">לחודש</div></div>
+              <div className="flex items-start gap-3">
+                <span aria-hidden="true" className={cx('mt-1 size-5 rounded-full border-2 grid place-items-center shrink-0 transition', sel === p.id ? 'border-teal-600 bg-teal-600' : 'border-sand-300')}>{sel === p.id && <svg viewBox="0 0 12 12" className="size-3 text-white"><path d="M2.5 6.2l2.3 2.3 4.7-4.9" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" /></svg>}</span>
+                <div><div className="font-semibold text-lg">{p.name}</div><div className="text-sm text-navy-500">{p.description}</div></div>
+              </div>
+              <div className="text-left shrink-0"><div className="text-[28px] leading-none font-semibold num tracking-tight">{ils(p.monthlyPrice)}</div><div className="text-xs text-navy-500 mt-1">לחודש</div></div>
             </div>
             <ul className="mt-4 grid gap-1.5 text-sm text-navy-600">
-              {p.highlights?.map((h) => <li key={h} className="flex gap-2"><span className="text-teal-600">✓</span>{h}</li>)}
+              {p.highlights?.map((h) => <li key={h} className="flex gap-2"><span aria-hidden="true" className="text-teal-600">✓</span>{h}</li>)}
             </ul>
             <div className="mt-4 pt-3 border-t border-sand-200 text-xs text-navy-400">דמי הצטרפות חד-פעמיים: <span className="num">{ils(p.joinFee)}</span></div>
           </button>
@@ -511,7 +533,7 @@ function CardStep({ d, token, set, go, back }: P) {
     <div>
       <Title sub="הכנו טיוטה על סמך התשובות שלך. אפשר לערוך כל שדה ולבחור עיצוב. רק מה שתאשרו יפורסם.">כרטיס הביקור הדיגיטלי שלך</Title>
       <div className="flex gap-2 mb-4 overflow-x-auto">
-        {TEMPLATES.map((t) => <button key={t.key} onClick={() => setTemplate(t.key)} className={cx('px-4 py-2 rounded-xl border text-sm whitespace-nowrap', template === t.key ? 'bg-navy-800 text-white border-navy-800' : 'bg-white border-sand-300')}>{t.name}</button>)}
+        {TEMPLATES.map((t) => <button key={t.key} aria-pressed={template === t.key} onClick={() => setTemplate(t.key)} className={cx('w-28 shrink-0 p-2 rounded-xl border-2 text-sm text-right transition', template === t.key ? 'border-teal-600 bg-teal-600/5' : 'bg-white border-sand-200 hover:border-sand-300')}><TemplateThumb k={t.key} /><span className="block mt-1.5 font-medium">{t.name}</span></button>)}
       </div>
       <CardPreview data={card} template={template} icon={d.category?.icon} imageUrl={d.cardImageUrl} hostName={d.host?.name} category={d.category?.name} />
       <Card className="mt-5 grid gap-3">

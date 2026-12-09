@@ -30,18 +30,18 @@ export function HostsList() {
         </div>
         {q.isLoading ? <Loading /> : q.error ? <ErrorBox error={q.error} /> : (
           <>
-            <Table rows={q.data.rows} onRow={(r: any) => nav(`/admin/hosts/${r.id}`)} cols={[
-              { key: 'businessName', label: 'בית העסק', render: (r: any) => <div><div className="font-medium">{r.businessName}</div><div className="text-xs text-navy-400">{r.businessType} · {r.city}</div></div> },
-              { key: 'owner', label: 'בעלים', render: (r: any) => <div><div>{r.ownerName}</div><div className="text-xs text-navy-400 num">{phone(r.phone)}</div></div> },
-              { key: 'status', label: 'סטטוס', render: (r: any) => <StatusBadge map={HOST_STATUS} value={r.status} /> },
-              { key: 'active', label: 'מפרסמים פעילים', render: (r: any) => <span className="num">{r.activeAdvertisers}{r.pending ? <span className="text-navy-400"> (+{r.pending})</span> : null}</span> },
-              { key: 'rev', label: 'הכנסה חודשית', render: (r: any) => <span className="num">{ils(r.monthlyRevenue)}</span> },
+            <Table pageSize={Infinity} rows={q.data.rows} onRow={(r: any) => nav(`/admin/hosts/${r.id}`)} cols={[
+              { key: 'businessName', label: 'בית העסק', sort: (r: any) => r.businessName, render: (r: any) => <div><div className="font-medium">{r.businessName}</div><div className="text-xs text-navy-400">{r.businessType} · {r.city}</div></div> },
+              { key: 'owner', label: 'בעלים', sort: (r: any) => r.ownerName, render: (r: any) => <div><div>{r.ownerName}</div><div className="text-xs text-navy-400 num">{phone(r.phone)}</div></div> },
+              { key: 'status', label: 'סטטוס', sort: (r: any) => HOST_STATUS[r.status]?.label ?? r.status, render: (r: any) => <StatusBadge map={HOST_STATUS} value={r.status} /> },
+              { key: 'active', label: 'מפרסמים פעילים', sort: (r: any) => r.activeAdvertisers, render: (r: any) => <span className="num">{r.activeAdvertisers}{r.pending ? <span className="text-navy-400"> (+{r.pending})</span> : null}</span> },
+              { key: 'rev', label: 'הכנסה חודשית', sort: (r: any) => r.monthlyRevenue, render: (r: any) => <span className="num">{ils(r.monthlyRevenue)}</span> },
               ...(can('hosts.finance') ? [
                 { key: 'rate', label: 'עמלה', render: (r: any) => <span className="num">{r.rate ? pct(Number(r.rate)) : '—'}</span> },
-                { key: 'bal', label: 'יתרה', render: (r: any) => <span className="num">{ils(r.balance)}</span> },
+                { key: 'bal', label: 'יתרה', sort: (r: any) => r.balance, render: (r: any) => <span className="num">{ils(r.balance)}</span> },
                 { key: 'bank', label: 'בנק', render: (r: any) => r.hasBank ? <Badge tone="green">✓</Badge> : <Badge tone="amber">חסר</Badge> },
               ] : []),
-              { key: 'code', label: 'קוד', render: (r: any) => <span className="num text-xs text-navy-400">{r.code}</span> },
+              { key: 'code', label: 'קוד', className: 'hidden xl:table-cell', sort: (r: any) => r.code, render: (r: any) => <span className="num text-xs text-navy-400">{r.code}</span> },
             ]} />
             <Pager total={q.data.total} page={Number(f.page)} size={q.data.pageSize} onPage={(p) => { const n = new URLSearchParams(sp); n.set('page', String(p)); setSp(n); }} />
           </>
@@ -54,16 +54,16 @@ export function HostsList() {
 
 export function Pager({ total, page, size, onPage }: { total: number; page: number; size: number; onPage: (p: number) => void }) {
   const pages = Math.max(1, Math.ceil(total / size));
-  if (pages <= 1) return <div className="text-xs text-navy-400 mt-3">{num(total)} רשומות</div>;
+  if (pages <= 1) return <div className="text-xs text-navy-500 mt-3 num">{num(total)} רשומות</div>;
   return (
-    <div className="flex items-center justify-between mt-4 text-sm">
-      <span className="text-navy-400">{num(total)} רשומות</span>
-      <div className="flex gap-2 items-center">
-        <Button size="sm" variant="secondary" disabled={page <= 1} onClick={() => onPage(page - 1)}>הקודם</Button>
-        <span className="num text-navy-500">{page} / {pages}</span>
-        <Button size="sm" variant="secondary" disabled={page >= pages} onClick={() => onPage(page + 1)}>הבא</Button>
+    <nav aria-label="דפדוף" className="flex flex-wrap items-center justify-between gap-2 mt-4 text-sm">
+      <span className="text-navy-500 num">מציג {num((page - 1) * size + 1)}–{num(Math.min(page * size, total))} מתוך {num(total)} · המיון חל על העמוד המוצג</span>
+      <div className="flex gap-1 items-center">
+        <Button size="sm" variant="secondary" disabled={page <= 1} onClick={() => onPage(page - 1)} aria-label="העמוד הקודם">→ הקודם</Button>
+        <span className="num text-navy-500 px-2" aria-live="polite">עמוד {page} מתוך {pages}</span>
+        <Button size="sm" variant="secondary" disabled={page >= pages} onClick={() => onPage(page + 1)} aria-label="העמוד הבא">הבא ←</Button>
       </div>
-    </div>
+    </nav>
   );
 }
 
@@ -184,11 +184,11 @@ export function HostDetail() {
       )}
       {tab === 'advertisers' && (
         <Card><Table rows={advertisers} onRow={undefined} cols={[
-          { key: 'name', label: 'מפרסם', render: (r: any) => <Link className="font-medium hover:text-teal-700" to={`/admin/advertisers/${r.advertiserId}`}>{r.name}</Link> },
+          { key: 'name', label: 'מפרסם', sort: (r: any) => r.name, render: (r: any) => <Link className="font-medium hover:text-teal-700" to={`/admin/advertisers/${r.advertiserId}`}>{r.name}</Link> },
           { key: 'category', label: 'תחום' }, { key: 'plan', label: 'מסלול' },
           ...(can('hosts.finance') ? [{ key: 'price', label: 'מחיר', render: (r: any) => <span className="num">{ils(r.price)}</span> }] : []),
           { key: 'status', label: 'סטטוס', render: (r: any) => <StatusBadge map={SUB_STATUS} value={r.status} /> },
-          { key: 'since', label: 'מאז', render: (r: any) => date(r.since) },
+          { key: 'since', label: 'מאז', sort: (r: any) => r.since, render: (r: any) => date(r.since) },
         ]} /></Card>
       )}
       {tab === 'finance' && (

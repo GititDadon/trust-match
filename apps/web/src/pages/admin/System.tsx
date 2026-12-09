@@ -328,7 +328,7 @@ export function Audit() {
         </div>
         {q.isLoading ? <Loading /> : q.error ? <ErrorBox error={q.error} /> : (
           <>
-            <Table rows={q.data.rows} dense onRow={setRow} cols={[
+            <Table pageSize={Infinity} rows={q.data.rows} dense onRow={setRow} cols={[
               { key: 'at', label: 'זמן', render: (r: any) => <span className="num text-xs">{dateTime(r.at)}</span> },
               { key: 'actor', label: 'מבצע', render: (r: any) => <span className="text-sm">{r.actorLabel ?? r.actorType}</span> },
               { key: 'action', label: 'פעולה', render: (r: any) => <span className="ltr text-xs font-medium">{r.action}</span> },

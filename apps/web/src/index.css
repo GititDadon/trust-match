@@ -1,5 +1,7 @@
 @import "tailwindcss";
 @import "@fontsource-variable/heebo";
+/* Display serif for the "warm" business-card template and editorial headings (Hebrew + Latin, self-hosted). */
+@import "@fontsource-variable/frank-ruhl-libre";
 
 @theme {
   --font-sans: "Heebo Variable", system-ui, -apple-system, "Segoe UI", Arial, sans-serif;
@@ -27,6 +29,32 @@
   --shadow-card: 0 1px 2px rgb(15 35 64 / 0.04), 0 4px 16px rgb(15 35 64 / 0.06);
   --shadow-lift: 0 8px 30px rgb(15 35 64 / 0.12);
   --radius-xl2: 1.25rem;
+  --font-display: "Frank Ruhl Libre Variable", "Heebo Variable", Georgia, serif;
+  /* Metal (brushed steel plates on the host board) */
+  --color-metal-100: #eef0f2;
+  --color-metal-300: #c9cdd3;
+  --color-metal-500: #8b929c;
+  /* Data-viz categorical order (validated: scripts/validate_palette.js, light surface) — never cycled. */
+  --color-series-1: #0d9488;
+  --color-series-2: #3b5bdb;
+  --color-series-3: #c2793a;
+  --color-series-ref: #c9d3e3;
+  --shadow-pop: 0 12px 40px -12px rgb(15 35 64 / 0.28), 0 0 0 1px rgb(15 35 64 / 0.06);
+  --ease-out: cubic-bezier(.2,.8,.2,1);
+}
+
+/* Semantic tokens (DESIGN_SYSTEM.md §2): components use these roles, not raw palette steps. */
+:root {
+  --surface-page: var(--color-sand-100);
+  --surface-card: #fff;
+  --surface-sunken: var(--color-sand-50);
+  --border-subtle: var(--color-sand-200);
+  --border-strong: var(--color-sand-300);
+  --text-strong: var(--color-navy-800);
+  --text-body: var(--color-navy-600);
+  --text-muted: #5b6b80; /* 5.3:1 on white, 4.8:1 on sand-100 */
+  --accent: var(--color-teal-600);
+  --focus-ring: var(--color-teal-500);
 }
 
 html { -webkit-text-size-adjust: 100%; }
@@ -43,7 +71,18 @@ body { @apply bg-sand-100 text-navy-800 antialiased; font-feature-settings: "ss0
 .icon-svg svg { width: 100%; height: 100%; }
 @keyframes rise { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
 .rise { animation: rise .35s ease-out both; }
-@media (prefers-reduced-motion: reduce) { .rise { animation: none; } }
+@keyframes fade { from { opacity: 0; } to { opacity: 1; } }
+.fade { animation: fade .25s ease-out both; }
+@keyframes shimmer { from { background-position: 100% 0; } to { background-position: -100% 0; } }
+.skeleton { background: linear-gradient(90deg, var(--color-sand-200) 0%, var(--color-sand-100) 50%, var(--color-sand-200) 100%); background-size: 200% 100%; animation: shimmer 1.4s linear infinite; border-radius: 8px; }
+.font-display { font-family: var(--font-display); }
+/* Tooltip (kit.tsx <Tip>): shown on hover and keyboard focus, never the only way to read the value. */
+.tip { position: relative; }
+.tip > [role=tooltip] { position: absolute; bottom: calc(100% + 6px); inset-inline-start: 50%; translate: 50% 4px; opacity: 0; pointer-events: none; transition: opacity .15s, translate .15s; z-index: 70; white-space: nowrap; }
+.tip:hover > [role=tooltip], .tip:focus-within > [role=tooltip] { opacity: 1; translate: 50% 0; }
+/* Safe area for app-like bottom navigation on phones. */
+.pb-safe { padding-bottom: calc(env(safe-area-inset-bottom) + 0.25rem); }
+@media (prefers-reduced-motion: reduce) { .rise, .fade, .skeleton { animation: none; } * { scroll-behavior: auto !important; } }
 
 /* Grid items may shrink below their content width (prevents tables/long text from widening the page on phones). */
 .grid > * { min-width: 0; }

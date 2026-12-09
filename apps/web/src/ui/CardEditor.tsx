@@ -3,7 +3,7 @@
 import { useState, type ReactNode } from 'react';
 import { Badge, Button, Card, Field, Input, Modal, Notice, Section, Tabs, Textarea, cx, errorText, useToast } from './kit';
 import { CropModal, type Crop } from './Cropper';
-import { CardPreview, TEMPLATES, type CardData, type CardTemplate } from './brand';
+import { CardPreview, TEMPLATES, TemplateThumb, type CardData, type CardTemplate } from './brand';
 
 export type CardDraft = { data: CardData; template: CardTemplate };
 
@@ -46,7 +46,7 @@ export function CardEditor({ initial, editable, draftKey, icon, imageUrl, hostNa
         {draft && <Notice tone="blue">{saveLabel.includes('פרסום') ? 'יש שינויים שטרם פורסמו' : 'יש שינויים שטרם נשמרו'}. הם שמורים במכשיר הזה עד לשמירה.</Notice>}
         <div className="flex items-center justify-between gap-2 lg:hidden"><span className="text-sm text-navy-500">רוצים לראות איך זה ייראה?</span><Button size="sm" variant="secondary" onClick={() => setPreview(true)}>תצוגה בנייד</Button></div>
         <Section title="עיצוב">
-          <div className="grid grid-cols-3 gap-2">{TEMPLATES.map((t) => <button key={t.key} type="button" disabled={!editable} aria-pressed={cur.template === t.key} onClick={() => setDraft({ ...cur, template: t.key })} className={cx('rounded-xl border-2 p-3 text-right transition', cur.template === t.key ? 'border-teal-600 bg-teal-600/5' : 'border-sand-200 hover:border-sand-300')}><div className="font-medium text-sm">{t.name}</div><div className="text-xs text-navy-400 mt-0.5">{t.desc}</div></button>)}</div>
+          <div className="grid grid-cols-3 gap-2">{TEMPLATES.map((t) => <button key={t.key} type="button" disabled={!editable} aria-pressed={cur.template === t.key} onClick={() => setDraft({ ...cur, template: t.key })} className={cx('rounded-xl border-2 p-2.5 text-right transition', cur.template === t.key ? 'border-teal-600 bg-teal-600/5' : 'border-sand-200 hover:border-sand-300')}><TemplateThumb k={t.key} /><div className="font-medium text-sm mt-2">{t.name}</div><div className="text-xs text-navy-400 mt-0.5">{t.desc}</div></button>)}</div>
         </Section>
         <Card className="p-0 overflow-hidden">
           <div className="px-4 pt-1"><Tabs value={tab} onChange={setTab} tabs={[{ key: 'details', label: 'פרטי העסק' }, { key: 'services', label: 'שירותים' }, { key: 'links', label: 'קשר וקישורים' }, { key: 'image', label: 'תמונה ולוגו' }]} /></div>

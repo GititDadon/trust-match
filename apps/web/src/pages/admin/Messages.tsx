@@ -98,7 +98,7 @@ function Log() {
         </div>
         {q.isLoading ? <Loading /> : q.error ? <ErrorBox error={q.error} /> : (
           <>
-            <Table rows={q.data.rows} dense cols={[
+            <Table pageSize={Infinity} rows={q.data.rows} dense cols={[
               { key: 'at', label: 'זמן', render: (r: any) => <span className="num text-xs text-navy-500">{dateTime(r.createdAt)}</span> },
               { key: 'to', label: 'נמען', render: (r: any) => <span className="num ltr text-xs">{r.toAddress}</span> },
               { key: 'tpl', label: 'תבנית', render: (r: any) => <span className="text-xs">{r.templateKey ?? 'ידני'}</span> },

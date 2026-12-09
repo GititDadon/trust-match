@@ -73,11 +73,11 @@ function Payments() {
         </div>
         {q.isLoading ? <Loading /> : q.error ? <ErrorBox error={q.error} /> : (
           <>
-            <Table rows={q.data.rows} onRow={(r: any) => { const n = new URLSearchParams(sp); n.set('payment', r.id); setSp(n); }} cols={[
-              { key: 'date', label: 'תאריך', render: (r: any) => <span className="num text-navy-500">{dateTime(r.createdAt)}</span> },
+            <Table pageSize={Infinity} rows={q.data.rows} onRow={(r: any) => { const n = new URLSearchParams(sp); n.set('payment', r.id); setSp(n); }} cols={[
+              { key: 'date', label: 'תאריך', sort: (r: any) => r.createdAt, render: (r: any) => <span className="num text-navy-500">{dateTime(r.createdAt)}</span> },
               { key: 'adv', label: 'מפרסם', render: (r: any) => <div><div className="font-medium">{r.advertiser.businessName || r.advertiser.fullName}</div><div className="text-xs text-navy-400">{r.advertiser.advCode} · {r.subscription?.host?.businessName ?? '—'}</div></div> },
               { key: 'kind', label: 'סוג', render: (r: any) => <span>{PAYMENT_KIND[r.kind] ?? r.kind}{r.periodKey && r.periodKey !== 'JOIN' && <span className="text-xs text-navy-400 num"> · {r.periodKey}</span>}</span> },
-              { key: 'amount', label: 'סכום', render: (r: any) => <span className="num font-medium">{ils(r.amount, 2)}</span> },
+              { key: 'amount', label: 'סכום', sort: (r: any) => r.amount, render: (r: any) => <span className="num font-medium">{ils(r.amount, 2)}</span> },
               { key: 'status', label: 'סטטוס', render: (r: any) => <StatusBadge map={PAYMENT} value={r.status} /> },
               { key: 'doc', label: 'מסמך', render: (r: any) => r.documents.length ? r.documents.map((d: any) => <a key={d.id} href={`/api/admin/documents/${d.id}`} target="_blank" rel="noreferrer" onClick={(e) => e.stopPropagation()} className="text-teal-700 underline num text-xs me-2">{d.number}</a>) : <span className="text-navy-400">—</span> },
             ]} />
@@ -179,9 +179,9 @@ function Failed() {
       <Table rows={q.data!} empty="אין חיובים שנכשלו 🎉" cols={[
         { key: 'adv', label: 'מפרסם', render: (r: any) => <Link to={`/admin/advertisers/${r.advertiser.id}`} className="font-medium hover:underline">{r.advertiser.businessName || r.advertiser.fullName}</Link> },
         { key: 'phone', label: 'טלפון', render: (r: any) => <span className="num">{phone(r.advertiser.phone)}</span> },
-        { key: 'amount', label: 'סכום', render: (r: any) => <span className="num">{ils(r.amount, 2)}</span> },
+        { key: 'amount', label: 'סכום', sort: (r: any) => r.amount, render: (r: any) => <span className="num">{ils(r.amount, 2)}</span> },
         { key: 'reason', label: 'סיבה', render: (r: any) => <span className="text-navy-500">{r.failureReason ?? '—'}</span> },
-        { key: 'att', label: 'ניסיונות', render: (r: any) => <span className="num">{r.attempts}</span> },
+        { key: 'att', label: 'ניסיונות', sort: (r: any) => r.attempts, render: (r: any) => <span className="num">{r.attempts}</span> },
         { key: 'sub', label: 'מנוי', render: (r: any) => r.subscription ? <Badge tone={r.subscription.status === 'PAST_DUE' ? 'red' : 'gray'}>{r.subscription.status}</Badge> : '—' },
         { key: 'act', label: '', render: (r: any) => <div className="flex gap-1.5">
           <Button size="sm" variant="secondary" onClick={() => { const n = new URLSearchParams(sp); n.set('payment', r.id); setSp(n); }}>פרטים</Button>
@@ -222,7 +222,7 @@ function Documents() {
   if (q.error) return <ErrorBox error={q.error} />;
   return (
     <Card>
-      <Table rows={q.data.rows} empty="אין מסמכים" cols={[
+      <Table pageSize={Infinity} rows={q.data.rows} empty="אין מסמכים" cols={[
         { key: 'num', label: 'מספר', render: (r: any) => <span className="num font-medium">{r.number}</span> },
         { key: 'kind', label: 'סוג', render: (r: any) => <span>{DOC_KIND[r.kind] ?? r.kind} {r.isSandbox && <Badge tone="amber">Sandbox</Badge>}</span> },
         { key: 'cust', label: 'לקוח', render: (r: any) => r.payment?.advertiser?.fullName ?? '—' },

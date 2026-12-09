@@ -158,7 +158,7 @@ describe('finding 3 – image files belong to the card owner', () => {
     await saveAnswers(token, { services: [], audience: [], area: 'מרכז', years: '3' });
     await generateCardDraft(token);
     const base = (await draftView(token)).card!;
-    await approveCard(token, cardDataSchema.parse({ ...base, imageKind: 'LOGO', imageFileId: ownFile }), 'CLASSIC');
+    await approveCard(token, cardDataSchema.parse({ ...(base as Record<string, unknown>), imageKind: 'LOGO', imageFileId: ownFile }), 'CLASSIC');
     const d = await draftView(token);
     expect((d.card as any).imageFileId ?? null).toBeNull();
     expect((d.card as any).imageKind).toBe('ICON');

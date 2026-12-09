@@ -1,11 +1,12 @@
 // Control-center shell: right-side navy sidebar (per spec mockups), global search, permission-aware navigation, staff login + 2FA.
-import { useEffect, useState, type ReactNode } from 'react';
-import { Link, NavLink, Navigate, Outlet, useNavigate } from 'react-router-dom';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { Link, NavLink, Navigate, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { api, setCsrf } from '../../lib/api';
 import { useAuth } from '../../lib/auth';
 import { useIsSandbox, useEnvInfo } from '../../lib/env';
-import { Badge, Button, Card, Field, Input, Loading, Logo, Notice, SandboxRibbon, cx, useToast } from '../../ui/kit';
+import { Badge, Button, Card, ErrorBoundary, Field, Input, Loading, Logo, Notice, SandboxRibbon, cx, useToast } from '../../ui/kit';
+import { dateTime } from '../../lib/format';
 import { SimpleShell } from '../public/Public';
 
 const ic = (d: string) => <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" className="size-[18px] shrink-0"><path d={d} /></svg>;
@@ -33,29 +34,32 @@ export function AdminLayout() {
   const { me, loading, can, logout } = useAuth();
   const sandbox = useIsSandbox();
   const [open, setOpen] = useState(false);
-  if (loading) return <Loading />;
+  const loc = useLocation();
+  const alerts = useQuery({ queryKey: ['bell'], queryFn: () => api.get<{ alerts: any[] }>('/api/admin/alerts?status=OPEN'), enabled: !!me && me.kind === 'STAFF' && me.permissions.includes('alerts.read') && (!me.requires2fa || !!me.mfaPassed), refetchInterval: 60_000 });
+  useEffect(() => setOpen(false), [loc.pathname]);
+  if (loading) return <Loading variant="page" />;
   if (!me || me.kind !== 'STAFF') return <Navigate to="/staff" replace />;
   if (me.requires2fa && !me.mfaPassed) return <Navigate to="/staff?step=2fa" replace />;
   if (me.permissions.includes('installations.own') && me.permissions.length <= 1) return <Navigate to="/installer" replace />;
   const items = NAV.filter((n) => n.perm.some(can));
+  const openAlerts = alerts.data?.alerts.length ?? 0;
+  const current = [...items].sort((a, b) => b.to.length - a.to.length).find((n) => loc.pathname === n.to || loc.pathname.startsWith(n.to + '/'));
   const side = (
-    <aside className="bg-navy-800 text-white w-64 shrink-0 flex flex-col h-full">
-      <div className="px-5 py-5"><Logo light /><div className="text-[11px] text-white/70 mt-1 me-1">מרכז שליטה</div></div>
-      <nav className="flex-1 overflow-y-auto px-3 pb-4">
+    <aside className="bg-navy-800 text-white w-64 shrink-0 flex flex-col h-full" aria-label="ניווט ראשי">
+      <div className="px-5 h-16 flex items-center justify-between border-b border-white/[.06]"><Logo light /><span className="text-[11px] text-white/60">מרכז שליטה</span></div>
+      <nav className="flex-1 overflow-y-auto px-3 pb-4 pt-2">
         {items.map((n) => (
           <div key={n.to}>
-            {n.group && <div className="text-[11px] text-white/60 px-3 pt-4 pb-1.5">{n.group}</div>}
-            <NavLink to={n.to} end={n.to === '/admin'} onClick={() => setOpen(false)}
-              className={({ isActive }) => cx('flex items-center gap-3 px-3 py-2 rounded-lg text-[14px] transition', isActive ? 'bg-white/12 text-white shadow-[inset_-3px_0_0_#14b8a6]' : 'text-white/80 hover:text-white hover:bg-white/5')}>
-              {n.icon}{n.label}
+            {n.group && <div className="text-[11px] font-medium tracking-wide text-white/60 px-3 pt-5 pb-1.5">{n.group}</div>}
+            <NavLink to={n.to} end={n.to === '/admin'}
+              className={({ isActive }) => cx('group flex items-center gap-3 px-3 h-9 rounded-lg text-[14px] transition-colors', isActive ? 'bg-white/[.09] text-white shadow-[inset_-3px_0_0_var(--color-teal-500)]' : 'text-white/75 hover:text-white hover:bg-white/[.05]')}>
+              <span className="opacity-80 group-hover:opacity-100">{n.icon}</span><span className="flex-1">{n.label}</span>
+              {n.to === '/admin/work' && openAlerts > 0 && <span className="num min-w-5 h-5 px-1.5 rounded-full bg-teal-500 text-navy-900 text-[11px] font-semibold grid place-items-center">{openAlerts > 99 ? '99+' : openAlerts}</span>}
             </NavLink>
           </div>
         ))}
       </nav>
-      <div className="px-5 py-4 border-t border-white/10 text-sm">
-        <div className="text-white/90">{me.name}</div>
-        <div className="flex items-center justify-between mt-1"><span className="text-white/70 text-xs">{me.role}</span><button className="text-white/70 hover:text-white text-xs" onClick={logout}>יציאה</button></div>
-      </div>
+      <div className="px-5 py-3 border-t border-white/[.06] text-[11px] text-white/60 flex items-center gap-2"><span className={cx('size-1.5 rounded-full', sandbox ? 'bg-amber-400' : 'bg-emerald-400')} aria-hidden="true" />{sandbox ? 'סביבת בדיקה · ספקים מדומים' : 'סביבת ייצור'}</div>
     </aside>
   );
   return (
@@ -63,17 +67,91 @@ export function AdminLayout() {
       {sandbox && <SandboxRibbon />}
       <div className="flex-1 flex min-h-0">
         <div className="hidden lg:block">{side}</div>
-        {open && <div className="lg:hidden fixed inset-0 z-50 flex"><div className="h-full">{side}</div><div className="flex-1 bg-navy-900/40" onClick={() => setOpen(false)} /></div>}
+        {open && <div className="lg:hidden fixed inset-0 z-50 flex fade"><div className="h-full shadow-pop">{side}</div><button aria-label="סגירת התפריט" className="flex-1 bg-navy-900/40 backdrop-blur-[1px]" onClick={() => setOpen(false)} /></div>}
         <div className="flex-1 flex flex-col min-w-0">
-          <header className="h-16 bg-white border-b border-sand-200 flex items-center gap-3 px-4 lg:px-8 shrink-0">
-            <button className="lg:hidden size-9 grid place-items-center rounded-lg hover:bg-sand-100" onClick={() => setOpen(true)} aria-label="תפריט">☰</button>
+          <header className="h-16 bg-white/95 backdrop-blur border-b border-sand-200 flex items-center gap-2 sm:gap-3 px-3 sm:px-4 lg:px-8 shrink-0">
+            <button className="lg:hidden size-10 grid place-items-center rounded-lg hover:bg-sand-100 text-navy-700" onClick={() => setOpen(true)} aria-label="תפריט" aria-expanded={open}>
+              <svg viewBox="0 0 24 24" className="size-5" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><path d="M4 7h16M4 12h16M4 17h16" /></svg>
+            </button>
+            {current && <div className="hidden xl:flex items-center gap-2 text-sm text-navy-500 shrink-0 me-2"><span className="text-navy-400">{current.icon}</span><span className="font-medium text-navy-700">{current.label}</span></div>}
             <GlobalSearch />
             <div className="flex-1" />
-            <Link to="/sandbox/inbox" target="_blank" className="text-xs text-navy-400 hover:text-navy-700 hidden sm:block">תיבת הודעות (Sandbox)</Link>
+            {me.permissions.includes('alerts.read') && <Bell alerts={alerts.data?.alerts ?? []} />}
+            <ProfileMenu name={me.name ?? ""} role={me.role ?? ""} onLogout={logout} />
           </header>
-          <main className="flex-1 overflow-y-auto"><div className="max-w-[1400px] mx-auto px-4 lg:px-8 py-6 rise"><Outlet /></div></main>
+          <main className="flex-1 overflow-y-auto" id="main"><div className="max-w-[1440px] mx-auto px-4 lg:px-8 py-6 rise" key={loc.pathname}><ErrorBoundary resetKey={loc.pathname}><Outlet /></ErrorBoundary></div></main>
         </div>
       </div>
+    </div>
+  );
+}
+
+/** Closes a popover on outside click and Escape, and returns focus to its trigger. */
+function usePopover() {
+  const [open, setOpen] = useState(false);
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!open) return;
+    const click = (e: MouseEvent) => { if (!ref.current?.contains(e.target as Node)) setOpen(false); };
+    const key = (e: KeyboardEvent) => { if (e.key === 'Escape') { setOpen(false); ref.current?.querySelector<HTMLElement>('button')?.focus(); } };
+    document.addEventListener('mousedown', click); document.addEventListener('keydown', key);
+    return () => { document.removeEventListener('mousedown', click); document.removeEventListener('keydown', key); };
+  }, [open]);
+  return { open, setOpen, ref };
+}
+
+const ENTITY_HREF: Record<string, string> = { Advertiser: '/admin/advertisers/', Host: '/admin/hosts/', Plaque: '/admin/plaques/', Category: '/admin/catalog/', DigitalCard: '/admin/cards/' };
+const SEV: Record<string, string> = { CRITICAL: 'bg-red-500', WARNING: 'bg-amber-500', INFO: 'bg-sky-500' };
+function Bell({ alerts }: { alerts: any[] }) {
+  const p = usePopover();
+  const n = alerts.length;
+  return (
+    <div className="relative" ref={p.ref}>
+      <button onClick={() => p.setOpen(!p.open)} aria-expanded={p.open} aria-haspopup="true" className="relative size-10 grid place-items-center rounded-xl hover:bg-sand-100 text-navy-600">
+        <span className="sr-only">{n ? 'התראות פתוחות:' : 'התראות: אין התראות פתוחות'}</span>
+        <svg viewBox="0 0 24 24" className="size-5" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M6 8a6 6 0 1 1 12 0c0 7 3 8 3 8H3s3-1 3-8M10 20a2 2 0 0 0 4 0" /></svg>
+        {n > 0 && <span className="absolute top-1 end-1 min-w-4 h-4 px-1 rounded-full bg-red-600 text-white text-[10px] font-semibold grid place-items-center num">{n > 99 ? '99+' : n}</span>}
+      </button>
+      {p.open && (
+        <div className="absolute top-12 end-0 w-[min(92vw,380px)] bg-white rounded-2xl shadow-pop z-40 rise overflow-hidden" role="dialog" aria-label="התראות פתוחות">
+          <div className="px-4 py-3 border-b border-sand-200 flex items-center justify-between"><span className="font-semibold text-sm">התראות פתוחות</span><Link to="/admin/work" onClick={() => p.setOpen(false)} className="text-xs text-teal-700 hover:underline">לכל ההתראות</Link></div>
+          <ul className="max-h-96 overflow-y-auto">
+            {alerts.slice(0, 8).map((a) => {
+              const href = a.entityType && a.entityId && ENTITY_HREF[a.entityType] ? ENTITY_HREF[a.entityType] + a.entityId : '/admin/work';
+              return (
+                <li key={a.id}>
+                  <Link to={href} onClick={() => p.setOpen(false)} className="flex gap-3 px-4 py-3 hover:bg-sand-50 border-b border-sand-100 last:border-0">
+                    <span className={cx('mt-1.5 size-2 rounded-full shrink-0', SEV[a.severity] ?? 'bg-sky-500')} aria-hidden="true" />
+                    <span className="min-w-0"><span className="block text-sm text-navy-800 leading-5">{a.title}</span><span className="block text-xs text-navy-400 mt-0.5 num">{dateTime(a.createdAt)}{a.severity === 'CRITICAL' ? ' · קריטי' : a.severity === 'WARNING' ? ' · אזהרה' : ''}</span></span>
+                  </Link>
+                </li>
+              );
+            })}
+            {!n && <li className="px-4 py-8 text-center text-sm text-navy-400">אין התראות פתוחות</li>}
+          </ul>
+        </div>
+      )}
+    </div>
+  );
+}
+
+function ProfileMenu({ name, role, onLogout }: { name: string; role: string; onLogout: () => void }) {
+  const p = usePopover();
+  const initials = name.split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]).join('');
+  return (
+    <div className="relative" ref={p.ref}>
+      <button onClick={() => p.setOpen(!p.open)} aria-expanded={p.open} aria-haspopup="true" className="flex items-center gap-2 h-10 ps-1 pe-1 sm:pe-3 rounded-xl hover:bg-sand-100">
+        <span className="sr-only">תפריט משתמש</span>
+        <span className="size-8 rounded-lg bg-navy-800 text-white text-xs font-semibold grid place-items-center">{initials}</span>
+        <span className="hidden md:block text-right leading-tight"><span className="block text-sm text-navy-800 font-medium max-w-36 truncate">{name}</span><span className="block text-[11px] text-navy-400">{role}</span></span>
+      </button>
+      {p.open && (
+        <div className="absolute top-12 end-0 w-60 bg-white rounded-2xl shadow-pop z-40 rise py-1.5" role="menu">
+          <div className="px-4 py-2.5 border-b border-sand-100"><div className="text-sm font-medium truncate">{name}</div><div className="text-xs text-navy-400">{role}</div></div>
+          <Link role="menuitem" to="/sandbox/inbox" target="_blank" className="block px-4 py-2.5 text-sm hover:bg-sand-50">תיבת הודעות (Sandbox)</Link>
+          <button role="menuitem" onClick={onLogout} className="w-full text-right px-4 py-2.5 text-sm text-red-700 hover:bg-red-50">יציאה</button>
+        </div>
+      )}
     </div>
   );
 }
@@ -81,15 +159,35 @@ export function AdminLayout() {
 function GlobalSearch() {
   const [q, setQ] = useState('');
   const [open, setOpen] = useState(false);
+  const [hi, setHi] = useState(0);
+  const inp = useRef<HTMLInputElement>(null);
   const nav = useNavigate();
   const r = useQuery({ queryKey: ['search', q], queryFn: () => api.get<{ results: any[] }>(`/api/admin/search?q=${encodeURIComponent(q)}`), enabled: q.trim().length >= 2 });
+  const results = r.data?.results ?? [];
+  // "/" focuses search from anywhere (except while typing in a field).
+  useEffect(() => {
+    const k = (e: KeyboardEvent) => { const t = e.target as HTMLElement; if (e.key === '/' && !/INPUT|TEXTAREA|SELECT/.test(t.tagName) && !t.isContentEditable) { e.preventDefault(); inp.current?.focus(); } };
+    document.addEventListener('keydown', k); return () => document.removeEventListener('keydown', k);
+  }, []);
+  useEffect(() => setHi(0), [q]);
+  const go = (x: any) => { nav(x.href); setQ(''); setOpen(false); inp.current?.blur(); };
   return (
-    <div className="relative w-full max-w-md">
-      <Input value={q} onChange={(e) => { setQ(e.target.value); setOpen(true); }} onFocus={() => setOpen(true)} onBlur={() => setTimeout(() => setOpen(false), 150)} placeholder="חיפוש מפרסם, מארח, טלפון, קוד גלופה…" className="h-10 bg-sand-50" />
+    <div className="relative w-full max-w-md min-w-0">
+      <svg viewBox="0 0 24 24" className="size-4 absolute top-1/2 -translate-y-1/2 start-3 text-navy-400 pointer-events-none" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><circle cx="11" cy="11" r="7" /><path d="M20 20l-3.5-3.5" /></svg>
+      <Input ref={inp} role="combobox" aria-expanded={open && q.length >= 2} aria-controls="search-results" aria-label="חיפוש במערכת" value={q}
+        onChange={(e) => { setQ(e.target.value); setOpen(true); }} onFocus={() => setOpen(true)} onBlur={() => setTimeout(() => setOpen(false), 150)}
+        onKeyDown={(e) => {
+          if (e.key === 'ArrowDown') { e.preventDefault(); setHi((h) => Math.min(h + 1, results.length - 1)); }
+          else if (e.key === 'ArrowUp') { e.preventDefault(); setHi((h) => Math.max(h - 1, 0)); }
+          else if (e.key === 'Enter' && results[hi]) { e.preventDefault(); go(results[hi]); }
+          else if (e.key === 'Escape') { setQ(''); inp.current?.blur(); }
+        }}
+        placeholder="חיפוש מפרסם, מארח, טלפון, קוד גלופה…" className="h-10 bg-sand-50 ps-9 pe-10 border-sand-200" />
+      <kbd className="hidden sm:grid absolute top-1/2 -translate-y-1/2 end-2.5 h-6 min-w-6 px-1.5 place-items-center rounded-md border border-sand-300 bg-white text-[11px] text-navy-400 font-sans" aria-hidden="true">/</kbd>
       {open && q.length >= 2 && (
-        <div className="absolute top-12 inset-x-0 bg-white rounded-xl shadow-lift border border-sand-200 z-40 max-h-96 overflow-y-auto">
-          {r.data?.results.length ? r.data.results.map((x) => (
-            <button key={x.type + x.id} onMouseDown={() => { nav(x.href); setQ(''); }} className="w-full text-right px-4 py-2.5 hover:bg-sand-50 flex items-center gap-3">
+        <div id="search-results" role="listbox" className="absolute top-12 inset-x-0 bg-white rounded-xl shadow-pop z-40 max-h-96 overflow-y-auto py-1">
+          {results.length ? results.map((x, i) => (
+            <button key={x.type + x.id} role="option" aria-selected={i === hi} onMouseEnter={() => setHi(i)} onMouseDown={() => go(x)} className={cx('w-full text-right px-4 py-2.5 flex items-center gap-3', i === hi && 'bg-sand-100')}>
               <Badge>{x.type}</Badge><span className="font-medium text-sm">{x.title}</span><span className="text-xs text-navy-400 truncate">{x.subtitle}</span>
             </button>
           )) : <div className="px-4 py-3 text-sm text-navy-400">{r.isFetching ? 'מחפש…' : 'לא נמצאו תוצאות'}</div>}

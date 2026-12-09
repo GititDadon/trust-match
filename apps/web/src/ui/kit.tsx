@@ -1,6 +1,6 @@
 // Design system primitives — navy / teal / sand palette from the spec mockups (premium, calm, RTL-first).
 import { clsx } from 'clsx';
-import { Children, Fragment, createContext, useCallback, useContext, useEffect, useRef, useState, type ButtonHTMLAttributes, type InputHTMLAttributes, type ReactNode, type SelectHTMLAttributes, type TextareaHTMLAttributes } from 'react';
+import { Children, Component, Fragment, createContext, useMemo, useCallback, useContext, useEffect, useRef, useState, type ButtonHTMLAttributes, type ErrorInfo, type Ref, type InputHTMLAttributes, type ReactNode, type SelectHTMLAttributes, type TextareaHTMLAttributes } from 'react';
 import { Link } from 'react-router-dom';
 import type { Tone } from '../lib/format';
 import { ApiError } from '../lib/api';
@@ -60,13 +60,25 @@ const tones: Record<Tone, string> = {
   green: 'bg-emerald-50 text-emerald-700 ring-emerald-600/15', amber: 'bg-amber-50 text-amber-700 ring-amber-600/20', red: 'bg-red-50 text-red-700 ring-red-600/15',
   blue: 'bg-sky-50 text-sky-700 ring-sky-600/15', gray: 'bg-sand-100 text-navy-500 ring-navy-600/10', navy: 'bg-navy-800 text-white ring-navy-800', teal: 'bg-teal-600/10 text-teal-700 ring-teal-600/20',
 };
-export function Badge({ tone = 'gray', children, className }: { tone?: Tone; children: ReactNode; className?: string }) {
-  return <span className={cx('inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-medium ring-1 ring-inset whitespace-nowrap', tones[tone], className)}>{children}</span>;
+const dots: Record<Tone, string> = { green: 'bg-emerald-500', amber: 'bg-amber-500', red: 'bg-red-500', blue: 'bg-sky-500', gray: 'bg-navy-300', navy: 'bg-teal-300', teal: 'bg-teal-500' };
+export function Badge({ tone = 'gray', children, className, dot }: { tone?: Tone; children: ReactNode; className?: string; dot?: boolean }) {
+  return <span className={cx('inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-xs font-medium ring-1 ring-inset whitespace-nowrap', tones[tone], className)}>{dot && <span aria-hidden="true" className={cx('size-1.5 rounded-full', dots[tone])} />}{children}</span>;
 }
+/** Status pill: colour + dot + label (never colour alone). */
 export function StatusBadge({ map, value }: { map: Record<string, { label: string; tone: Tone }>; value: string | null | undefined }) {
   if (!value) return <Badge>—</Badge>;
   const m = map[value];
-  return <Badge tone={m?.tone ?? 'gray'}>{m?.label ?? value}</Badge>;
+  return <Badge dot tone={m?.tone ?? 'gray'}>{m?.label ?? value}</Badge>;
+}
+/** Hover/focus tooltip for icon buttons and terse values. The trigger must be focusable or contain a focusable element. */
+export function Tip({ text, children, className }: { text: string; children: ReactNode; className?: string }) {
+  const id = useMemo(() => 'tip-' + Math.random().toString(36).slice(2, 9), []);
+  return (
+    <span className={cx('tip inline-flex', className)} aria-describedby={id}>
+      {children}
+      <span role="tooltip" id={id} className="rounded-lg bg-navy-900 text-white text-xs px-2.5 py-1.5 shadow-pop">{text}</span>
+    </span>
+  );
 }
 
 export function Field({ label, hint, error, children, required, className }: { label?: ReactNode; hint?: ReactNode; error?: string | null; children: ReactNode; required?: boolean; className?: string }) {
@@ -81,7 +93,7 @@ export function Field({ label, hint, error, children, required, className }: { l
 const inputCls = 'rounded-xl border border-sand-300 bg-white px-3.5 h-11 text-[15px] text-navy-800 placeholder:text-navy-400 focus:border-teal-500 focus:ring-4 focus:ring-teal-500/10 outline-none transition disabled:bg-sand-100';
 // Full width unless the caller sets an explicit width (w-40 etc.) — avoids w-full overriding it in the cascade.
 const widthCls = (c?: string) => (/(^|\s)w-/.test(c ?? '') ? '' : 'w-full');
-export const Input = ({ className, ...p }: InputHTMLAttributes<HTMLInputElement>) => <input {...p} className={cx(inputCls, widthCls(className), className)} />;
+export const Input = ({ className, ...p }: InputHTMLAttributes<HTMLInputElement> & { ref?: Ref<HTMLInputElement> }) => <input {...p} className={cx(inputCls, widthCls(className), className)} />;
 export const Textarea = ({ className, ...p }: TextareaHTMLAttributes<HTMLTextAreaElement>) => <textarea {...p} className={cx(inputCls, widthCls(className), 'h-auto py-2.5 min-h-24', className)} />;
 /** Filter selects without a visible label get an accessible name from their "all …" option (as a title, so a
  *  wrapping <Field> label still takes precedence for screen readers). */
@@ -99,38 +111,76 @@ export function Checkbox({ checked, onChange, children }: { checked: boolean; on
   );
 }
 
-export function Stat({ label, value, sub, tone, icon }: { label: string; value: ReactNode; sub?: ReactNode; tone?: 'up' | 'down'; icon?: ReactNode }) {
+export function Stat({ label, value, sub, tone, icon, hint }: { label: string; value: ReactNode; sub?: ReactNode; tone?: 'up' | 'down'; icon?: ReactNode; hint?: string }) {
   return (
-    <Card className="relative overflow-hidden">
+    <Card pad={false} className="relative overflow-hidden h-full p-3.5 sm:p-5 transition-shadow hover:shadow-lift">
+      {hint && <span className="sr-only">{hint}</span>}
       <div className="flex items-start justify-between">
-        <div className="text-sm text-navy-400">{label}</div>
+        <div className="text-[13px] sm:text-sm text-navy-500 leading-5">{label}</div>
         {icon && <div className="text-teal-600 opacity-80">{icon}</div>}
       </div>
-      <div className="mt-2 text-2xl font-semibold tracking-tight num text-navy-800 text-right">{value}</div>
+      <div className="mt-1.5 sm:mt-2 text-xl sm:text-2xl font-semibold tracking-tight num text-navy-800 text-right">{value}</div>
       {sub && <div className={cx('mt-1 text-xs', tone === 'up' ? 'text-emerald-700' : tone === 'down' ? 'text-red-600' : 'text-navy-400')}>{sub}</div>}
     </Card>
   );
 }
 
-export function Empty({ title, children, icon }: { title: string; children?: ReactNode; icon?: ReactNode }) {
+export function Empty({ title, children, icon, action }: { title: string; children?: ReactNode; icon?: ReactNode; action?: ReactNode }) {
   return (
     <div className="text-center py-12 px-4">
       <div className="mx-auto mb-3 size-12 rounded-2xl bg-sand-100 grid place-items-center text-navy-400">{icon ?? <svg viewBox="0 0 24 24" className="size-6" fill="none" stroke="currentColor" strokeWidth="1.8"><path d="M4 7h16M4 12h10M4 17h7" strokeLinecap="round" /></svg>}</div>
       <div className="font-medium text-navy-700">{title}</div>
       {children && <div className="text-sm text-navy-400 mt-1">{children}</div>}
+      {action && <div className="mt-4 flex justify-center">{action}</div>}
     </div>
   );
 }
 
-export function Loading({ label = 'טוען…' }: { label?: string }) {
-  return <div className="flex items-center justify-center gap-2 py-16 text-navy-400"><Spinner /> {label}</div>;
+// ───── Skeletons (loading states keep the layout instead of a spinner) ─────
+export function Skeleton({ className }: { className?: string }) {
+  return <span aria-hidden="true" className={cx('skeleton block', className ?? 'h-4 w-full')} />;
+}
+export function Loading({ label = 'טוען…', variant = 'block' }: { label?: string; variant?: 'page' | 'block' | 'inline' }) {
+  if (variant === 'inline') return <span role="status" className="inline-flex items-center gap-2 text-navy-400"><Spinner className="size-4" />{label}</span>;
+  return (
+    <div role="status" aria-live="polite" className="fade grid gap-4 py-2">
+      <span className="sr-only">{label}</span>
+      {variant === 'page' && <div className="flex items-end justify-between gap-4"><div className="grid gap-2 w-1/3 min-w-40"><Skeleton className="h-7 w-full" /><Skeleton className="h-3.5 w-2/3" /></div><Skeleton className="h-10 w-28 rounded-xl" /></div>}
+      {variant === 'page' && <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">{[0, 1, 2, 3].map((i) => <div key={i} className="rounded-2xl bg-white border border-sand-200/70 p-5 grid gap-3"><Skeleton className="h-3.5 w-1/2" /><Skeleton className="h-7 w-2/3" /></div>)}</div>}
+      <div className="rounded-2xl bg-white border border-sand-200/70 p-5 grid gap-3.5">
+        {[0, 1, 2, 3, 4].map((i) => <div key={i} className="flex items-center gap-4"><Skeleton className="size-8 rounded-lg shrink-0" /><Skeleton className="h-3.5 flex-1" /><Skeleton className="h-3.5 w-1/5" /></div>)}
+      </div>
+    </div>
+  );
+}
+
+/** Catches render errors in a screen so the rest of the app (navigation, other screens) keeps working. */
+export class ErrorBoundary extends Component<{ children: ReactNode; resetKey?: string }, { error: Error | null }> {
+  state = { error: null as Error | null };
+  static getDerivedStateFromError(error: Error) { return { error }; }
+  componentDidCatch(error: Error, info: ErrorInfo) { console.warn('screen error', error, info.componentStack); }
+  componentDidUpdate(prev: { resetKey?: string }) { if (prev.resetKey !== this.props.resetKey && this.state.error) this.setState({ error: null }); }
+  render() {
+    if (!this.state.error) return this.props.children;
+    return (
+      <div role="alert" className="rounded-2xl bg-white border border-sand-200 p-8 text-center max-w-lg mx-auto mt-8 shadow-card">
+        <div className="mx-auto mb-3 size-12 rounded-2xl bg-red-50 text-red-600 grid place-items-center text-xl" aria-hidden="true">!</div>
+        <div className="font-semibold text-navy-800">המסך לא נטען כראוי</div>
+        <p className="text-sm text-navy-500 mt-1">שום מידע לא אבד. אפשר לנסות שוב או לחזור למסך הקודם.</p>
+        <div className="flex justify-center gap-2 mt-5">
+          <Button onClick={() => this.setState({ error: null })}>נסו שוב</Button>
+          <Button variant="secondary" onClick={() => window.history.back()}>חזרה</Button>
+        </div>
+      </div>
+    );
+  }
 }
 export function ErrorBox({ error, retry }: { error: unknown; retry?: () => void }) {
   const msg = errorText(error);
   return (
     <div role="alert" className="rounded-xl bg-red-50 border border-red-100 text-red-700 px-4 py-3 text-sm flex items-center justify-between gap-3">
-      <span>{msg}</span>
-      {retry && <button onClick={retry} className="underline">נסו שוב</button>}
+      <span className="flex items-center gap-2"><span aria-hidden="true" className="size-5 shrink-0 rounded-full bg-red-600 text-white grid place-items-center text-xs font-bold">!</span>{msg}</span>
+      {retry && <Button size="sm" variant="secondary" onClick={retry}>נסו שוב</Button>}
     </div>
   );
 }
@@ -145,24 +195,36 @@ export function SandboxRibbon({ children = 'סביבת בדיקה (Sandbox) – 
 // ───── Modal & confirm ─────
 export function Modal({ open, onClose, title, children, footer, wide }: { open: boolean; onClose: () => void; title: ReactNode; children: ReactNode; footer?: ReactNode; wide?: boolean }) {
   const ref = useRef<HTMLDivElement>(null);
+  const titleId = useMemo(() => 'dlg-' + Math.random().toString(36).slice(2, 9), []);
+  const closeRef = useRef(onClose);
+  closeRef.current = onClose;
   useEffect(() => {
     if (!open) return;
-    const k = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
+    const opener = document.activeElement as HTMLElement | null;
+    // Escape closes; Tab stays inside the dialog (focus trap); focus returns to the opener on close.
+    const k = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') closeRef.current();
+      if (e.key !== 'Tab' || !ref.current) return;
+      const f = [...ref.current.querySelectorAll<HTMLElement>('a[href],button:not([disabled]),input:not([disabled]),select,textarea,[tabindex="0"]')];
+      if (!f.length) return;
+      if (e.shiftKey && document.activeElement === f[0]) { e.preventDefault(); f[f.length - 1].focus(); }
+      else if (!e.shiftKey && document.activeElement === f[f.length - 1]) { e.preventDefault(); f[0].focus(); }
+    };
     document.addEventListener('keydown', k);
-    ref.current?.querySelector<HTMLElement>('input,textarea,select,button')?.focus();
-    return () => document.removeEventListener('keydown', k);
-  }, [open, onClose]);
+    (ref.current?.querySelector<HTMLElement>('input,textarea,select') ?? ref.current?.querySelector<HTMLElement>('.dlg-body button, footer button'))?.focus();
+    return () => { document.removeEventListener('keydown', k); opener?.focus?.(); };
+  }, [open]);
   if (!open) return null;
   return (
-    <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-6" role="dialog" aria-modal="true">
+    <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-6" role="dialog" aria-modal="true" aria-labelledby={titleId}>
       <div className="absolute inset-0 bg-navy-900/40 backdrop-blur-[2px]" onClick={onClose} />
       <div ref={ref} className={cx('relative bg-white w-full rounded-t-3xl sm:rounded-2xl shadow-lift rise max-h-[92vh] flex flex-col', wide ? 'sm:max-w-3xl' : 'sm:max-w-lg')}>
         <div className="flex items-center justify-between px-5 pt-5 pb-3">
-          <h3 className="font-semibold text-lg">{title}</h3>
+          <h3 id={titleId} className="font-semibold text-lg">{title}</h3>
           <button onClick={onClose} className="size-8 grid place-items-center rounded-lg hover:bg-sand-100 text-navy-400" aria-label="סגירה">✕</button>
         </div>
-        <div className="px-5 pb-5 overflow-y-auto">{children}</div>
-        {footer && <div className="px-5 py-4 border-t border-sand-200 flex gap-2 justify-start flex-wrap">{footer}</div>}
+        <div className="dlg-body px-5 pb-5 overflow-y-auto">{children}</div>
+        {footer && <footer className="px-5 py-4 border-t border-sand-200 flex gap-2 justify-start flex-wrap">{footer}</footer>}
       </div>
     </div>
   );
@@ -181,9 +243,11 @@ export function ToastProvider({ children }: { children: ReactNode }) {
   return (
     <ToastCtx.Provider value={push}>
       {children}
-      <div className="fixed bottom-4 inset-x-0 z-[60] flex flex-col items-center gap-2 pointer-events-none px-4">
+      <div className="fixed bottom-20 sm:bottom-6 inset-x-0 z-[60] flex flex-col items-center gap-2 pointer-events-none px-4" role="status" aria-live="polite">
         {items.map((t) => (
-          <div key={t.id} className={cx('rise pointer-events-auto rounded-xl px-4 py-2.5 text-sm shadow-lift max-w-md', t.tone === 'ok' ? 'bg-navy-800 text-white' : 'bg-red-600 text-white')}>{t.text}</div>
+          <div key={t.id} className={cx('rise pointer-events-auto rounded-xl ps-3 pe-4 py-2.5 text-sm shadow-pop max-w-md flex items-center gap-2.5', t.tone === 'ok' ? 'bg-navy-800 text-white' : 'bg-red-700 text-white')}>
+            <span aria-hidden="true" className={cx('size-5 shrink-0 rounded-full grid place-items-center text-[11px] font-bold', t.tone === 'ok' ? 'bg-teal-500 text-navy-900' : 'bg-white text-red-700')}>{t.tone === 'ok' ? '✓' : '!'}</span>{t.text}
+          </div>
         ))}
       </div>
     </ToastCtx.Provider>
@@ -207,52 +271,123 @@ export const useToast = () => {
 };
 
 // ───── Table ─────
-export interface Col<T> { key: string; label: ReactNode; render?: (r: T) => ReactNode; className?: string }
+/** `sort`: value used for sorting (click the header; keyboard: Enter/Space on the header button). */
+export interface Col<T> { key: string; label: ReactNode; render?: (r: T) => ReactNode; className?: string; sort?: (r: T) => string | number | null | undefined }
 /** True below the `sm` breakpoint; tables switch to stacked cards so nothing scrolls sideways on a phone. */
 export function useIsNarrow(query = '(max-width: 639px)') {
   const [m, setM] = useState(() => typeof window !== 'undefined' && window.matchMedia(query).matches);
   useEffect(() => { const mq = window.matchMedia(query); const f = () => setM(mq.matches); mq.addEventListener('change', f); return () => mq.removeEventListener('change', f); }, [query]);
   return m;
 }
-export function Table<T extends { id?: string }>({ rows, cols, onRow, empty = 'אין נתונים להצגה', dense }: { rows: T[]; cols: Col<T>[]; onRow?: (r: T) => void; empty?: string; dense?: boolean }) {
+const collator = new Intl.Collator('he', { numeric: true, sensitivity: 'base' });
+function SortIcon({ dir }: { dir: 'asc' | 'desc' | null }) {
+  return (
+    <svg viewBox="0 0 12 12" className="size-3 shrink-0" aria-hidden="true">
+      <path d="M6 2l3 3.5H3z" fill="currentColor" opacity={dir === 'asc' ? 1 : 0.28} />
+      <path d="M6 10L3 6.5h6z" fill="currentColor" opacity={dir === 'desc' ? 1 : 0.28} />
+    </svg>
+  );
+}
+/**
+ * Data table: sortable columns (cols with `sort`), client-side pagination (`pageSize`, default 25) with a
+ * "showing x–y of n" footer, keyboard-activatable rows, and stacked cards on phones.
+ */
+export function Table<T extends { id?: string }>({ rows, cols, onRow, empty = 'אין נתונים להצגה', dense, pageSize = 25, emptyAction, caption }: { rows: T[]; cols: Col<T>[]; onRow?: (r: T) => void; empty?: string; dense?: boolean; pageSize?: number; emptyAction?: ReactNode; caption?: string }) {
   const narrow = useIsNarrow();
-  if (!rows.length) return <Empty title={empty} />;
+  const [sort, setSort] = useState<{ key: string; dir: 'asc' | 'desc' } | null>(null);
+  const [page, setPage] = useState(0);
+  const sorted = useMemo(() => {
+    const c = sort && cols.find((x) => x.key === sort.key);
+    if (!c?.sort) return rows;
+    const f = c.sort;
+    const out = [...rows].sort((a, b) => {
+      const x = f(a), y = f(b);
+      if (x === y) return 0;
+      if (x === null || x === undefined || x === '') return 1;
+      if (y === null || y === undefined || y === '') return -1;
+      const r = typeof x === 'number' && typeof y === 'number' ? x - y : collator.compare(String(x), String(y));
+      return sort!.dir === 'asc' ? r : -r;
+    });
+    return out;
+  }, [rows, cols, sort]);
+  const pages = Math.max(1, Math.ceil(sorted.length / pageSize));
+  const cur = Math.min(page, pages - 1);
+  useEffect(() => { if (page > pages - 1) setPage(0); }, [pages, page]);
+  const visible = sorted.length > pageSize ? sorted.slice(cur * pageSize, (cur + 1) * pageSize) : sorted;
+  if (!rows.length) return <Empty title={empty} action={emptyAction} />;
   const cell = (c: Col<T>, r: T) => (c.render ? c.render(r) : String((r as any)[c.key] ?? '—'));
+  const toggle = (k: string) => setSort((s) => (s?.key !== k ? { key: k, dir: 'asc' } : s.dir === 'asc' ? { key: k, dir: 'desc' } : null));
+  const pager = sorted.length > pageSize && (
+    <nav aria-label="דפדוף בטבלה" className={cx('flex items-center justify-between gap-3 text-sm text-navy-500 pt-3', !narrow && 'px-0')}>
+      <span className="num">מציג {cur * pageSize + 1}–{Math.min((cur + 1) * pageSize, sorted.length)} מתוך {sorted.length}</span>
+      <span className="flex items-center gap-1">
+        <Button size="sm" variant="secondary" disabled={cur === 0} onClick={() => setPage(cur - 1)} aria-label="העמוד הקודם">→ הקודם</Button>
+        <span className="px-2 num" aria-live="polite">עמוד {cur + 1} מתוך {pages}</span>
+        <Button size="sm" variant="secondary" disabled={cur >= pages - 1} onClick={() => setPage(cur + 1)} aria-label="העמוד הבא">הבא ←</Button>
+      </span>
+    </nav>
+  );
   if (narrow) {
+    const sortable = cols.filter((c) => c.sort);
     return (
-      <ul className="grid gap-2 -mx-1">
-        {rows.map((r, i) => (
-          <li key={r.id ?? i}>
-            <div role={onRow ? 'button' : undefined} tabIndex={onRow ? 0 : undefined} onClick={onRow ? () => onRow(r) : undefined} onKeyDown={onRow ? (e) => e.key === 'Enter' && onRow(r) : undefined}
-              className={cx('rounded-xl border border-sand-200 bg-white px-3.5 py-2.5 grid gap-1 text-sm', onRow && 'cursor-pointer active:bg-sand-50')}>
-              {cols.map((c, k) => (
-                <div key={c.key} className={cx('flex items-start justify-between gap-3 min-w-0', k === 0 && 'font-medium')}>
-                  {k > 0 && <span className="text-navy-400 text-xs shrink-0 pt-0.5">{c.label}</span>}
-                  <span className={cx('min-w-0 break-words', k > 0 && 'text-left')}>{cell(c, r)}</span>
-                </div>
-              ))}
-            </div>
-          </li>
-        ))}
-      </ul>
+      <div>
+        {sortable.length > 0 && (
+          <div className="flex items-center gap-2 mb-2 text-sm">
+            <label className="text-navy-500 shrink-0" htmlFor="tbl-sort">מיון</label>
+            <select id="tbl-sort" className={cx(inputCls, 'h-9 w-auto flex-1 text-sm')} value={sort ? `${sort.key}:${sort.dir}` : ''} onChange={(e) => { const [k, d] = e.target.value.split(':'); setSort(k ? { key: k, dir: d as 'asc' | 'desc' } : null); }}>
+              <option value="">ברירת מחדל</option>
+              {sortable.flatMap((c) => [<option key={c.key + 'a'} value={`${c.key}:asc`}>{typeof c.label === 'string' ? c.label : c.key} (עולה)</option>, <option key={c.key + 'd'} value={`${c.key}:desc`}>{typeof c.label === 'string' ? c.label : c.key} (יורד)</option>])}
+            </select>
+          </div>
+        )}
+        <ul className="grid gap-2 -mx-1">
+          {visible.map((r, i) => (
+            <li key={r.id ?? i}>
+              <div role={onRow ? 'button' : undefined} tabIndex={onRow ? 0 : undefined} onClick={onRow ? () => onRow(r) : undefined} onKeyDown={onRow ? (e) => e.key === 'Enter' && onRow(r) : undefined}
+                className={cx('rounded-xl border border-sand-200 bg-white px-3.5 py-2.5 grid gap-1 text-sm', onRow && 'cursor-pointer active:bg-sand-50')}>
+                {cols.map((c, k) => (
+                  <div key={c.key} className={cx('flex items-start justify-between gap-3 min-w-0', k === 0 && 'font-medium')}>
+                    {k > 0 && <span className="text-navy-400 text-xs shrink-0 pt-0.5">{c.label}</span>}
+                    <span className={cx('min-w-0 break-words', k > 0 && 'text-left')}>{cell(c, r)}</span>
+                  </div>
+                ))}
+              </div>
+            </li>
+          ))}
+        </ul>
+        {pager}
+      </div>
     );
   }
   return (
-    <div className="overflow-x-auto -mx-5">
-      <table className="w-full text-sm">
-        <thead>
-          <tr className="text-navy-400 text-xs border-b border-sand-200">
-            {cols.map((c) => <th key={c.key} scope="col" className={cx('font-medium text-right px-5 py-2.5 whitespace-nowrap', c.className)}>{c.label}</th>)}
-          </tr>
-        </thead>
-        <tbody>
-          {rows.map((r, i) => (
-            <tr key={r.id ?? i} onClick={onRow ? () => onRow(r) : undefined} tabIndex={onRow ? 0 : undefined} onKeyDown={onRow ? (e) => e.key === 'Enter' && onRow(r) : undefined} className={cx('border-b border-sand-100 last:border-0 transition-colors', onRow && 'cursor-pointer hover:bg-sand-50 focus-visible:bg-sand-50')}>
-              {cols.map((c) => <td key={c.key} className={cx('px-5', dense ? 'py-2' : 'py-3', 'align-middle', c.className)}>{cell(c, r)}</td>)}
+    <div>
+      <div className="overflow-x-auto -mx-5">
+        <table className="w-full text-sm">
+          {caption && <caption className="sr-only">{caption}</caption>}
+          <thead className="sticky top-0 bg-white z-[1]">
+            <tr className="text-navy-500 text-xs border-b border-sand-200">
+              {cols.map((c) => {
+                const dir = sort?.key === c.key ? sort.dir : null;
+                return (
+                  <th key={c.key} scope="col" aria-sort={dir ? (dir === 'asc' ? 'ascending' : 'descending') : undefined} className={cx('font-medium text-right px-5 py-2.5 whitespace-nowrap', c.className)}>
+                    {c.sort ? (
+                      <button type="button" onClick={() => toggle(c.key)} className={cx('inline-flex items-center gap-1 rounded hover:text-navy-800', dir && 'text-navy-800')}>{c.label}<SortIcon dir={dir} /></button>
+                    ) : c.label}
+                  </th>
+                );
+              })}
             </tr>
-          ))}
-        </tbody>
-      </table>
+          </thead>
+          <tbody>
+            {visible.map((r, i) => (
+              <tr key={r.id ?? i} onClick={onRow ? () => onRow(r) : undefined} tabIndex={onRow ? 0 : undefined} onKeyDown={onRow ? (e) => e.key === 'Enter' && onRow(r) : undefined} className={cx('border-b border-sand-100 last:border-0 transition-colors', onRow && 'cursor-pointer hover:bg-sand-50 focus-visible:bg-sand-50')}>
+                {cols.map((c) => <td key={c.key} className={cx('px-5', dense ? 'py-2' : 'py-3', 'align-middle', c.className)}>{cell(c, r)}</td>)}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      {pager}
     </div>
   );
 }
@@ -324,6 +459,26 @@ export function useReasonDialog() {
     </Modal>
   );
   return { dialog, ask: (s: NonNullable<typeof state>) => { setReason(''); setState(s); } };
+}
+
+/** Confirmation for actions that are not audited with a reason but still change data (delete a draft, send, publish). */
+export function useConfirm() {
+  const [state, setState] = useState<{ title: string; body?: ReactNode; confirm: string; danger?: boolean; run: () => Promise<unknown> | unknown } | null>(null);
+  const [busy, setBusy] = useState(false);
+  const toast = useToast();
+  const dialog = state && (
+    <Modal open onClose={() => !busy && setState(null)} title={state.title}
+      footer={<>
+        <Button variant={state.danger ? 'danger' : 'primary'} loading={busy} onClick={async () => {
+          setBusy(true);
+          try { await state.run(); setState(null); } catch (e) { toast.err(e); } finally { setBusy(false); }
+        }}>{state.confirm}</Button>
+        <Button variant="ghost" onClick={() => setState(null)} disabled={busy}>ביטול</Button>
+      </>}>
+      {state.body && <div className="text-sm text-navy-600 leading-6">{state.body}</div>}
+    </Modal>
+  );
+  return { dialog, confirm: (s: NonNullable<typeof state>) => setState(s) };
 }
 
 /** Six separate digit boxes for one-time codes. Accepts paste and SMS autofill; always left-to-right. */

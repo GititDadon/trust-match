@@ -7,7 +7,7 @@ import { useAuth } from '../../lib/auth';
 import { date, dateTime, ils, num, phone, PAYMENT, PAYMENT_KIND, PHYSICAL, ROUTE, SUB_STATUS } from '../../lib/format';
 import { Badge, Button, Card, Checkbox, ErrorBox, Field, Input, KV, Loading, Modal, Notice, PageHeader, Section, Select, Stat, StatusBadge, Table, Tabs, Textarea, useReasonDialog, useToast } from '../../ui/kit';
 import { CardPreview } from '../../ui/brand';
-import { History } from './common';
+import { History, Related } from './common';
 import { Pager } from './Hosts';
 
 export function AdvertisersList() {
@@ -34,16 +34,16 @@ export function AdvertisersList() {
         </div>
         {q.isLoading ? <Loading /> : q.error ? <ErrorBox error={q.error} /> : (
           <>
-            <Table rows={q.data.rows} onRow={(r: any) => nav(`/admin/advertisers/${r.id}`)} cols={[
+            <Table pageSize={Infinity} rows={q.data.rows} onRow={(r: any) => nav(`/admin/advertisers/${r.id}`)} cols={[
               { key: 'sel', label: '', className: 'w-8', render: (r: any) => <input type="checkbox" aria-label="בחירת שורה" className="accent-teal-600" checked={sel.includes(r.id)} onClick={(e) => e.stopPropagation()} onChange={(e) => setSel(e.target.checked ? [...sel, r.id] : sel.filter((x) => x !== r.id))} /> },
-              { key: 'name', label: 'מפרסם', render: (r: any) => <div><div className="font-medium">{r.fullName}</div><div className="text-xs text-navy-400">{r.businessName}</div></div> },
-              { key: 'category', label: 'תחום' },
-              { key: 'host', label: 'מארח', render: (r: any) => r.host ?? '—' },
-              { key: 'plan', label: 'מסלול', render: (r: any) => r.plan ? <span>{r.plan} <span className="text-xs text-navy-400 num">{ils(r.price)}</span></span> : '—' },
-              { key: 'status', label: 'סטטוס', render: (r: any) => <StatusBadge map={SUB_STATUS} value={r.status} /> },
-              { key: 'act', label: 'סריקות 30 יום', render: (r: any) => <span className="num">{num(r.scans30)}</span> },
+              { key: 'name', label: 'מפרסם', className: 'min-w-40', sort: (r: any) => r.fullName, render: (r: any) => <div><div className="font-medium">{r.fullName}</div><div className="text-xs text-navy-400">{r.businessName}</div></div> },
+              { key: 'category', label: 'תחום', sort: (r: any) => r.category },
+              { key: 'host', label: 'מארח', className: 'min-w-32', sort: (r: any) => r.host, render: (r: any) => r.host ?? '—' },
+              { key: 'plan', label: 'מסלול', sort: (r: any) => r.price, render: (r: any) => r.plan ? <span>{r.plan} <span className="text-xs text-navy-400 num">{ils(r.price)}</span></span> : '—' },
+              { key: 'status', label: 'סטטוס', sort: (r: any) => SUB_STATUS[r.status]?.label ?? r.status, render: (r: any) => <StatusBadge map={SUB_STATUS} value={r.status} /> },
+              { key: 'act', label: 'סריקות 30 יום', className: 'hidden xl:table-cell', sort: (r: any) => r.scans30, render: (r: any) => <span className="num">{num(r.scans30)}</span> },
               { key: 'fail', label: '', render: (r: any) => r.failedPayments ? <Badge tone="red">{r.failedPayments} כשלים</Badge> : null },
-              { key: 'code', label: 'קוד', render: (r: any) => <span className="num text-xs text-navy-400">{r.advCode ?? '—'}</span> },
+              { key: 'code', label: 'קוד', className: 'hidden xl:table-cell', sort: (r: any) => r.advCode, render: (r: any) => <span className="num text-xs text-navy-400">{r.advCode ?? '—'}</span> },
             ]} />
             <Pager total={q.data.total} page={Number(f.page)} size={q.data.pageSize} onPage={(p) => { const n = new URLSearchParams(sp); n.set('page', String(p)); setSp(n); }} />
           </>
@@ -79,8 +79,8 @@ export function AdvertiserDetail() {
   const q = useQuery({ queryKey: ['adv', id], queryFn: () => api.get<any>(`/api/admin/advertisers/${id}`) });
   const subAct = (sid: string, action: string) => (body?: any) => api.post(`/api/admin/subscriptions/${sid}/${action}`, body).then(() => qc.invalidateQueries({ queryKey: ['adv', id] }));
   const portal = useMutation({ mutationFn: () => api.post(`/api/admin/advertisers/${id}/portal-link`), onSuccess: () => toast.ok('קישור כניסה נשלח'), onError: toast.err });
-  if (q.isLoading) return <Loading />;
-  if (q.error) return <ErrorBox error={q.error} />;
+  if (q.isLoading) return <Loading variant="page" />;
+  if (q.error) return <ErrorBox error={q.error} retry={() => q.refetch()} />;
   const { advertiser: a, payments, notifications, tracking, stats, home } = q.data;
   const s = a.subscriptions[0];
   const live = a.assignments.filter((x: any) => !x.endedAt);
@@ -90,6 +90,12 @@ export function AdvertiserDetail() {
         {can('messages.send') && <Button variant="secondary" onClick={() => setModal('msg')}>שליחת הודעה</Button>}
         {can('advertisers.write') && <Button variant="secondary" onClick={() => portal.mutate()} loading={portal.isPending}>קישור לאזור האישי</Button>}
       </>} />
+      <Related items={[
+        s?.host && { label: 'מארח', value: s.host.businessName, to: `/admin/hosts/${s.hostId}` },
+        ...live.map((x: any) => ({ label: 'גלופה', value: <span className="num">{x.plaque.code}</span>, to: `/admin/plaques/${x.plaque.id}` })),
+        a.card && { label: 'כרטיס ביקור', value: a.card.slug ? <span className="ltr">/c/{a.card.slug}</span> : 'כרטיס', to: `/admin/cards/${a.card.id}` },
+        can('finance.read') && payments.length > 0 && { label: 'תשלומים', value: <span className="num">{payments.length}</span>, to: `/admin/finance?q=${encodeURIComponent(a.advCode ?? a.phone ?? '')}` },
+      ]} />
       {s?.cancelRequestedAt && <Notice tone="amber" title="המפרסם ביקש לבטל">התקבלה בקשת ביטול ב-{date(s.cancelRequestedAt)}. יש לטפל בבקשה מול הלקוח.</Notice>}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
         <Stat label="מסלול" value={s?.plan.name ?? '—'} sub={s ? `${ils(s.priceMonthly)} לחודש` : undefined} />
@@ -129,6 +135,7 @@ export function AdvertiserDetail() {
               <div className="grid gap-2">{tracking.steps.map((st: any) => <div key={st.key} className="flex justify-between text-sm"><span className={st.done ? '' : 'text-navy-400'}>{st.done ? '✓ ' : '○ '}{st.label}</span><span className="text-navy-400">{date(st.date)}</span></div>)}</div>
             </Section>
           )}
+          <History type="Advertiser" id={id!} limit={5} onMore={() => setTab('history')} title="פעילות אחרונה" />
           {home?.card && <Section title="קישורים"><KV items={[['כרטיס', <a className="text-teal-700 underline ltr" href={`/c/${home.card.slug}`} target="_blank">/c/{home.card.slug}</a>], ['QR', home.card.plaqueUrl ? <span className="ltr text-xs">{home.card.plaqueUrl}</span> : '—']]} /></Section>}
         </div>
       )}
@@ -145,7 +152,7 @@ export function AdvertiserDetail() {
       )}
       {tab === 'payments' && (
         <Card><Table rows={payments} cols={[
-          { key: 'createdAt', label: 'תאריך', render: (r: any) => date(r.createdAt) },
+          { key: 'createdAt', label: 'תאריך', sort: (r: any) => r.createdAt, render: (r: any) => date(r.createdAt) },
           { key: 'kind', label: 'סוג', render: (r: any) => PAYMENT_KIND[r.kind] },
           { key: 'period', label: 'תקופה', render: (r: any) => <span className="num text-xs">{r.periodKey}</span> },
           { key: 'amount', label: 'סכום', render: (r: any) => <span className="num">{ils(r.amount)}{r.refundedAmount ? <span className="text-xs text-red-600"> (−{ils(r.refundedAmount)})</span> : null}</span> },
@@ -276,14 +283,14 @@ export function Requests() {
         <div className="flex gap-2 mb-4"><Select value={status} onChange={(e) => setStatus(e.target.value)} className="w-56 h-10"><option value="">כל הפתוחות</option>{Object.entries(STATUS).map(([k, v]) => <option key={k} value={k}>{v.label}</option>)}</Select></div>
         {q.isLoading ? <Loading /> : q.error ? <ErrorBox error={q.error} /> : (
           <Table rows={q.data!} cols={[
-            { key: 'name', label: 'שם', render: (r: any) => <div><div className="font-medium">{r.fullName ?? '—'}</div><div className="text-xs text-navy-400 num">{phone(r.phone)}</div></div> },
+            { key: 'name', label: 'שם', sort: (r: any) => r.fullName, render: (r: any) => <div><div className="font-medium">{r.fullName ?? '—'}</div><div className="text-xs text-navy-400 num">{phone(r.phone)}</div></div> },
             { key: 'category', label: 'תחום', render: (r: any) => r.category ?? '—' },
             { key: 'host', label: 'מארח', render: (r: any) => r.host ?? <Badge tone="amber">ללא מארח</Badge> },
             { key: 'plan', label: 'מסלול', render: (r: any) => r.plan ? `${r.plan} · ${ils(r.price)}` : '—' },
             { key: 'status', label: 'סטטוס', render: (r: any) => <Badge tone={STATUS[r.status]?.tone}>{STATUS[r.status]?.label ?? r.status}</Badge> },
             { key: 'step', label: 'שלב', render: (r: any) => <span className="text-xs text-navy-400">{r.step}</span> },
             { key: 'approval', label: 'אישור מארח', render: (r: any) => r.approval ? <span className="text-xs">{date(r.approval.sentAt)}{r.approval.reminders ? ` · ${r.approval.reminders} תזכורות` : ''}{r.approval.reason ? ` · ${r.approval.reason}` : ''}</span> : '—' },
-            { key: 'last', label: 'פעילות אחרונה', render: (r: any) => dateTime(r.lastActivityAt) },
+            { key: 'last', label: 'פעילות אחרונה', sort: (r: any) => r.lastActivityAt, render: (r: any) => dateTime(r.lastActivityAt) },
             { key: 'act', label: '', render: (r: any) => can('advertisers.write') && <div className="flex gap-1">
               {r.status === 'PENDING_HOST' && <Button size="sm" variant="secondary" onClick={() => act(`/api/admin/requests/${r.id}/remind-host`)}>תזכורת למארח</Button>}
               {r.status === 'PENDING_HOST' && can('terms.approve') && <Button size="sm" variant="ghost" onClick={() => reason.ask({ title: 'אישור ללא המארח', label: 'נימוק (דורש הפעלה בהגדרות + אישור)', confirm: 'שליחה לאישור', run: (x) => api.post(`/api/admin/requests/${r.id}/override-host`, { reason: x }) })}>עקיפה</Button>}

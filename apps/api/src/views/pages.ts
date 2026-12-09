@@ -27,12 +27,57 @@ export function fallbackPage() {
   return neutralPage('השירות יחזור בקרוב', 'אנחנו מבצעים עבודת תחזוקה קצרה. נסו לסרוק שוב בעוד מספר דקות.', 503);
 }
 
-// Three card themes (chosen by the advertiser). Each has a hero gradient, an accent and a matching soft tint.
+// Three card templates (chosen by the advertiser). They differ in layout, typography and rhythm, not only colour:
+//  CLASSIC – centred identity card floating over a navy band (consulting, offices).
+//  BOLD    – full-bleed colour band with the identity beside the logo, tile grids and a fixed call bar (field trades).
+//  WARM    – cream paper, wood-grain header, serif display type, open sections with ornaments (personal / boutique).
 const TEMPLATES = {
-  CLASSIC: { hero: 'linear-gradient(150deg,#0b1a30 0%,#13294b 55%,#1d4e6b 100%)', glow: 'rgba(45,212,191,.28)', accent: '#0f766e', accentDeep: '#0b5d57', tint: '#ecf7f5', ink: '#0f2340', display: "'Heebo',system-ui,sans-serif" },
-  BOLD: { hero: 'linear-gradient(150deg,#0b2a6f 0%,#1d4ed8 60%,#0ea5e9 100%)', glow: 'rgba(125,211,252,.35)', accent: '#1d4ed8', accentDeep: '#1e3a8a', tint: '#eef4ff', ink: '#0b1f4d', display: "'Heebo',system-ui,sans-serif" },
-  WARM: { hero: 'linear-gradient(150deg,#3b2414 0%,#6b4423 55%,#a0703f 100%)', glow: 'rgba(251,191,36,.25)', accent: '#8b5a2b', accentDeep: '#6b4423', tint: '#faf3ea', ink: '#2b1a0e', display: "'Frank Ruhl Libre','Heebo',Georgia,serif" },
+  CLASSIC: { hero: '#0f2340', glow: 'rgba(45,212,191,.22)', accent: '#0f766e', accentDeep: '#0b5d57', tint: '#ecf7f5', ink: '#0f2340', display: "'Heebo',system-ui,sans-serif", page: '#fbfbfa' },
+  BOLD: { hero: '#1e3a8a', glow: 'rgba(125,211,252,.30)', accent: '#1d4ed8', accentDeep: '#1e3a8a', tint: '#eef4ff', ink: '#0b1f4d', display: "'Heebo',system-ui,sans-serif", page: '#f4f6fb' },
+  WARM: { hero: '#6b4423', glow: 'rgba(251,191,36,.22)', accent: '#8b5a2b', accentDeep: '#5c3a1c', tint: '#f6ecdd', ink: '#2b1a0e', display: "'Frank Ruhl Libre','Heebo',Georgia,serif", page: '#faf5ec' },
 } as const;
+
+/** Layout rules per template, layered over the shared base styles (same markup, same links and tracking). */
+function templateCss(k: keyof typeof TEMPLATES, ctas: number) {
+  const t = TEMPLATES[k] ?? TEMPLATES.CLASSIC;
+  if (k === 'BOLD') return `
+.hero{background:${t.hero};padding:18px 22px 8px}.hero:after{display:none}
+.id{margin:0;border-radius:0;background:${t.hero};color:#fff;text-align:right;padding:14px 22px 26px;box-shadow:none;display:grid;grid-template-columns:auto 1fr;column-gap:16px;align-items:center}
+.id>.av{grid-row:span 3;margin:0;width:88px;height:88px;border-radius:20px;box-shadow:0 0 0 3px rgba(255,255,255,.9)}
+.id h1{margin:0;font-size:24px;font-weight:900;letter-spacing:-.02em}.id .who{color:rgba(255,255,255,.82)}
+.id .role{justify-self:start;background:rgba(255,255,255,.14);color:#fff;margin-top:8px;border-radius:8px}
+.id .socials{grid-column:1/-1;justify-content:flex-start}.id .so{background:rgba(255,255,255,.12);color:#fff;border-radius:12px}
+.ctas{position:fixed;z-index:5;bottom:0;left:50%;transform:translateX(-50%);width:min(480px,100%);margin:0;padding:10px 14px calc(10px + env(safe-area-inset-bottom));background:rgba(255,255,255,.94);backdrop-filter:blur(10px);box-shadow:0 -8px 24px -12px rgba(15,35,64,.3);grid-template-columns:repeat(${Math.max(ctas, 1)},1fr)}
+.cta{border-radius:12px;height:52px}.call{background:${t.accent};box-shadow:none}.wa{background:#15803d;box-shadow:none}
+section.blk{margin:12px 14px 0;border-radius:14px;padding:18px}.blk h2{color:${t.accentDeep};text-transform:none;letter-spacing:.02em;font-size:14px}
+.chips{display:grid;grid-template-columns:1fr 1fr;gap:8px}.chips li{border-radius:10px;padding:12px;background:${t.tint};font-weight:600;align-items:flex-start}
+.blk .row{border:0;background:${t.tint};border-radius:12px;padding:10px 12px;margin-top:8px}.rt small{color:#475569}.blk .row:first-of-type{margin-top:0}.ri{background:#fff;border-radius:10px}
+.acts{margin:12px 14px 0}.act{border-radius:12px}
+.foot{padding-bottom:calc(${ctas ? 96 : 28}px + env(safe-area-inset-bottom))}
+@media(min-width:560px){.wrap{overflow:visible}.hero{border-radius:32px 32px 0 0}}`;
+  if (k === 'WARM') return `
+body{background:#efe6d6}@media(min-width:560px){body{background:radial-gradient(1000px 500px at 50% -10%,rgba(214,178,110,.35),transparent),#ece2cf}}
+.wrap{background:${t.page}}
+.hero{background:repeating-linear-gradient(95deg,rgba(255,255,255,.05) 0 2px,transparent 2px 9px),repeating-linear-gradient(180deg,rgba(0,0,0,.04) 0 1px,transparent 1px 13px),linear-gradient(160deg,#9c6b3d,#6f4626);padding:20px 22px 92px}
+.hero:after{display:none}.bar .dot{background:#d6b26e}
+.id{background:transparent;box-shadow:none;margin-top:-66px;padding:0 26px 8px}
+.av{border-radius:50%;box-shadow:0 0 0 4px ${t.page},0 0 0 6px #d6b26e,0 14px 30px -10px rgba(43,26,14,.45)}.av.ic{background:linear-gradient(160deg,#fff,${t.tint})}
+h1{font-size:32px;font-weight:700;letter-spacing:0;margin-top:20px}.who{font-style:italic;color:#6b5440}
+.role{background:transparent;border:1px solid #d6b26e;color:${t.accentDeep};border-radius:999px;font-weight:600}
+.cta{border-radius:999px;height:52px}.call{background:${t.accentDeep};box-shadow:none}.wa{background:#2f6b3a;box-shadow:none}
+.so{border-radius:50%;background:transparent;border:1px solid #d9c4a0;color:${t.accentDeep}}
+section.blk{background:transparent;box-shadow:none;margin:6px 26px 0;padding:22px 0 6px;text-align:center;border-top:1px solid #e4d5bb;position:relative;border-radius:0}
+section.blk:before{content:"◆";position:absolute;top:-9px;left:50%;transform:translateX(-50%);background:${t.page};color:#c2a26a;font-size:11px;padding:0 10px}
+.blk h2{font-family:${t.display};font-size:18px;letter-spacing:0;color:${t.accentDeep};font-weight:700;margin-bottom:12px}
+.about{font-size:17px;line-height:1.85;color:#3b2a1c}
+.chips{justify-content:center;gap:4px 0}.chips li{background:transparent;padding:4px 10px;border-radius:0;font-size:15px;color:#3b2a1c}.chips li+li:before{content:"·";color:#c2a26a;margin-inline-end:10px}.chips li svg{display:none}
+.blk .row{text-align:right;border-top:1px solid #efe3cf}.rt small,.areas{color:#6b5440}.foot{color:#6b5440}.ri{background:transparent;border:1px solid #e4d5bb;border-radius:50%}
+.acts{margin:22px 26px 0}.act{border-radius:999px;border-color:#e4d5bb;background:transparent}
+.foot b{color:${t.accentDeep}}`;
+  return `
+.hero{background:${t.hero}}.cta{box-shadow:none}.call{background:${t.accent}}.wa{background:#15803d}
+.id{border-top:3px solid ${t.accent}}`;
+}
 
 export interface CardRenderInput {
   slug: string;
@@ -65,6 +110,20 @@ const hostOf = (u: string) => { try { return new URL(u).hostname.replace(/^www\.
 
 // Heebo is bundled with the web app; the card page reuses that file when it exists (no third-party font request).
 let fontCss: string | null = null;
+let serifCss: string | null = null;
+/** Frank Ruhl Libre (display serif of the WARM template), served from the web app's bundled font files. */
+function serifFace() {
+  if (serifCss !== null) return serifCss;
+  serifCss = '';
+  try {
+    const dir = path.join(path.resolve(config.webDistDir), 'assets');
+    const f = fs.readdirSync(dir).find((x) => /^frank-ruhl-libre-hebrew-wght-normal-.*\.woff2$/.test(x));
+    const l = fs.readdirSync(dir).find((x) => /^frank-ruhl-libre-latin-wght-normal-.*\.woff2$/.test(x));
+    if (f) serifCss += `@font-face{font-family:'Frank Ruhl Libre';font-style:normal;font-display:swap;font-weight:300 900;src:url(/assets/${f}) format('woff2');unicode-range:U+0307-0308,U+0590-05FF,U+200C-2010,U+20AA,U+25CC,U+FB1D-FB4F}`;
+    if (l) serifCss += `@font-face{font-family:'Frank Ruhl Libre';font-style:normal;font-display:swap;font-weight:300 900;src:url(/assets/${l}) format('woff2');unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+2000-206F,U+20AC,U+2122,U+2212,U+2215}`;
+  } catch { /* fonts are optional */ }
+  return serifCss;
+}
 function fontFace() {
   if (fontCss !== null) return fontCss;
   fontCss = '';
@@ -120,7 +179,7 @@ export function cardPage(c: CardRenderInput) {
 <meta property="og:type" content="profile"><meta property="og:title" content="${esc(title)}"><meta property="og:description" content="${esc(desc || role || 'כרטיס ביקור דיגיטלי')}"><meta property="og:url" content="${esc(url)}">
 ${c.imageUrl && !c.preview ? `<meta property="og:image" content="${esc(config.publicBaseUrl + c.imageUrl)}">` : ''}<meta name="twitter:card" content="summary">
 ${c.preview ? '<meta name="robots" content="noindex"><meta name="referrer" content="no-referrer">' : ''}<link rel="canonical" href="${esc(url)}">
-<style>${fontFace()}
+<style>${fontFace()}${c.template === 'WARM' ? serifFace() : ''}
 *{box-sizing:border-box}html,body{margin:0}
 body{font-family:'Heebo',system-ui,-apple-system,'Segoe UI',Arial,sans-serif;color:${t.ink};background:#eef0f3;-webkit-font-smoothing:antialiased;line-height:1.5}
 @media(min-width:560px){body{background:radial-gradient(1200px 600px at 50% -10%,${t.glow},transparent),#e9ecf1;padding:32px 0}}
@@ -157,8 +216,9 @@ section.blk{margin:14px 20px 0;background:#fff;border-radius:24px;padding:20px 2
 .foot{text-align:center;font-size:12px;color:#5b6b80;padding:22px 0 calc(28px + env(safe-area-inset-bottom))}.foot b{color:${t.accent}}
 .toast{position:fixed;left:50%;bottom:24px;transform:translate(-50%,20px);background:#0f172a;color:#fff;padding:10px 18px;border-radius:999px;font-size:14px;opacity:0;transition:all .2s;pointer-events:none}.toast.on{opacity:1;transform:translate(-50%,0)}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
+${templateCss(c.template in TEMPLATES ? c.template : 'CLASSIC', primary.length)}
 </style></head>
-<body><main class="wrap">${config.demoMode ? '<div class="note" role="note">סביבת הדגמה – עסק ופרטי קשר בדויים</div>' : ''}${c.preview ? '<div class="note" role="note">תצוגה מקדימה פרטית – הכרטיס עדיין אינו ציבורי</div>' : ''}
+<body class="t-${String(c.template).toLowerCase()}"><main class="wrap">${config.demoMode ? '<div class="note" role="note">סביבת הדגמה – עסק ופרטי קשר בדויים</div>' : ''}${c.preview ? '<div class="note" role="note">תצוגה מקדימה פרטית – הכרטיס עדיין אינו ציבורי</div>' : ''}
 <header class="hero"><div class="bar"><span class="mk"><span class="dot" aria-hidden="true"></span>כרטיס ביקור דיגיטלי</span><button type="button" class="ib" data-share aria-label="שיתוף הכרטיס">${svg('share', 18)}</button></div></header>
 <section class="id" aria-label="פרטי העסק">${avatar}<h1>${esc(heading)}</h1>${biz && name ? `<div class="who">${esc(name)}</div>` : ''}${role ? `<div class="role">${esc(role)}</div>` : ''}
 ${primary.length ? `<div class="ctas">${primary.join('')}</div>` : ''}${social ? `<div class="socials">${social}</div>` : ''}</section>

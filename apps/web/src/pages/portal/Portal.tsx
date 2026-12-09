@@ -1,39 +1,41 @@
 // Advertiser personal area (/me) and host portal (/host). The host sees only the restricted DTO.
 import { useState, type ReactNode } from 'react';
-import { Link, NavLink, Navigate, Outlet } from 'react-router-dom';
+import { Link, NavLink, Navigate, Outlet, useLocation } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Area, AreaChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import { api } from '../../lib/api';
 import { useAuth } from '../../lib/auth';
 import { useIsSandbox } from '../../lib/env';
 import { date, dateTime, ils, num, PAYMENT, PAYMENT_KIND, PHYSICAL } from '../../lib/format';
-import { Badge, Button, Card, Checkbox, ErrorBox, Field, IconSvg, Input, Loading, Logo, Modal, Notice, SandboxRibbon, Section, Select, Stat, StatusBadge, Table, Textarea, cx, useToast } from '../../ui/kit';
+import { Badge, Button, Card, Checkbox, ErrorBoundary, ErrorBox, Field, IconSvg, Input, Loading, Logo, Modal, Notice, SandboxRibbon, Section, Select, Stat, StatusBadge, Table, Textarea, cx, useToast } from '../../ui/kit';
 import { type CardData, type CardTemplate } from '../../ui/brand';
 import { CardEditor } from '../../ui/CardEditor';
 import { CardLinkPanel } from '../../ui/CardShare';
+import { C, ChartTip, type Series } from '../../ui/charts';
 
 type NavItem = { to: string; label: string; icon: ReactNode };
 function PortalShell({ nav, mobileNav, children, subtitle, tone = 'navy' }: { nav: NavItem[]; mobileNav?: NavItem[]; children: ReactNode; subtitle?: string; tone?: 'navy' | 'wood' }) {
   const { me, logout } = useAuth();
   const sandbox = useIsSandbox();
+  const loc = useLocation();
   return (
-    <div className="min-h-dvh bg-sand-100 pb-20 md:pb-0">
+    <div className="min-h-dvh bg-sand-100 pb-24 md:pb-0">
       {sandbox && <SandboxRibbon />}
       <a href="#main" className="sr-only focus:not-sr-only focus:absolute focus:top-2 focus:right-2 bg-white text-navy-800 px-3 py-2 rounded-lg z-50">דילוג לתוכן</a>
-      <header className={cx('text-white', tone === 'wood' ? 'bg-wood-600' : 'bg-navy-800')}>
-        <div className="max-w-5xl mx-auto px-5 py-4 flex items-center justify-between gap-4">
+      <header className={cx('text-white sticky top-0 z-30 md:static shadow-[0_1px_0_rgb(255_255_255/.06)]', tone === 'wood' ? 'bg-wood-600' : 'bg-navy-800')}>
+        <div className="max-w-5xl mx-auto px-4 sm:px-5 h-14 md:h-16 flex items-center justify-between gap-4">
           <div className="flex items-center gap-3 min-w-0"><Logo light />{subtitle && <span className="text-xs text-white/90 border-s border-white/30 ps-3 truncate">{subtitle}</span>}</div>
           <nav className="hidden md:flex gap-1" aria-label="ניווט ראשי">
-            {nav.map((n) => <NavLink key={n.to} to={n.to} end className={({ isActive }) => cx('px-3 py-2 rounded-lg text-sm', isActive ? 'bg-white/15 text-white' : 'text-white/70 hover:text-white')}>{n.label}</NavLink>)}
+            {nav.map((n) => <NavLink key={n.to} to={n.to} end className={({ isActive }) => cx('px-3 py-2 rounded-lg text-sm transition-colors', isActive ? 'bg-white/15 text-white' : 'text-white/75 hover:text-white hover:bg-white/5')}>{n.label}</NavLink>)}
           </nav>
           <div className="flex items-center gap-3 text-sm"><span className="text-white/90 hidden sm:inline">{me?.name}</span><button onClick={logout} className="text-white/90 hover:text-white underline-offset-4 hover:underline">יציאה</button></div>
         </div>
       </header>
-      <main id="main" className="max-w-5xl mx-auto px-4 sm:px-5 py-6 rise">{children}</main>
-      {(mobileNav ?? nav).length > 1 && <nav aria-label="ניווט" className="md:hidden fixed bottom-0 inset-x-0 bg-white/95 backdrop-blur border-t border-sand-200 grid z-40 pb-[env(safe-area-inset-bottom)]" style={{ gridTemplateColumns: `repeat(${(mobileNav ?? nav).length}, 1fr)` }}>
+      <main id="main" className="max-w-5xl mx-auto px-4 sm:px-5 py-5 sm:py-6 rise"><ErrorBoundary resetKey={loc.pathname}>{children}</ErrorBoundary></main>
+      {(mobileNav ?? nav).length > 1 && <nav aria-label="ניווט" className="md:hidden fixed bottom-0 inset-x-0 bg-white/95 backdrop-blur-md border-t border-sand-200 grid z-40 pb-safe" style={{ gridTemplateColumns: `repeat(${(mobileNav ?? nav).length}, 1fr)` }}>
         {(mobileNav ?? nav).map((n) => (
-          <NavLink key={n.to} to={n.to} end className={({ isActive }) => cx('flex flex-col items-center gap-0.5 py-2 text-[11px] font-medium', isActive ? 'text-teal-700' : 'text-navy-400')}>
-            <span className="size-5">{n.icon}</span>{n.label}
+          <NavLink key={n.to} to={n.to} end className={({ isActive }) => cx('flex flex-col items-center gap-1 pt-2 pb-1.5 min-h-14 text-[11px] font-medium transition-colors', isActive ? 'text-teal-700' : 'text-navy-500')}>
+            {({ isActive }) => <><span className={cx('h-7 w-12 rounded-full grid place-items-center transition-colors', isActive && 'bg-teal-600/12')}>{n.icon}</span>{n.label}</>}
           </NavLink>
         ))}
       </nav>}
@@ -284,6 +286,7 @@ export function MeStats() {
   if (q.isLoading && !q.data) return <Loading />;
   if (q.error) return <ErrorBox error={q.error} />;
   const s = q.data;
+  const meSeries: Series[] = [{ key: "scans", name: "סריקות", color: C.s1, fmt: num, kind: "line" }, ...(s.series[0]?.visits !== undefined ? [{ key: "visits", name: "כניסות", color: C.s2, fmt: num, kind: "line" as const }] : [])];
   const clicks = s.totals.clicksByChannel as Record<string, number> | undefined;
   const CH: Record<string, string> = { WHATSAPP: 'וואטסאפ', PHONE: 'חיוג', EMAIL: 'דוא״ל', WEBSITE: 'אתר', FACEBOOK: 'פייסבוק', INSTAGRAM: 'אינסטגרם', LINKEDIN: 'לינקדאין', VCARD: 'שמירת איש קשר', SHARE: 'שיתוף' };
   return (
@@ -300,17 +303,17 @@ export function MeStats() {
         <Stat label="כניסות משיתוף" value={s.totals.visitsFromShare !== undefined ? num(s.totals.visitsFromShare) : '—'} sub={s.totals.visitsFromShare === undefined ? 'במסלול פלוס' : undefined} />
       </div>
       <Card>
-        <div className="font-medium mb-3">פעילות לאורך זמן</div>
+        <div className="flex flex-wrap items-center justify-between gap-2 mb-3"><div className="font-medium">פעילות לאורך זמן</div>
+          <div className="flex gap-3 text-xs text-navy-600">{meSeries.map((x) => <span key={x.key} className="flex items-center gap-1.5"><span aria-hidden="true" className="w-3.5 h-[3px] rounded-full" style={{ background: x.color }} />{x.name}</span>)}</div></div>
         <div className="h-64 -mx-2" dir="ltr">
           <ResponsiveContainer>
             <AreaChart data={s.series} margin={{ left: 0, right: 8, top: 8 }}>
-              <defs><linearGradient id="g1" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#0f766e" stopOpacity={0.25} /><stop offset="1" stopColor="#0f766e" stopOpacity={0} /></linearGradient></defs>
-              <CartesianGrid stroke="#ebe7df" vertical={false} />
-              <XAxis dataKey="date" tick={{ fontSize: 11, fill: '#8299c0' }} tickLine={false} axisLine={false} minTickGap={20} />
-              <YAxis allowDecimals={false} tick={{ fontSize: 11, fill: '#8299c0' }} tickLine={false} axisLine={false} width={28} />
-              <Tooltip contentStyle={{ borderRadius: 12, border: '1px solid #ebe7df', direction: 'rtl' }} />
-              <Area type="monotone" dataKey="scans" name="סריקות" stroke="#0f766e" strokeWidth={2} fill="url(#g1)" />
-              {s.series[0]?.visits !== undefined && <Area type="monotone" dataKey="visits" name="כניסות" stroke="#0f2340" strokeWidth={2} fill="transparent" />}
+              <CartesianGrid stroke={C.grid} vertical={false} />
+              <XAxis dataKey="date" tick={{ fontSize: 11, fill: C.axis }} tickLine={false} axisLine={false} minTickGap={20} />
+              <YAxis allowDecimals={false} tick={{ fontSize: 11, fill: C.axis }} tickLine={false} axisLine={false} width={28} />
+              <Tooltip cursor={{ stroke: '#8299c0', strokeDasharray: '3 3' }} content={<ChartTip series={meSeries} />} />
+              <Area type="monotone" dataKey="scans" name="סריקות" stroke={C.s1} strokeWidth={2} fill={C.s1} fillOpacity={0.08} activeDot={{ r: 4.5, stroke: '#fff', strokeWidth: 2 }} />
+              {s.series[0]?.visits !== undefined && <Area type="monotone" dataKey="visits" name="כניסות" stroke={C.s2} strokeWidth={2} fill="transparent" activeDot={{ r: 4.5, stroke: '#fff', strokeWidth: 2 }} />}
             </AreaChart>
           </ResponsiveContainer>
         </div>

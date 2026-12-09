@@ -24,8 +24,9 @@ BASE=http://localhost:4000 node scripts/ui-smoke.cjs
 pnpm e2e                         # Playwright E2E + נגישות, על מסד trustmatch_e2e ופורט 4100
 bash scripts/load-qr.sh          # בדיקת עומס QR
 bash scripts/backup-restore-test.sh  # תרגיל גיבוי ושחזור
+OUT=design-screenshots/after node scripts/design-shots.cjs  # צילומי מסך ב-6 רוחבים + בדיקת גלילה אופקית
 bash scripts/preview-update.sh   # עדכון ה-Preview מ-GitHub בלי למחוק נתונים (צילום מסד קודם)
 ```
 
 ## מבנה
-ראו `docs/ARCHITECTURE.md`. שינוי סכמה: `pnpm exec prisma migrate dev --name <name>` ב-`apps/api`.
+ראו `docs/ARCHITECTURE.md`. עיצוב: `DESIGN_SYSTEM.md` (טוקנים, רכיבים, גרפים, תבניות כרטיס). שינוי סכמה: `pnpm exec prisma migrate dev --name <name>` ב-`apps/api`.

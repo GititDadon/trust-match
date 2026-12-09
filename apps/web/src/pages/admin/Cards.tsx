@@ -33,13 +33,13 @@ export function CardsList() {
         </div>
         {q.isLoading ? <Loading /> : q.error ? <ErrorBox error={q.error} retry={() => q.refetch()} /> : (
           <>
-            <Table dense rows={q.data.rows} onRow={(r: any) => nav(`/admin/cards/${r.id}`)} empty="לא נמצאו כרטיסים" cols={[
+            <Table pageSize={Infinity} dense rows={q.data.rows} onRow={(r: any) => nav(`/admin/cards/${r.id}`)} empty="לא נמצאו כרטיסים" cols={[
               { key: 'img', label: '', className: 'w-14', render: (r: any) => <div className="size-11 rounded-xl bg-sand-100 grid place-items-center overflow-hidden text-teal-700">{r.imageUrl ? <img src={r.imageUrl} alt="" className="size-full object-cover" /> : <IconSvg svg={r.iconSvg} className="size-7" />}</div> },
-              { key: 'name', label: 'עסק ומפרסם', render: (r: any) => <div className="min-w-0"><div className="font-medium truncate">{r.businessName}</div><div className="text-xs text-navy-400 truncate">{r.fullName}{r.advCode ? <> · <bdi className="num">{r.advCode}</bdi></> : null}</div></div> },
-              { key: 'category', label: 'תחום · מסלול', className: 'max-w-[130px]', render: (r: any) => <div className="leading-5"><div>{r.category}</div><div className="text-xs text-navy-400">{r.planName ?? 'ללא מסלול'}</div></div> },
-              { key: 'status', label: 'סטטוס', render: (r: any) => <Badge tone={r.isPublic ? 'green' : r.status === 'INACTIVE' ? 'red' : 'amber'}>{r.statusLabel}</Badge> },
-              { key: 'dates', label: 'נוצר · עודכן', render: (r: any) => <div className="text-xs num text-navy-500">{date(r.createdAt)}<br />{date(r.updatedAt)}</div> },
-              { key: 'visits', label: 'כניסות 30 יום', render: (r: any) => <div className="text-xs whitespace-nowrap leading-5"><span className="num">{num(r.visitsPlaque30)}</span> מגלופה<br /><span className="num">{num(r.visitsShare30)}</span> משיתוף</div> },
+              { key: 'name', label: 'עסק ומפרסם', sort: (r: any) => r.businessName, render: (r: any) => <div className="min-w-0"><div className="font-medium truncate">{r.businessName}</div><div className="text-xs text-navy-400 truncate">{r.fullName}{r.advCode ? <> · <bdi className="num">{r.advCode}</bdi></> : null}</div></div> },
+              { key: 'category', label: 'תחום · מסלול', sort: (r: any) => r.category, className: 'max-w-[130px]', render: (r: any) => <div className="leading-5"><div>{r.category}</div><div className="text-xs text-navy-400">{r.planName ?? 'ללא מסלול'}</div></div> },
+              { key: 'status', label: 'סטטוס', sort: (r: any) => r.statusLabel, render: (r: any) => <Badge dot tone={r.isPublic ? 'green' : r.status === 'INACTIVE' ? 'red' : 'amber'}>{r.statusLabel}</Badge> },
+              { key: 'dates', label: 'נוצר · עודכן', sort: (r: any) => r.createdAt, render: (r: any) => <div className="text-xs num text-navy-500">{date(r.createdAt)}<br />{date(r.updatedAt)}</div> },
+              { key: 'visits', label: 'כניסות 30 יום', sort: (r: any) => (r.visitsPlaque30 ?? 0) + (r.visitsShare30 ?? 0), render: (r: any) => <div className="text-xs whitespace-nowrap leading-5"><span className="num">{num(r.visitsPlaque30)}</span> מגלופה<br /><span className="num">{num(r.visitsShare30)}</span> משיתוף</div> },
               { key: 'link', label: 'קישור', render: (r: any) => <div className="flex items-center gap-2" onClick={(e) => e.stopPropagation()}>
                 <a className="text-teal-700 underline ltr text-xs truncate block max-w-[120px]" href={r.isPublic ? r.url : `/c/${r.slug}?preview=1`} target="_blank" rel="noopener">/c/{r.slug}</a>
                 <button type="button" className="text-xs text-navy-500 hover:text-navy-800 underline" onClick={async () => (await copyText(r.url)) ? toast.ok('הקישור הועתק') : toast.err('לא ניתן להעתיק')} aria-label={`העתקה של הקישור לכרטיס ${r.businessName}`}>העתקה</button>
