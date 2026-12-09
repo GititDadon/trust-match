@@ -18,7 +18,7 @@ SEED_DEMO=true pnpm exec tsx prisma/seed.ts >/dev/null
 export NODE_ENV=development DEMO_MODE=true SANDBOX_INBOX=true RUN_JOBS=false PORT PUBLIC_BASE_URL="http://localhost:${PORT}"
 pnpm exec tsx src/server.ts > /tmp/trustmatch-e2e.log 2>&1 &
 SERVER=$!
-trap 'kill $SERVER 2>/dev/null || true' EXIT
+trap 'kill $SERVER 2>/dev/null || true; fuser -k ${PORT}/tcp >/dev/null 2>&1 || true' EXIT
 for i in $(seq 1 40); do curl -sf "localhost:${PORT}/healthz" >/dev/null && break; sleep 1; done
 
 cd "$ROOT"
