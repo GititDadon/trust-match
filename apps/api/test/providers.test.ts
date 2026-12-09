@@ -141,3 +141,39 @@ describe('provider registry safety', () => {
     expect(() => registerAdapter('ai', { name: 'bad', live: false, requiredEnv: ['X'], description: '' })).toThrow();
   });
 });
+
+// Review finding 9: each capability is installed from its own selection and can be replaced on its own.
+describe('each provider can be replaced independently', () => {
+  it('a different SMS vendor and documents vendor take effect alone; WhatsApp, e-mail and payments stay as they were', async () => {
+    const { initProviders } = await import('../src/providers/registry.js');
+    const { messaging } = await import('../src/providers/messaging.js');
+    const { documents, issueDocument } = await import('../src/providers/documents.js');
+    const { payments } = await import('../src/providers/payments.js');
+    const { prisma } = await import('../src/db.js');
+    const sent: string[] = [];
+    const issued: string[] = [];
+    registerAdapter('sms', { name: 'test-sms', live: false, requiredEnv: [], description: 'test', create: () => ({ name: 'test-sms', isSandbox: true, send: async (ch: string, to: string) => { sent.push(`${ch}:${to}`); return { ok: true, providerRef: 'x' }; } }) });
+    registerAdapter('documents', { name: 'test-docs', live: false, requiredEnv: [], description: 'test', create: () => ({ name: 'test-docs', isSandbox: true, issue: async (_db: unknown, p: { kind: string }) => { issued.push(p.kind); return { id: 'doc', number: 'TEST-1' }; } }) });
+    const prev = { SMS_PROVIDER: process.env.SMS_PROVIDER, DOCUMENTS_PROVIDER: process.env.DOCUMENTS_PROVIDER };
+    process.env.SMS_PROVIDER = 'test-sms';
+    process.env.DOCUMENTS_PROVIDER = 'test-docs';
+    try {
+      initProviders();
+      expect(messaging('SMS').name).toBe('test-sms');
+      expect(messaging('WHATSAPP').name).toBe('sandbox');
+      expect(messaging('EMAIL').name).toBe('sandbox');
+      expect(documents().name).toBe('test-docs');
+      expect(payments().name).toBe('sandbox');
+      await messaging('SMS').send('SMS', '+972500000000', 'hi');
+      expect(sent).toEqual(['SMS:+972500000000']);
+      expect(await issueDocument(prisma, { kind: 'RECEIPT', amount: 100, customerName: 'x', description: 'x' })).toEqual({ id: 'doc', number: 'TEST-1' });
+      expect(issued).toEqual(['RECEIPT']);
+    } finally {
+      process.env.SMS_PROVIDER = prev.SMS_PROVIDER ?? 'sandbox';
+      process.env.DOCUMENTS_PROVIDER = prev.DOCUMENTS_PROVIDER ?? 'sandbox';
+      initProviders();
+    }
+    expect(messaging('SMS').name).toBe('sandbox');
+    expect(documents().name).toBe('sandbox');
+  });
+});

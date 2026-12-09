@@ -47,8 +47,8 @@ export async function notify(
     recipientId: to.id ?? null,
     toAddress: address ?? '—',
     body,
-    provider: messaging().name,
-    isSandbox: messaging().isSandbox,
+    provider: messaging(channel as never).name,
+    isSandbox: messaging(channel as never).isSandbox,
     dedupeKey: opts.dedupeKey,
     sentById: opts.sentById,
   };
@@ -70,11 +70,12 @@ export async function notify(
 async function attemptSend(id: string, attempt: number): Promise<boolean> {
   const n = await prisma.notification.findUnique({ where: { id } });
   if (!n || ['SENT', 'DELIVERED', 'READ'].includes(n.status)) return true;
-  const r = await messaging().send(n.channel as never, n.toAddress, n.body, n.templateKey);
+  const mp = messaging(n.channel as never);
+  const r = await mp.send(n.channel as never, n.toAddress, n.body, n.templateKey);
   if (r.ok) {
     await prisma.notification.update({
       where: { id },
-      data: { status: messaging().isSandbox ? 'DELIVERED' : 'SENT', providerRef: r.providerRef, attempts: { increment: 1 }, error: null },
+      data: { provider: mp.name, status: mp.isSandbox ? 'DELIVERED' : 'SENT', providerRef: r.providerRef, attempts: { increment: 1 }, error: null },
     });
     return true;
   }

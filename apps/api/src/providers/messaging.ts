@@ -29,6 +29,11 @@ export class SandboxMessaging implements MessagingProvider {
   }
 }
 
-let provider: MessagingProvider = new SandboxMessaging();
-export const messaging = () => provider;
-export const setMessagingProvider = (p: MessagingProvider) => (provider = p);
+export type Channel = 'WHATSAPP' | 'SMS' | 'EMAIL';
+/** Each channel has its own provider, so WhatsApp, SMS and e-mail vendors can be chosen and replaced independently. */
+const providers: Record<Channel, MessagingProvider> = { WHATSAPP: new SandboxMessaging(), SMS: new SandboxMessaging(), EMAIL: new SandboxMessaging() };
+export const messaging = (channel: Channel = 'WHATSAPP') => providers[channel];
+/** Sets the provider of one channel, or of all channels when none is given. */
+export const setMessagingProvider = (p: MessagingProvider, channel?: Channel) => {
+  for (const c of channel ? [channel] : (Object.keys(providers) as Channel[])) providers[c] = p;
+};

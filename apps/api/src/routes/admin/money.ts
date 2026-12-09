@@ -217,5 +217,6 @@ adminMoney.post('/messages/bulk', requirePerm('messages.bulk'), ah(async (req, r
   res.json({ recipients: ids.length, queued: ids.length });
 }));
 adminMoney.get('/messages/provider', requirePerm('messages.read'), ah(async (_req, res) => {
-  res.json({ provider: messaging().name, sandbox: messaging().isSandbox });
+  const ch = (['WHATSAPP', 'SMS', 'EMAIL'] as const).map((c) => ({ channel: c, provider: messaging(c).name, sandbox: messaging(c).isSandbox }));
+  res.json({ provider: messaging().name, sandbox: ch.every((c) => c.sandbox), channels: ch });
 }));

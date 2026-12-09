@@ -7,10 +7,21 @@ import { getSetting } from '../lib/settings.js';
 
 const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
 
-export async function issueDocument(
-  db: Db,
-  p: { kind: 'INVOICE_RECEIPT' | 'RECEIPT' | 'CREDIT_NOTE'; paymentId?: string; refundId?: string; amount: number; customerName: string; businessName?: string; description: string },
-) {
+export type DocumentInput = { kind: 'INVOICE_RECEIPT' | 'RECEIPT' | 'CREDIT_NOTE'; paymentId?: string; refundId?: string; amount: number; customerName: string; businessName?: string; description: string };
+/** Accounting-documents vendor adapter (open decision #15). A real vendor issues the legal document and returns its
+ *  number; the stored AccountingDocument row is the same for every vendor. */
+export interface DocumentsProvider {
+  name: string;
+  isSandbox: boolean;
+  issue(db: Db, p: DocumentInput): Promise<{ id: string; number: string }>;
+}
+let docs: DocumentsProvider;
+export const documents = () => docs;
+export const setDocumentsProvider = (p: DocumentsProvider) => (docs = p);
+/** The one entry point billing uses; it never knows which vendor is behind it. */
+export const issueDocument = (db: Db, p: DocumentInput) => docs.issue(db, p);
+
+async function sandboxIssue(db: Db, p: DocumentInput) {
   const vatMode = (await getSetting('billing.vatMode')) as string;
   const count = await db.accountingDocument.count();
   const prefix = { INVOICE_RECEIPT: 'INV', RECEIPT: 'RCP', CREDIT_NOTE: 'CRN' }[p.kind];
@@ -29,3 +40,10 @@ export async function issueDocument(
     data: { kind: p.kind, number, paymentId: p.paymentId, refundId: p.refundId, amount: p.amount, provider: 'sandbox', html, isSandbox: true, sentAt: new Date(), sendCount: 1 },
   });
 }
+
+export class SandboxDocuments implements DocumentsProvider {
+  name = 'sandbox';
+  isSandbox = true;
+  issue(db: Db, p: DocumentInput) { return sandboxIssue(db, p); }
+}
+docs = new SandboxDocuments();

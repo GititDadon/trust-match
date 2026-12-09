@@ -10,6 +10,7 @@ import { config } from '../config.js';
 import { logger } from '../lib/logger.js';
 import { SandboxPayments, setPaymentProvider, type PaymentProvider } from './payments.js';
 import { SandboxMessaging, setMessagingProvider, type MessagingProvider } from './messaging.js';
+import { SandboxDocuments, setDocumentsProvider, type DocumentsProvider } from './documents.js';
 import { LocalAiProvider, setAiProvider, type AiProvider } from '../ai/provider.js';
 
 export type ProviderKind = 'payments' | 'documents' | 'whatsapp' | 'sms' | 'email' | 'ai';
@@ -43,7 +44,7 @@ export function registerAdapter(kind: ProviderKind, def: AdapterDef) {
 
 // Built-in sandbox/local adapters.
 registerAdapter('payments', { name: 'sandbox', live: false, requiredEnv: [], description: 'עמוד תשלום מדומה עם כרטיסי בדיקה. אין חיוב אמיתי', create: () => new SandboxPayments() });
-registerAdapter('documents', { name: 'sandbox', live: false, requiredEnv: [], description: 'מסמכי בדיקה SBX-… שאינם מסמכי מס' });
+registerAdapter('documents', { name: 'sandbox', live: false, requiredEnv: [], description: 'מסמכי בדיקה SBX-… שאינם מסמכי מס', create: () => new SandboxDocuments() });
 registerAdapter('whatsapp', { name: 'sandbox', live: false, requiredEnv: [], description: 'הודעות נשמרות בתיבת הבדיקה ואינן נשלחות', create: () => new SandboxMessaging() });
 registerAdapter('sms', { name: 'sandbox', live: false, requiredEnv: [], description: 'הודעות נשמרות בתיבת הבדיקה ואינן נשלחות', create: () => new SandboxMessaging() });
 registerAdapter('email', { name: 'sandbox', live: false, requiredEnv: [], description: 'הודעות נשמרות בתיבת הבדיקה ואינן נשלחות', create: () => new SandboxMessaging() });
@@ -93,8 +94,12 @@ export function initProviders() {
   const bad = status.filter((s) => !s.ready);
   if (bad.length) throw new Error(`Provider configuration refused:\n${bad.map((s) => `  ${s.kind}: ${s.problems.join('; ')}`).join('\n')}`);
   const make = <T>(kind: ProviderKind) => adapters[kind].get(selectedName(kind))?.create?.() as T | undefined;
+  // Every capability is installed from its own selection, so each vendor can be replaced on its own.
   const p = make<PaymentProvider>('payments'); if (p) setPaymentProvider(p);
-  const m = make<MessagingProvider>('whatsapp'); if (m) setMessagingProvider(m);
+  const d = make<DocumentsProvider>('documents'); if (d) setDocumentsProvider(d);
+  const w = make<MessagingProvider>('whatsapp'); if (w) setMessagingProvider(w, 'WHATSAPP');
+  const sm = make<MessagingProvider>('sms'); if (sm) setMessagingProvider(sm, 'SMS');
+  const em = make<MessagingProvider>('email'); if (em) setMessagingProvider(em, 'EMAIL');
   const a = make<AiProvider>('ai'); if (a) setAiProvider(a);
   const sandbox = status.filter((s) => s.mode === 'SANDBOX').map((s) => s.kind);
   if (config.isProd && sandbox.length) logger.warn({ sandbox }, 'Production is running with sandbox providers: no real charges, documents or messages');
