@@ -5,7 +5,7 @@ import { logger } from './lib/logger.js';
 import { startRouteListener, stopRouteListener } from './domain/routing.js';
 import { startWorker, stopWorker } from './jobs/queue.js';
 import { startScheduler, stopScheduler } from './jobs/automations.js';
-import { flushEvents } from './domain/events.js';
+import { flushEvents, recoverSpooledEvents } from './domain/events.js';
 import { initProviders } from './providers/registry.js';
 
 // Refuse to start with an unknown, unapproved or incomplete external provider configuration.
@@ -20,6 +20,7 @@ const app = createApp();
 const server = app.listen(config.port, () => {
   logger.info({ port: config.port, url: config.publicBaseUrl }, `${config.brandName} API listening`);
 });
+void recoverSpooledEvents(); // events spooled to disk during an earlier database outage
 await startRouteListener().catch((e) => logger.warn(e, 'route listener unavailable; using TTL cache only'));
 if (config.runJobs) {
   startWorker();

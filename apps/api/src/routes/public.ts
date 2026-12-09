@@ -156,7 +156,7 @@ publicRouter.get('/files/:id', ah(async (req, res) => {
 publicRouter.post('/webhooks/payments/:provider', express.text({ type: '*/*', limit: '256kb' }), ah(async (req, res) => {
   if (req.params.provider !== payments().name) throw notFound();
   const r = await handlePaymentWebhook(String(req.body), req.headers['x-signature'] as string | undefined);
-  res.status('rejected' in r ? 400 : 200).json(r);
+  res.status('rejected' in r ? 400 : 'deferred' in r ? 202 : 200).json(r);
 }));
 
 // ───── Sandbox hosted payment page API (simulates the provider's hosted fields) ─────

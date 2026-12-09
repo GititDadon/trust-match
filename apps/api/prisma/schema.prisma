@@ -858,8 +858,11 @@ model WebhookEvent {
   signatureValid Boolean
   processedAt    DateTime?
   error          String?
+  attempts       Int       @default(0)
+  lastAttemptAt  DateTime?
   receivedAt     DateTime  @default(now())
   @@unique([provider, eventId])
+  @@index([processedAt, receivedAt])
 }
 
 // ───────────────────────────── Commissions & payouts ─────────────────────────────

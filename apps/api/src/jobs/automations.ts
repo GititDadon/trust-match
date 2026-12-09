@@ -7,7 +7,7 @@ import { prisma } from '../db.js';
 import { enqueue, registerJob } from './queue.js';
 import { logger } from '../lib/logger.js';
 import { getSetting } from '../lib/settings.js';
-import { reconcilePayment, runDunningRetries, runMonthlyBilling } from '../domain/billing.js';
+import { reconcilePayment, reprocessWebhooks, runDunningRetries, runMonthlyBilling } from '../domain/billing.js';
 import { preparePayouts, prevMonth } from '../domain/payouts.js';
 import { remindAbandonedDrafts, remindHostApprovals } from '../domain/registration.js';
 import { sendInstallerLists } from '../domain/installations.js';
@@ -29,6 +29,7 @@ interface Automation {
 }
 
 const daily = (hour: number) => (now: dayjs.Dayjs) => (now.hour() >= hour ? now.format('YYYY-MM-DD') : null);
+const everyMinutes = (m: number) => (now: dayjs.Dayjs) => `${now.format('YYYY-MM-DDTHH')}:${Math.floor(now.minute() / m)}`;
 
 export const AUTOMATIONS: Automation[] = [
   { key: 'billing.monthly', due: daily(6), run: () => runMonthlyBilling(new Date()) },
@@ -43,6 +44,7 @@ export const AUTOMATIONS: Automation[] = [
     },
   },
   { key: 'billing.reconcile', due: daily(5), run: () => dailyReconciliation() },
+  { key: 'billing.webhooksRetry', due: everyMinutes(5), run: () => reprocessWebhooks() },
   { key: 'reminders.drafts', due: daily(11), run: () => remindAbandonedDrafts() },
   { key: 'reminders.hostApprovals', due: daily(10), run: () => remindHostApprovals() },
   { key: 'installations.lists', due: daily(16), run: () => sendInstallerLists(new Date()) },

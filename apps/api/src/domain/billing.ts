@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 // Billing: join fee, monthly charging on 1st/15th, dunning, webhooks, refunds & commission reversals (spec p.58–60, p.73).
 // Invariants: idempotency key per (subscription, kind, period); payment state only from the provider (sync server-to-server
 // response, verified webhook or status query) — never from the frontend; one BASE commission per payment.
@@ -58,7 +59,7 @@ export async function chargePayment(paymentId: string, opts: { token?: string } 
     await enqueue('payment.reconcile', { paymentId: p.id, key: providerKey }, { runAt: new Date(Date.now() + 5_000), dedupeKey: `reconcile-${p.id}-${p.attempts}` });
     return prisma.payment.findUniqueOrThrow({ where: { id: p.id } });
   }
-  await applyChargeOutcome(p.id, r.status === 'SUCCEEDED' ? { ok: true, ref: r.ref } : { ok: false, ref: r.ref, reason: r.reason }, SYSTEM);
+  await applyChargeOutcome(p.id, r.status === 'SUCCEEDED' ? { ok: true, ref: r.ref } : { ok: false, ref: r.ref, reason: r.reason }, SYSTEM, { attempt: attemptOf(providerKey) });
   // provider also notifies by signed webhook (sandbox: delivered by the job queue)
   await enqueue('sandbox.webhook', { type: r.status === 'SUCCEEDED' ? 'charge.succeeded' : 'charge.failed', key: providerKey, paymentId: p.id, ref: r.ref ?? null, reason: r.status === 'DECLINED' ? r.reason : null });
   return prisma.payment.findUniqueOrThrow({ where: { id: p.id } });
@@ -70,7 +71,7 @@ export async function reconcilePayment(paymentId: string): Promise<'SUCCEEDED' |
   for (const k of keys.reverse()) {
     const c = await payments().getCharge(k);
     if (c.status !== 'NOT_FOUND') {
-      await applyChargeOutcome(p.id, c.status === 'SUCCEEDED' ? { ok: true, ref: c.ref! } : { ok: false, ref: c.ref, reason: c.reason ?? 'declined' }, SYSTEM);
+      await applyChargeOutcome(p.id, c.status === 'SUCCEEDED' ? { ok: true, ref: c.ref! } : { ok: false, ref: c.ref, reason: c.reason ?? 'declined' }, SYSTEM, { attempt: attemptOf(k) });
       return c.status;
     }
   }
@@ -79,11 +80,17 @@ export async function reconcilePayment(paymentId: string): Promise<'SUCCEEDED' |
 }
 
 /** Single idempotent place where a provider-confirmed outcome changes our state. */
-export async function applyChargeOutcome(paymentId: string, outcome: { ok: true; ref: string } | { ok: false; ref?: string; reason: string }, actor: Actor) {
+export async function applyChargeOutcome(paymentId: string, outcome: { ok: true; ref: string } | { ok: false; ref?: string; reason: string }, actor: Actor, opts: { attempt?: number } = {}) {
   const after = await prisma.$transaction(async (tx) => {
     await tx.$executeRawUnsafe(`SELECT 1 FROM "Payment" WHERE id=$1 FOR UPDATE`, paymentId);
     const p = await tx.payment.findUniqueOrThrow({ where: { id: paymentId }, include: { subscription: { include: { plan: true } }, advertiser: true } });
     if (['SUCCEEDED', 'REFUNDED', 'PARTIALLY_REFUNDED'].includes(p.status)) return { p, changed: false };
+    // A failure is applied once per provider attempt: a repeated or late (out-of-order) decline for an attempt that was
+    // already counted is ignored, so the direct result + its webhook never count twice. Successes always apply (money moved).
+    if (!outcome.ok) {
+      if (opts.attempt !== undefined && p.attempts > opts.attempt) return { p, changed: false };
+      if (outcome.ref && (await tx.paymentAttempt.findFirst({ where: { paymentId: p.id, providerRef: outcome.ref, result: 'DECLINED' } }))) return { p, changed: false };
+    }
     if (outcome.ok) {
       const u = await tx.payment.update({ where: { id: p.id }, data: { status: 'SUCCEEDED', providerRef: outcome.ref, settledAt: new Date(), attempts: { increment: 1 }, failureReason: null, nextRetryAt: null } });
       await tx.paymentAttempt.create({ data: { paymentId: p.id, result: 'SUCCEEDED', providerRef: outcome.ref } });
@@ -151,28 +158,74 @@ export function paymentUpdateLink(subscriptionId: string) {
   return `${config.publicBaseUrl}/pay/update/${signPayload({ s: subscriptionId }, 7 * 86400)}`;
 }
 
-/** Webhook entry point: verify signature, store event_id once, process once. */
+type WebhookEvt = { id: string; type: string; data: { key: string; paymentId?: string; ref?: string | null; reason?: string | null } };
+/** Attempt number encoded in a provider idempotency key: "<key>" = attempt 0, "<key>:rN" = attempt N. */
+const attemptOf = (key: string) => Number(/:r(\d+)$/.exec(key)?.[1] ?? 0);
+
+/**
+ * Webhook entry point – crash-safe and idempotent:
+ *  • the signature is checked and the JSON parsed BEFORE anything is stored under the event id, so a forged or broken
+ *    delivery is logged under its own random id and can never block the genuine event with the same id;
+ *  • the event row is a record, not a lock: a delivery whose earlier processing failed or crashed is processed again
+ *    (only a row with processedAt counts as a duplicate);
+ *  • the effect itself (applyChargeOutcome) is idempotent under a payment row lock and ignores stale / out-of-order
+ *    outcomes, so concurrent or repeated deliveries cannot double-apply;
+ *  • an event for a payment we have not stored yet is kept and re-processed by the scheduler (reprocessWebhooks).
+ */
 export async function handlePaymentWebhook(rawBody: string, signature: string | undefined) {
+  const provider = payments().name;
   const valid = payments().verifyWebhook(rawBody, signature);
-  const evt = JSON.parse(rawBody) as { id: string; type: string; data: { key: string; paymentId?: string; ref?: string; reason?: string } };
-  let row;
+  let evt: WebhookEvt | null = null;
+  try { evt = JSON.parse(rawBody) as WebhookEvt; } catch { evt = null; }
+  const wellFormed = !!evt && typeof evt.id === 'string' && evt.id.length > 0 && evt.id.length <= 200 && typeof evt.type === 'string' && typeof evt.data?.key === 'string';
+  if (!valid || !wellFormed) {
+    await prisma.webhookEvent.create({
+      data: { provider, eventId: `rejected:${randomUUID()}`, type: String(evt?.type ?? 'unknown').slice(0, 80), payload: { claimedId: typeof evt?.id === 'string' ? evt.id.slice(0, 200) : null, body: rawBody.slice(0, 2000) } as never, signatureValid: valid, error: valid ? 'malformed event' : 'invalid signature', processedAt: new Date() },
+    });
+    return { rejected: true as const };
+  }
+  const row = await prisma.webhookEvent.upsert({
+    where: { provider_eventId: { provider, eventId: evt!.id } },
+    create: { provider, eventId: evt!.id, type: evt!.type, payload: evt as never, signatureValid: true },
+    update: {},
+  });
+  if (row.processedAt) return { duplicate: true as const };
+  return processWebhookRow(row.id);
+}
+
+export async function processWebhookRow(id: string): Promise<{ processed: true } | { duplicate: true } | { deferred: true }> {
+  const row = await prisma.webhookEvent.findUniqueOrThrow({ where: { id } });
+  if (row.processedAt) return { duplicate: true };
+  await prisma.webhookEvent.update({ where: { id }, data: { attempts: { increment: 1 }, lastAttemptAt: new Date() } });
   try {
-    row = await prisma.webhookEvent.create({ data: { provider: payments().name, eventId: evt.id, type: evt.type, payload: evt as never, signatureValid: valid } });
-  } catch (e: any) {
-    if (e?.code === 'P2002') return { duplicate: true };
-    throw e;
+    const evt = row.payload as unknown as WebhookEvt;
+    const p = await prisma.payment.findUnique({ where: { idempotencyKey: evt.data.key.replace(/:r\d+$/, '') } });
+    if (evt.type === 'charge.succeeded' || evt.type === 'charge.failed') {
+      if (!p) {
+        await prisma.webhookEvent.update({ where: { id }, data: { error: 'payment not found yet – will retry' } });
+        return { deferred: true };
+      }
+      await applyChargeOutcome(p.id, evt.type === 'charge.succeeded' ? { ok: true, ref: evt.data.ref ?? '' } : { ok: false, ref: evt.data.ref ?? undefined, reason: evt.data.reason ?? 'declined' }, { type: 'SYSTEM', label: 'webhook' }, { attempt: attemptOf(evt.data.key) });
+    }
+    await prisma.webhookEvent.updateMany({ where: { id, processedAt: null }, data: { processedAt: new Date(), error: evt.type.startsWith('charge.') ? null : `ignored type ${evt.type}` } });
+    return { processed: true };
+  } catch (e) {
+    await prisma.webhookEvent.update({ where: { id }, data: { error: String((e as Error)?.message ?? e).slice(0, 500) } }).catch(() => undefined);
+    throw e; // the provider gets a 5xx and retries; the scheduler also retries
   }
-  if (!valid) {
-    await prisma.webhookEvent.update({ where: { id: row.id }, data: { error: 'invalid signature' } });
-    return { rejected: true };
+}
+
+/** Scheduler: re-process stored, valid events that were not completed (crash, DB error, payment not yet stored). */
+export async function reprocessWebhooks(maxAttempts = 12) {
+  const rows = await prisma.webhookEvent.findMany({ where: { processedAt: null, signatureValid: true, attempts: { lt: maxAttempts }, receivedAt: { lt: new Date(Date.now() - 30_000) } }, orderBy: { receivedAt: 'asc' }, take: 200, select: { id: true } });
+  let done = 0;
+  for (const r of rows) {
+    const out = await processWebhookRow(r.id).catch(() => null);
+    if (out && 'processed' in out) done++;
   }
-  const key = evt.data.key.replace(/:r\d+$/, '');
-  const p = await prisma.payment.findUnique({ where: { idempotencyKey: key } });
-  if (p && (evt.type === 'charge.succeeded' || evt.type === 'charge.failed')) {
-    await applyChargeOutcome(p.id, evt.type === 'charge.succeeded' ? { ok: true, ref: evt.data.ref! } : { ok: false, ref: evt.data.ref, reason: evt.data.reason ?? 'declined' }, { type: 'SYSTEM', label: 'webhook' });
-  }
-  await prisma.webhookEvent.update({ where: { id: row.id }, data: { processedAt: new Date() } });
-  return { processed: true };
+  const stuck = await prisma.webhookEvent.count({ where: { processedAt: null, signatureValid: true, attempts: { gte: maxAttempts } } });
+  if (stuck) await raiseAlert({ type: 'BILLING_FAILURE', severity: 'WARNING', title: `${stuck} אירועי סליקה לא עובדו אחרי ${maxAttempts} ניסיונות`, dedupeKey: `webhooks-stuck-${new Date().toISOString().slice(0, 10)}` });
+  return { retried: rows.length, done, stuck };
 }
 
 registerJob('sandbox.webhook', async (d: { type: string; key: string; ref: string | null; reason: string | null }) => {
@@ -245,12 +298,17 @@ export async function oneTimeCharge(subscriptionId: string, amount: number, desc
 
 // ───────── refunds / credits (human approval) ─────────
 export async function requestRefund(paymentId: string, amount: number, reason: string, kind: 'REFUND' | 'CREDIT', actor: Actor) {
-  const p = await prisma.payment.findUnique({ where: { id: paymentId } });
-  if (!p) throw notFound();
-  if (!['SUCCEEDED', 'PARTIALLY_REFUNDED'].includes(p.status)) throw conflict('ניתן להחזיר רק חיוב שנגבה');
-  const pending = await prisma.refund.aggregate({ _sum: { amount: true }, where: { paymentId, status: { in: ['PENDING_APPROVAL', 'APPROVED'] } } });
-  if (amount <= 0 || amount + p.refundedAmount + (pending._sum.amount ?? 0) > p.amount) throw badRequest('סכום ההחזר חורג מהסכום שנגבה');
-  const r = await prisma.refund.create({ data: { paymentId, amount, reason, kind, requestedById: actor.id } });
+  if (!Number.isInteger(amount) || amount <= 0) throw badRequest('סכום לא תקין');
+  // Serialized per payment: two simultaneous requests can never together exceed what was collected.
+  const r = await prisma.$transaction(async (tx) => {
+    await tx.$executeRawUnsafe(`SELECT 1 FROM "Payment" WHERE id=$1 FOR UPDATE`, paymentId);
+    const p = await tx.payment.findUnique({ where: { id: paymentId } });
+    if (!p) throw notFound();
+    if (!['SUCCEEDED', 'PARTIALLY_REFUNDED'].includes(p.status)) throw conflict('ניתן להחזיר רק חיוב שנגבה');
+    const pending = await tx.refund.aggregate({ _sum: { amount: true }, where: { paymentId, status: { in: ['PENDING_APPROVAL', 'APPROVED'] } } });
+    if (amount + p.refundedAmount + (pending._sum.amount ?? 0) > p.amount) throw badRequest('סכום ההחזר חורג מהסכום שנגבה');
+    return tx.refund.create({ data: { paymentId, amount, reason, kind, requestedById: actor.id } });
+  });
   const required = (await getSetting('billing.refundApprovals')) as number;
   await requestApproval(prisma, { type: 'REFUND', title: `${kind === 'REFUND' ? 'החזר כספי' : 'זיכוי'} ₪${amount / 100}`, entityType: 'Refund', entityId: r.id, payload: { refundId: r.id }, requiredApprovals: required, requestedById: actor.id });
   await audit(prisma, actor, 'Refund', r.id, 'refund.requested', { after: { amount, reason, kind } });
@@ -258,8 +316,12 @@ export async function requestRefund(paymentId: string, amount: number, reason: s
 }
 
 registerApprovalExecutor('REFUND', async (tx, payload: { refundId: string }, actor) => {
+  const r0 = await tx.refund.findUniqueOrThrow({ where: { id: payload.refundId } });
+  await tx.$executeRawUnsafe(`SELECT 1 FROM "Payment" WHERE id=$1 FOR UPDATE`, r0.paymentId); // concurrent approvals see each other's totals
+  await tx.$executeRawUnsafe(`SELECT 1 FROM "Refund" WHERE id=$1 FOR UPDATE`, r0.id);
   const r = await tx.refund.findUniqueOrThrow({ where: { id: payload.refundId }, include: { payment: { include: { advertiser: true, commissions: true } } } });
   if (r.status !== 'PENDING_APPROVAL') throw conflict('ההחזר כבר טופל');
+  if (r.payment.refundedAmount + r.amount > r.payment.amount) throw conflict('סכום ההחזר חורג מהסכום שנגבה');
   let providerRef: string | undefined;
   if (r.kind === 'REFUND') {
     const res = await payments().refund({ ref: r.payment.providerRef!, amount: r.amount, idempotencyKey: `refund:${r.id}` });
