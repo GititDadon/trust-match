@@ -9,3 +9,14 @@ playwright-report
 test-results
 *.log
 apps/api/storage-test/
+.pnpm-store/
+*.tsbuildinfo
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/*
+!.vscode/extensions.json
+backups/
+load-results/
+e2e-results/
+/tmp/
