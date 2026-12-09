@@ -121,7 +121,7 @@ export function CardPreview({ data, template, icon, imageUrl, hostName, compact,
   return (
     <div className={cx('rounded-[30px] shadow-lift overflow-hidden ring-1 ring-ink-900/5 mx-auto text-ink-900 relative', compact ? 'max-w-[320px]' : 'max-w-sm', warm && 'text-[#2b1a0e]')} style={{ background: t.page }} aria-label="תצוגה מקדימה של כרטיס הביקור">
       <div className={cx('px-5 pt-4 text-white relative', bold ? 'pb-2' : warm ? 'pb-14' : 'pb-16')} style={{ background: warm ? WOOD : t.hero }}>
-        <div className="flex items-center justify-between text-[11px] opacity-90"><span className="flex items-center gap-1.5"><span className={cx('size-2 rotate-45 rounded-[2px]', warm ? 'bg-gold-400' : 'bg-gold-400')} />כרטיס ביקור דיגיטלי</span>{hostName && <span className="truncate max-w-[55%]">הומלץ ב{hostName}</span>}</div>
+        <div className="flex items-center justify-between text-[11px] opacity-90"><span className="flex items-center gap-1.5"><span className={cx('size-2 rotate-45 rounded-[2px]', warm ? 'bg-gold-400' : 'bg-brand-300')} />כרטיס ביקור דיגיטלי</span>{hostName && <span className="truncate max-w-[55%]">הומלץ ב{hostName}</span>}</div>
       </div>
       {bold ? (
         <div className="px-5 pb-5 pt-2 text-white flex items-center gap-3.5" style={{ background: t.hero }}>

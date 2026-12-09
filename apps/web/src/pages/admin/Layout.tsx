@@ -153,7 +153,7 @@ function CommandPalette({ items, onClose, onLogout }: { items: typeof NAV; onClo
               else if (e.key === 'Enter') { e.preventDefault(); go(rows[hi]); }
               else if (e.key === 'Escape') { e.preventDefault(); onClose(); }
             }}
-            placeholder="חפשו מפרסם, מארח, טלפון, קוד גלופה או מסך…" className="flex-1 h-full bg-transparent outline-none focus-visible:outline-none text-[15px] placeholder:text-ink-400" />
+            placeholder="חפשו מפרסם, מארח, טלפון, קוד גלופה או מסך…" className="no-ring flex-1 h-full bg-transparent outline-none focus-visible:outline-none text-[15px] placeholder:text-ink-400" />
           {r.isFetching && <span className="size-4 rounded-full border-2 border-brand-200 border-t-brand-600 animate-spin" aria-label="מחפש" />}
           <kbd className="h-6 px-1.5 rounded-md border border-paper-200 text-[11px] text-ink-400 grid place-items-center font-sans" aria-hidden="true">Esc</kbd>
         </div>
