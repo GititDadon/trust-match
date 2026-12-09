@@ -1,6 +1,6 @@
 // Explicit state machines (spec p.69). Every transition goes through one server function with a legality check,
 // audit, history row and automation hooks — e.g. a subscription can only become ACTIVE from an approved installation.
-import type { PhysicalStatus, RouteStatus, SubscriptionStatus } from '@prisma/client';
+import type { CardStatus, PhysicalStatus, RouteStatus, SubscriptionStatus } from '@prisma/client';
 import type { Tx } from '../db.js';
 import { audit, type Actor } from '../lib/audit.js';
 import { conflict } from '../lib/errors.js';
@@ -95,5 +95,22 @@ export async function transitionRoute(tx: Tx, plaqueId: string, to: RouteStatus,
   const updated = await tx.qrRoute.update({ where: { plaqueId }, data: { status: to, ...data } });
   await tx.plaqueStatusEvent.create({ data: { plaqueId, axis: 'ROUTE', fromStatus: r.status, toStatus: to, reason, actorId: actor.id ?? null } });
   await audit(tx, actor, 'QrRoute', r.id, 'route.status', { before: { status: r.status }, after: { status: to }, reason });
+  return updated;
+}
+
+/** Digital card publication. DRAFT = saved but never shown publicly; ACTIVE = published; INACTIVE = taken down. */
+export const CARD_TRANSITIONS: Record<CardStatus, CardStatus[]> = {
+  DRAFT: ['ACTIVE', 'INACTIVE'],
+  ACTIVE: ['INACTIVE'],
+  INACTIVE: ['ACTIVE'],
+};
+export const CARD_LABELS: Record<CardStatus, string> = { DRAFT: 'טיוטה – טרם פורסם', ACTIVE: 'מפורסם', INACTIVE: 'מושבת' };
+
+export async function transitionCard(tx: Tx, cardId: string, to: CardStatus, actor: Actor, reason?: string) {
+  const c = await tx.digitalCard.findUniqueOrThrow({ where: { id: cardId } });
+  if (c.status === to) return c;
+  if (!CARD_TRANSITIONS[c.status].includes(to)) throw conflict(`מעבר סטטוס כרטיס לא חוקי: ${CARD_LABELS[c.status]} → ${CARD_LABELS[to]}`);
+  const updated = await tx.digitalCard.update({ where: { id: cardId }, data: { status: to, ...(to === 'ACTIVE' ? { publishedAt: c.publishedAt ?? new Date() } : {}) } });
+  await audit(tx, actor, 'DigitalCard', cardId, 'card.status', { before: { status: c.status }, after: { status: to }, reason });
   return updated;
 }

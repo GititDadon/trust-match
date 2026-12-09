@@ -26,5 +26,5 @@ test.describe('host', () => {
 });
 test.describe('control center', () => {
   test.use({ storageState: STATE.admin });
-  for (const p of ['/admin', '/admin/hosts', '/admin/advertisers', '/admin/finance', '/admin/work']) test(p, async ({ page }) => check(page, p));
+  for (const p of ['/admin', '/admin/hosts', '/admin/advertisers', '/admin/cards', '/admin/finance', '/admin/work']) test(p, async ({ page }) => check(page, p));
 });

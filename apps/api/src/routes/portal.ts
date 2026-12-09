@@ -8,7 +8,7 @@ import { ah, parse } from '../lib/http.js';
 import { requireKind } from '../auth/session.js';
 import { actorFromReq } from '../lib/audit.js';
 import * as portal from '../domain/portal.js';
-import { updateCard, cardDataSchema } from '../domain/cards.js';
+import { updateCard, cardDataSchema, cardUrl, cardVisibility } from '../domain/cards.js';
 import { changePhone, changePlan, requestCancellation, currentSubscription } from '../domain/subscriptions.js';
 import { issueOtp, verifyOtp } from '../auth/otp.js';
 import { normalizePhone } from '../lib/phone.js';
@@ -38,10 +38,26 @@ meRouter.get('/card', ah(async (req, res) => {
   const a = await prisma.advertiser.findUniqueOrThrow({ where: { id: adv(req) }, include: { card: true, category: true } });
   const s = await currentSubscription(a.id);
   const f = (s?.plan.features ?? {}) as Record<string, boolean>;
+  const subs = await prisma.subscription.findMany({ where: { advertiserId: a.id, status: { notIn: ['CANCELLED', 'REJECTED'] } } });
+  const vis = a.card ? await cardVisibility(a.card, subs) : null;
+  // Activity on the card, separated by where visitors came from (plaque scan vs. shared link), per plan features.
+  let stats = null as null | Record<string, number | null>;
+  if (a.card) {
+    const since = new Date(Date.now() - 30 * 864e5);
+    const agg = await prisma.activityDaily.aggregate({ where: { advertiserId: a.id, date: { gte: since } }, _sum: { scans: true, visitsPlaque: true, visitsShare: true, visitsDirect: true } });
+    const clicks = f.stats_clicks ? await prisma.contactClick.count({ where: { advertiserId: a.id, at: { gte: since } } }) : null;
+    stats = {
+      scans: f.stats_scans ? agg._sum.scans ?? 0 : null,
+      visitsPlaque: f.stats_visits ? agg._sum.visitsPlaque ?? 0 : null,
+      visitsShare: f.stats_visits ? (agg._sum.visitsShare ?? 0) + (agg._sum.visitsDirect ?? 0) : null,
+      clicks,
+    };
+  }
   res.json({
     editable: !!f.edit_card,
     plan: s?.plan.code,
-    card: a.card ? { slug: a.card.slug, template: a.card.template, status: a.card.status, data: a.card.data, version: a.card.version } : null,
+    card: a.card ? { slug: a.card.slug, url: cardUrl(a.card.slug), template: a.card.template, status: a.card.status, statusLabel: vis!.label, isPublic: vis!.isPublic, visibilityReason: vis!.reason, data: a.card.data, version: a.card.version, createdAt: a.card.createdAt, updatedAt: a.card.updatedAt } : null,
+    stats,
     basic: { fullName: a.fullName, businessName: a.businessName, phone: a.phone, whatsapp: a.whatsapp, email: a.email, serviceAreas: a.serviceAreas, address: a.address },
   });
 }));
@@ -55,7 +71,7 @@ meRouter.put('/card', ah(async (req, res) => {
   const curData = (cur?.data ?? {}) as Record<string, unknown>;
   const data = { ...b.data, phone: curData.phone as string, whatsapp: curData.whatsapp as string };
   const u = await updateCard(adv(req), data, b.template, actorFromReq(req), 'USER');
-  res.json({ ok: true, version: u.version });
+  res.json({ ok: true, version: u.version, url: cardUrl(u.slug), updatedAt: u.updatedAt });
 }));
 
 /** BASIC (and PLUS): contact & redirect details only — never host/terms. */
@@ -82,6 +98,8 @@ meRouter.post('/card/improve', ah(async (req, res) => {
 const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 8 * 1024 * 1024, files: 1 } });
 meRouter.post('/card/image', upload.single('file'), ah(async (req, res) => {
   const kind = parse(z.object({ kind: z.enum(['LOGO', 'PHOTO', 'ICON']) }), req.body).kind;
+  const sub = await currentSubscription(adv(req));
+  if (!((sub?.plan.features ?? {}) as Record<string, boolean>).edit_card) throw forbidden('עריכת כרטיס זמינה במסלול PLUS');
   const card = await prisma.digitalCard.findUnique({ where: { advertiserId: adv(req) } });
   if (!card) throw notFound();
   let fileId: string | null = null;

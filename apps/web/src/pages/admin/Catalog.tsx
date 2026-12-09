@@ -22,7 +22,7 @@ export function CatalogList() {
   const status = sp.get('status') ?? '';
   const q = useQuery({ queryKey: ['cats', status], queryFn: () => api.get<any[]>(`/api/admin/categories${qs({ status })}`) });
   const ai = useQuery({ queryKey: ['ai-jobs'], queryFn: () => api.get<any>('/api/admin/ai-jobs?pageSize=100'), enabled: tab === 'ai' });
-  const create = useMutation({ mutationFn: () => api.post<any>('/api/admin/categories', { name }), onSuccess: (r) => { toast.ok('נוצר'); qc.invalidateQueries({ queryKey: ['cats'] }); setAdd(false); nav(`/admin/catalog/${r.categoryId}`); }, onError: toast.err });
+  const create = useMutation({ mutationFn: () => api.post<any>('/api/admin/categories', { name }), onSuccess: (r) => { toast.ok('התחום נוצר. מעבירים אותך לכרטיס התחום'); qc.invalidateQueries({ queryKey: ['cats'] }); setAdd(false); nav(`/admin/catalog/${r.categoryId}`); }, onError: toast.err });
   return (
     <div className="grid gap-5">
       <PageHeader title="קטלוג תחומים ו-AI" subtitle="תחום חדש מוצג ללקוחות ומיוצר רק לאחר אישור אנושי" actions={can('catalog.write') && <Button onClick={() => setAdd(true)}>+ תחום חדש</Button>} />

@@ -48,7 +48,7 @@ function Alerts() {
   const toast = useToast();
   const [f, setF] = useState({ status: '', type: '', mine: '' });
   const q = useQuery({ queryKey: ['alerts', f], queryFn: () => api.get<any>(`/api/admin/alerts${qs(f)}`) });
-  const upd = useMutation({ mutationFn: ({ id, ...b }: any) => api.post(`/api/admin/alerts/${id}`, b), onSuccess: () => { qc.invalidateQueries({ queryKey: ['alerts'] }); qc.invalidateQueries({ queryKey: ['work-counts'] }); }, onError: toast.err });
+  const upd = useMutation({ mutationFn: ({ id, ...b }: any) => api.post(`/api/admin/alerts/${id}`, b), onSuccess: () => { toast.ok('ההתראה עודכנה'); qc.invalidateQueries({ queryKey: ['alerts'] }); qc.invalidateQueries({ queryKey: ['work-counts'] }); }, onError: toast.err });
   return (
     <Card>
       <div className="flex flex-wrap gap-2 mb-4">
@@ -90,7 +90,7 @@ function Tasks() {
   const [closing, setClosing] = useState<any>(null);
   const [note, setNote] = useState('');
   const q = useQuery({ queryKey: ['tasks', f], queryFn: () => api.get<any[]>(`/api/admin/tasks${qs(f)}`) });
-  const upd = useMutation({ mutationFn: ({ id, ...b }: any) => api.post(`/api/admin/tasks/${id}`, b), onSuccess: () => { qc.invalidateQueries({ queryKey: ['tasks'] }); qc.invalidateQueries({ queryKey: ['work-counts'] }); setClosing(null); }, onError: toast.err });
+  const upd = useMutation({ mutationFn: ({ id, ...b }: any) => api.post(`/api/admin/tasks/${id}`, b), onSuccess: () => { toast.ok('המשימה עודכנה'); qc.invalidateQueries({ queryKey: ['tasks'] }); qc.invalidateQueries({ queryKey: ['work-counts'] }); setClosing(null); }, onError: toast.err });
   return (
     <Card>
       <div className="flex flex-wrap gap-2 mb-4">

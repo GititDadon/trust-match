@@ -196,8 +196,8 @@ function Holidays() {
   const toast = useToast();
   const q = useQuery({ queryKey: ['settings'], queryFn: () => api.get<any>('/api/admin/settings') });
   const [f, setF] = useState({ date: '', name: '' });
-  const add = useMutation({ mutationFn: () => api.post('/api/admin/holidays', f), onSuccess: () => { setF({ date: '', name: '' }); qc.invalidateQueries({ queryKey: ['settings'] }); }, onError: toast.err });
-  const del = useMutation({ mutationFn: (id: string) => api.del(`/api/admin/holidays/${id}`), onSuccess: () => qc.invalidateQueries({ queryKey: ['settings'] }), onError: toast.err });
+  const add = useMutation({ mutationFn: () => api.post('/api/admin/holidays', f), onSuccess: () => { toast.ok('החג נוסף ללוח השנה'); setF({ date: '', name: '' }); qc.invalidateQueries({ queryKey: ['settings'] }); }, onError: toast.err });
+  const del = useMutation({ mutationFn: (id: string) => api.del(`/api/admin/holidays/${id}`), onSuccess: () => { toast.ok('החג הוסר מלוח השנה'); qc.invalidateQueries({ queryKey: ['settings'] }); }, onError: toast.err });
   if (q.isLoading) return <Loading />;
   return (
     <Section title="חגים וימים ללא חיוב" subtitle="משמש את כלל הטיפול בשבת/חג (פרמטר calendar.rule)">

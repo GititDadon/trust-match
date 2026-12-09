@@ -97,7 +97,7 @@ export function AdvertiserDetail() {
         <Stat label="סריקות 30 יום" value={num(stats.totals.scans)} />
         <Stat label="החיוב הבא" value={s?.nextChargeDate ? date(s.nextChargeDate) : '—'} sub={s?.billingDay ? `יום חיוב: ${s.billingDay}` : undefined} />
       </div>
-      <Tabs value={tab} onChange={setTab} tabs={[{ key: 'overview', label: 'מנוי ופרטים' }, ...(a.card ? [{ key: 'card' as const, label: 'כרטיס דיגיטלי' }] : []), { key: 'plaques', label: 'גלופות', count: a.assignments.length }, ...(can('finance.read') ? [{ key: 'payments' as const, label: 'תשלומים', count: payments.length }] : []), { key: 'messages', label: 'הודעות', count: notifications.length }, { key: 'history', label: 'היסטוריה' }]} />
+      <Tabs value={tab} onChange={setTab} tabs={[{ key: 'overview', label: 'מנוי ופרטים' }, ...(a.card || s?.plan.features?.card ? [{ key: 'card' as const, label: 'כרטיס ביקור' }] : []), { key: 'plaques', label: 'גלופות', count: a.assignments.length }, ...(can('finance.read') ? [{ key: 'payments' as const, label: 'תשלומים', count: payments.length }] : []), { key: 'messages', label: 'הודעות', count: notifications.length }, { key: 'history', label: 'היסטוריה' }]} />
       {tab === 'overview' && (
         <div className="grid lg:grid-cols-2 gap-5">
           <Section title="פרטי מפרסם" actions={can('advertisers.write') && <Button size="sm" variant="ghost" onClick={() => setModal('phone')}>שינוי טלפון</Button>}>
@@ -132,7 +132,7 @@ export function AdvertiserDetail() {
           {home?.card && <Section title="קישורים"><KV items={[['כרטיס', <a className="text-teal-700 underline ltr" href={`/c/${home.card.slug}`} target="_blank">/c/{home.card.slug}</a>], ['QR', home.card.plaqueUrl ? <span className="ltr text-xs">{home.card.plaqueUrl}</span> : '—']]} /></Section>}
         </div>
       )}
-      {tab === 'card' && a.card && <AdminCard a={a} />}
+      {tab === 'card' && <AdminCard a={a} />}
       {tab === 'plaques' && (
         <Card><Table rows={a.assignments} cols={[
           { key: 'code', label: 'גלופה', render: (r: any) => <Link className="num underline" to={`/admin/plaques/${r.plaque.id}`}>{r.plaque.code}</Link> },
@@ -168,19 +168,29 @@ export function AdvertiserDetail() {
 }
 
 function AdminCard({ a }: { a: any }) {
-  const qc = useQueryClient();
+  const nav = useNavigate();
   const toast = useToast();
   const { can } = useAuth();
-  const reason = useReasonDialog();
   const c = a.card;
+  const create = useMutation({ mutationFn: () => api.post<any>(`/api/admin/advertisers/${a.id}/card`), onSuccess: (r) => nav(`/admin/cards/${r.id}?created=1`), onError: toast.err });
+  if (!c) {
+    return (
+      <Section title="כרטיס ביקור דיגיטלי">
+        <p className="text-sm text-navy-500 mb-3">למפרסם עדיין אין כרטיס ביקור. אפשר ליצור כרטיס מתוך הפרטים הקיימים שלו ולערוך אותו מיד.</p>
+        {can('advertisers.write') ? <Button loading={create.isPending} disabled={create.isPending} onClick={() => create.mutate()}>יצירת כרטיס ביקור</Button> : <Notice tone="sand">אין לך הרשאה ליצור כרטיס.</Notice>}
+      </Section>
+    );
+  }
   return (
     <div className="grid lg:grid-cols-[1fr_360px] gap-5 items-start">
-      <Section title="גרסאות הכרטיס" actions={can('advertisers.write') && <Button size="sm" variant={c.status === 'ACTIVE' ? 'danger' : 'secondary'} onClick={() => reason.ask({ title: c.status === 'ACTIVE' ? 'השבתת כרטיס' : 'הפעלת כרטיס', label: 'סיבה', confirm: 'אישור', danger: c.status === 'ACTIVE', run: (r) => api.post(`/api/admin/advertisers/${a.id}/card/status`, { status: c.status === 'ACTIVE' ? 'INACTIVE' : 'ACTIVE', reason: r }).then(() => qc.invalidateQueries()) })}>{c.status === 'ACTIVE' ? 'השבתה' : 'הפעלה'}</Button>}>
-        <div className="text-sm mb-3">כתובת: <a className="ltr text-teal-700 underline" href={`/c/${c.slug}`} target="_blank">/c/{c.slug}</a> · סטטוס: <Badge tone={c.status === 'ACTIVE' ? 'green' : 'gray'}>{c.status}</Badge></div>
-        <Table dense rows={c.versions} cols={[{ key: 'version', label: 'גרסה', render: (v: any) => <span className="num">{v.version}</span> }, { key: 'source', label: 'מקור' }, { key: 'createdAt', label: 'תאריך', render: (v: any) => dateTime(v.createdAt) }]} />
+      <Section title="כרטיס ביקור דיגיטלי" actions={<Link to={`/admin/cards/${c.id}`} className="inline-flex items-center h-9 px-4 rounded-xl bg-navy-800 text-white text-sm font-medium">ניהול הכרטיס</Link>}>
+        <div className="text-sm grid gap-2">
+          <div>כתובת קבועה: <a className="ltr text-teal-700 underline" href={`/c/${c.slug}${c.status === 'ACTIVE' ? '' : '?preview=1'}`} target="_blank" rel="noopener">/c/{c.slug}</a></div>
+          <div>סטטוס: <Badge tone={c.status === 'ACTIVE' ? 'green' : c.status === 'INACTIVE' ? 'red' : 'amber'}>{({ DRAFT: 'טיוטה – טרם פורסם', ACTIVE: 'מפורסם', INACTIVE: 'מושבת' } as Record<string, string>)[c.status] ?? c.status}</Badge> · גרסה <span className="num">{c.version}</span> · עודכן {dateTime(c.updatedAt)}</div>
+          <p className="text-navy-500">עריכה, פרסום והשבתה מתבצעים במסך ניהול הכרטיס.</p>
+        </div>
       </Section>
-      <CardPreview data={c.data} template={c.template} icon={a.category.icons?.[0]?.svg} />
-      {reason.dialog}
+      <CardPreview data={c.data} template={c.template} icon={a.category.icons?.[0]?.svg} category={a.category.name} compact />
     </div>
   );
 }

@@ -5,7 +5,7 @@ import { prisma } from '../db.js';
 import { audit, type Actor } from '../lib/audit.js';
 import { badRequest, conflict, notFound } from '../lib/errors.js';
 import { normalizePhone } from '../lib/phone.js';
-import { transitionRoute, transitionSubscription } from './state.js';
+import { transitionCard, transitionRoute, transitionSubscription } from './state.js';
 import { notifyRouteChange } from './routing.js';
 import { createTask, raiseAlert } from './alerts.js';
 import { notify, recipientForAdvertiser } from './notifications.js';
@@ -40,7 +40,7 @@ export async function cancelSubscription(subscriptionId: string, actor: Actor, r
     await transitionSubscription(tx, s.id, 'CANCELLED', actor, { reason, data: { cancelledAt: new Date(), cancelReason: reason, nextChargeDate: null } });
     // Is there any other live subscription keeping the card alive?
     const others = await tx.subscription.count({ where: { advertiserId: s.advertiserId, id: { not: s.id }, status: { in: ['ACTIVE', 'PAST_DUE'] } } });
-    if (s.advertiser.card && !others) await tx.digitalCard.update({ where: { id: s.advertiser.card.id }, data: { status: 'INACTIVE' } });
+    if (s.advertiser.card && !others) await transitionCard(tx, s.advertiser.card.id, 'INACTIVE', actor, 'ביטול מנוי');
     const plaques = [];
     for (const a of s.assignments) {
       const r = await tx.qrRoute.findUniqueOrThrow({ where: { plaqueId: a.plaqueId } });
@@ -124,9 +124,9 @@ export async function changePlan(subscriptionId: string, planId: string, actor: 
       if (!s.advertiser.card) {
         await createCard(tx, s.advertiserId, { fullName: s.advertiser.fullName, businessName: s.advertiser.businessName, title: null, description: null, services: [], whatsapp: s.advertiser.whatsapp, phone: s.advertiser.phone, email: s.advertiser.email ?? '', website: '', facebook: '', instagram: '', linkedin: '', address: null, serviceAreas: [], imageKind: 'ICON', imageFileId: null, aiSuggested: [] }, 'CLASSIC', 'ADMIN', actor);
       }
-      if (s.status === 'ACTIVE') await tx.digitalCard.update({ where: { advertiserId: s.advertiserId }, data: { status: 'ACTIVE', publishedAt: new Date() } });
+      if (s.status === 'ACTIVE') { const c = await tx.digitalCard.findUniqueOrThrow({ where: { advertiserId: s.advertiserId } }); await transitionCard(tx, c.id, 'ACTIVE', actor, 'שינוי מסלול'); }
     } else if (s.advertiser.card) {
-      await tx.digitalCard.update({ where: { id: s.advertiser.card.id }, data: { status: 'INACTIVE' } });
+      await transitionCard(tx, s.advertiser.card.id, 'INACTIVE', actor, 'שינוי מסלול');
     }
     await audit(tx, actor, 'Subscription', s.id, 'subscription.plan_change', { before: { plan: s.plan.code, price: s.priceMonthly }, after: { plan: plan.code, price } });
     await tx.subscriptionEvent.create({ data: { subscriptionId: s.id, fromStatus: s.status, toStatus: s.status, reason: `שינוי מסלול ${s.plan.code}→${plan.code}`, actorId: actor.id } });

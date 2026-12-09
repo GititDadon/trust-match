@@ -79,7 +79,7 @@ function HostForm({ open, onClose, host }: { open: boolean; onClose: () => void;
       if (host) { delete body.rate; return api.put(`/api/admin/hosts/${host.id}`, body); }
       return api.post('/api/admin/hosts', body);
     },
-    onSuccess: (r: any) => { toast.ok('נשמר'); qc.invalidateQueries(); onClose(); if (!host) nav(`/admin/hosts/${r.id}`); },
+    onSuccess: (r: any) => { toast.ok(host ? 'פרטי בית העסק נשמרו' : 'בית העסק נוצר. מעבירים אותך לכרטיס שלו'); qc.invalidateQueries(); onClose(); if (!host) nav(`/admin/hosts/${r.id}`); },
     onError: toast.err,
   });
   const u = (k: string) => (e: any) => setF({ ...f, [k]: e.target.value });

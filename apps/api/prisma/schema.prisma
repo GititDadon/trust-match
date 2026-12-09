@@ -451,6 +451,7 @@ model RegistrationDraft {
   imageKind      String      @default("ICON")
   imageFileId    String?
   cardApprovedAt DateTime?
+  cardSlug       String?     @unique // permanent public address reserved when the card is approved
   contactConsent Boolean     @default(false)
   status         DraftStatus @default(IN_PROGRESS)
   stepLog        Json?

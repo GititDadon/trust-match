@@ -4,7 +4,7 @@ import { prisma } from '../db.js';
 import { audit, type Actor } from '../lib/audit.js';
 import { badRequest, conflict, forbidden, notFound } from '../lib/errors.js';
 import { billingDayFor } from '../lib/calendar.js';
-import { transitionPhysical, transitionRoute, transitionSubscription } from './state.js';
+import { transitionCard, transitionPhysical, transitionRoute, transitionSubscription } from './state.js';
 import { notifyRouteChange } from './routing.js';
 import { raiseAlert } from './alerts.js';
 import { requestApproval, registerApprovalExecutor } from './approvals.js';
@@ -59,7 +59,7 @@ registerApprovalExecutor('INSTALL_FINAL', async (tx, payload: { taskId: string }
       data: { activatedAt: now, billingDay, nextChargeDate: await firstChargeDate(now) },
     });
     if (s.advertiser.card) {
-      await tx.digitalCard.update({ where: { id: s.advertiser.card.id }, data: { status: 'ACTIVE', publishedAt: s.advertiser.card.publishedAt ?? now } });
+      await transitionCard(tx, s.advertiser.card.id, 'ACTIVE', actor, 'התקנה אושרה');
     }
   } else if (!['ACTIVE'].includes(s.status)) {
     throw conflict('המנוי אינו במצב המאפשר הפעלה');

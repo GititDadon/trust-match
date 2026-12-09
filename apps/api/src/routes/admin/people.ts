@@ -21,7 +21,10 @@ import {
   addHost, cancelSubscription, changeBillingDay, changePhone, changePlan, freezeSubscription,
   reactivateSubscription, setBenefit, transferHost,
 } from '../../domain/subscriptions.js';
-import { updateCard, cardDataSchema } from '../../domain/cards.js';
+import { updateCard, cardDataSchema, cardUrl, cardVisibility, createCardForAdvertiser, listCards, setCardStatus } from '../../domain/cards.js';
+import multer from 'multer';
+import { processImage, parseCrop } from '../registration.js';
+import { saveFile } from '../../providers/storage.js';
 import { getSetting } from '../../lib/settings.js';
 import { decryptField } from '../../lib/crypto.js';
 import { SUBSCRIPTION_LABELS } from '../../domain/state.js';
@@ -305,9 +308,75 @@ adminPeople.put('/advertisers/:id/card', requirePerm('advertisers.write'), ah(as
 }));
 adminPeople.post('/advertisers/:id/card/status', requirePerm('advertisers.write'), ah(async (req, res) => {
   const b = parse(z.object({ status: z.enum(['ACTIVE', 'INACTIVE']), reason: z.string().min(3).max(300) }), req.body);
-  const c = await prisma.digitalCard.update({ where: { advertiserId: req.params.id }, data: { status: b.status, publishedAt: b.status === 'ACTIVE' ? new Date() : undefined } });
-  await audit(prisma, actorFromReq(req), 'DigitalCard', c.id, 'card.status', { after: b, reason: b.reason });
-  res.json(c);
+  const c = await prisma.digitalCard.findUnique({ where: { advertiserId: req.params.id } });
+  if (!c) throw notFound('אין כרטיס ביקור למפרסם');
+  res.json(await setCardStatus(c.id, b.status, actorFromReq(req), b.reason));
+}));
+/** Create a card for a PLUS advertiser who has none. Idempotent: a repeated click returns the same card. */
+adminPeople.post('/advertisers/:id/card', requirePerm('advertisers.write'), ah(async (req, res) => {
+  const c = await createCardForAdvertiser(req.params.id!, actorFromReq(req));
+  res.json({ id: c.id, slug: c.slug, url: cardUrl(c.slug), status: c.status });
+}));
+
+// ───── Digital cards (control center "כרטיסי ביקור") ─────
+adminPeople.get('/cards', requirePerm('advertisers.read'), ah(async (req, res) => {
+  const q = parse(z.object({ q: z.string().trim().max(100).optional(), status: z.enum(['DRAFT', 'ACTIVE', 'INACTIVE']).optional().or(z.literal('')), plan: z.string().max(20).optional(), visibility: z.enum(['public', 'hidden']).optional().or(z.literal('')) }), req.query);
+  const p = page(req.query);
+  res.json({ ...(await listCards({ q: q.q || undefined, status: q.status || undefined, plan: q.plan || undefined, visibility: q.visibility || undefined, take: p.take, skip: p.skip })), ...p });
+}));
+async function cardDetail(id: string) {
+  const c = await prisma.digitalCard.findUnique({
+    where: { id },
+    include: { versions: { orderBy: { version: 'desc' }, take: 20 }, advertiser: { include: { category: { include: { icons: { where: { isCurrent: true } } } }, subscriptions: { orderBy: { createdAt: 'desc' }, include: { plan: true, host: true } } } } },
+  });
+  if (!c) throw notFound('הכרטיס לא נמצא');
+  const live = c.advertiser.subscriptions.filter((s) => !['CANCELLED', 'REJECTED'].includes(s.status));
+  const sub = live[0] ?? c.advertiser.subscriptions[0];
+  const v = await cardVisibility(c, live);
+  const d = c.data as Record<string, any>;
+  const since = new Date(Date.now() - 30 * 864e5);
+  const act = await prisma.activityDaily.aggregate({ where: { advertiserId: c.advertiserId, date: { gte: since } }, _sum: { scans: true, visitsPlaque: true, visitsShare: true, visitsDirect: true } });
+  const clicks = await prisma.contactClick.count({ where: { advertiserId: c.advertiserId, at: { gte: since } } });
+  return {
+    id: c.id, slug: c.slug, url: cardUrl(c.slug), status: c.status, statusLabel: v.label, isPublic: v.isPublic, visibilityReason: v.reason,
+    template: c.template, data: d, version: c.version, createdAt: c.createdAt, updatedAt: c.updatedAt, publishedAt: c.publishedAt,
+    versions: c.versions.map((x) => ({ version: x.version, source: x.source, createdAt: x.createdAt })),
+    imageUrl: d.imageKind && d.imageKind !== 'ICON' && d.imageFileId ? `/files/${d.imageFileId}` : null, iconSvg: c.advertiser.category.icons[0]?.svg ?? null,
+    advertiser: { id: c.advertiserId, fullName: c.advertiser.fullName, businessName: c.advertiser.businessName, advCode: c.advertiser.advCode, category: c.advertiser.category.name },
+    plan: sub?.plan.code ?? null, planName: sub?.plan.name ?? null, subscriptionStatus: sub?.status ?? null, hostName: sub?.host?.businessName ?? null,
+    editable: !!sub && !!((sub.plan.features ?? {}) as Record<string, boolean>).card,
+    stats30: { scans: act._sum.scans ?? 0, visitsPlaque: act._sum.visitsPlaque ?? 0, visitsShare: (act._sum.visitsShare ?? 0) + (act._sum.visitsDirect ?? 0), clicks },
+  };
+}
+adminPeople.get('/cards/:id', requirePerm('advertisers.read'), ah(async (req, res) => res.json(await cardDetail(req.params.id!))));
+adminPeople.put('/cards/:id', requirePerm('advertisers.write'), ah(async (req, res) => {
+  const b = parse(z.object({ data: cardDataSchema, template: z.enum(['CLASSIC', 'BOLD', 'WARM']).optional() }), req.body);
+  const c = await prisma.digitalCard.findUnique({ where: { id: req.params.id } });
+  if (!c) throw notFound('הכרטיס לא נמצא');
+  // phone / WhatsApp change only through the verified phone-change flow on the advertiser record
+  const cur = c.data as Record<string, unknown>;
+  await updateCard(c.advertiserId, { ...b.data, phone: cur.phone as string, whatsapp: cur.whatsapp as string }, b.template, actorFromReq(req), 'ADMIN');
+  res.json(await cardDetail(c.id));
+}));
+adminPeople.post('/cards/:id/status', requirePerm('advertisers.write'), ah(async (req, res) => {
+  const b = parse(z.object({ status: z.enum(['ACTIVE', 'INACTIVE']), reason: z.string().trim().min(3).max(300) }), req.body);
+  await setCardStatus(req.params.id!, b.status, actorFromReq(req), b.reason);
+  res.json(await cardDetail(req.params.id!));
+}));
+const cardUpload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 8 * 1024 * 1024, files: 1 } });
+adminPeople.post('/cards/:id/image', requirePerm('advertisers.write'), cardUpload.single('file'), ah(async (req, res) => {
+  const kind = parse(z.object({ kind: z.enum(['LOGO', 'PHOTO', 'ICON']) }), req.body).kind;
+  const c = await prisma.digitalCard.findUnique({ where: { id: req.params.id } });
+  if (!c) throw notFound('הכרטיס לא נמצא');
+  let fileId: string | null = null;
+  if (kind !== 'ICON') {
+    if (!req.file) throw badRequest('לא נבחר קובץ');
+    const out = await processImage(req.file.buffer, req.file.mimetype, parseCrop(req.body.crop));
+    fileId = (await saveFile(out, { kind: kind === 'LOGO' ? 'LOGO' : 'CARD_IMAGE', mime: 'image/webp', ext: 'webp', isPublic: true, ownerType: 'ADVERTISER', ownerId: c.advertiserId, createdById: req.user!.id })).id;
+  }
+  await updateCard(c.advertiserId, { ...(c.data as Record<string, unknown>), imageKind: kind, imageFileId: fileId } as never, undefined, actorFromReq(req), 'ADMIN');
+  await prisma.advertiser.update({ where: { id: c.advertiserId }, data: { imageKind: kind, imageFileId: fileId } });
+  res.json(await cardDetail(c.id));
 }));
 adminPeople.post('/advertisers/:id/portal-link', requirePerm('advertisers.write'), ah(async (req, res) => {
   const link = await magicLinkFor({ advertiserId: req.params.id! });

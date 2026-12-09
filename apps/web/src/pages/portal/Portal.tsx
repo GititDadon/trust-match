@@ -1,15 +1,16 @@
 // Advertiser personal area (/me) and host portal (/host). The host sees only the restricted DTO.
 import { useState, type ReactNode } from 'react';
-import { NavLink, Navigate, Outlet } from 'react-router-dom';
+import { Link, NavLink, Navigate, Outlet } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Area, AreaChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import { api } from '../../lib/api';
 import { useAuth } from '../../lib/auth';
 import { useIsSandbox } from '../../lib/env';
-import { date, ils, num, PAYMENT, PAYMENT_KIND, PHYSICAL } from '../../lib/format';
-import { Badge, Button, Card, Checkbox, ErrorBox, Field, IconSvg, Input, Loading, Logo, Modal, Notice, SandboxRibbon, Section, Select, Stat, StatusBadge, Table, Tabs, Textarea, cx, errorText, useToast } from '../../ui/kit';
-import { CropModal, type Crop } from '../../ui/Cropper';
-import { CardPreview, TEMPLATES, type CardData, type CardTemplate } from '../../ui/brand';
+import { date, dateTime, ils, num, PAYMENT, PAYMENT_KIND, PHYSICAL } from '../../lib/format';
+import { Badge, Button, Card, Checkbox, ErrorBox, Field, IconSvg, Input, Loading, Logo, Modal, Notice, SandboxRibbon, Section, Select, Stat, StatusBadge, Table, Textarea, cx, useToast } from '../../ui/kit';
+import { type CardData, type CardTemplate } from '../../ui/brand';
+import { CardEditor } from '../../ui/CardEditor';
+import { CardLinkPanel } from '../../ui/CardShare';
 
 type NavItem = { to: string; label: string; icon: ReactNode };
 function PortalShell({ nav, mobileNav, children, subtitle, tone = 'navy' }: { nav: NavItem[]; mobileNav?: NavItem[]; children: ReactNode; subtitle?: string; tone?: 'navy' | 'wood' }) {
@@ -159,83 +160,65 @@ export function MeCard() {
   const toast = useToast();
   const q = useQuery({ queryKey: ['me-card'], queryFn: () => api.get<any>('/api/me/card') });
   const home = useQuery({ queryKey: ['me-home'], queryFn: () => api.get<any>('/api/me/home') });
-  // A draft that failed to save is kept locally so that nothing typed is lost.
-  const [draft, setDraftState] = useState<{ data: CardData; template: CardTemplate } | null>(() => { try { return JSON.parse(localStorage.getItem(DRAFT_KEY) ?? 'null'); } catch { return null; } });
-  const setDraft = (d: typeof draft) => { setDraftState(d); if (d) localStorage.setItem(DRAFT_KEY, JSON.stringify(d)); else localStorage.removeItem(DRAFT_KEY); };
-  const [tab, setTab] = useState<'details' | 'services' | 'links' | 'image'>('details');
-  const [preview, setPreview] = useState(false);
-  const [improve, setImprove] = useState<{ suggestion: string; flagged: string[] } | null>(null);
-  const save = useMutation({ mutationFn: () => api.put('/api/me/card', draft), onSuccess: () => { toast.ok('הכרטיס נשמר ופורסם'); qc.invalidateQueries({ queryKey: ['me-card'] }); setDraft(null); }, onError: (e) => toast.err(`${errorText(e)} · הטיוטה נשמרה במכשיר`) });
-  const imp = useMutation({ mutationFn: (description: string) => api.post<any>('/api/me/card/improve', { description }), onSuccess: setImprove, onError: toast.err });
-  const img = useMutation({
-    mutationFn: ({ kind, file, crop }: { kind: string; file?: File; crop?: Crop }) => { const fd = new FormData(); fd.append('kind', kind); if (file) fd.append('file', file); if (crop) fd.append('crop', JSON.stringify(crop)); return api.upload('/api/me/card/image', fd); },
-    onSuccess: () => { toast.ok('התמונה עודכנה'); setCropFile(null); qc.invalidateQueries(); }, onError: toast.err,
-  });
-  const [cropFile, setCropFile] = useState<{ kind: 'LOGO' | 'PHOTO'; file: File } | null>(null);
+  const [saved, setSaved] = useState<string | null>(null);
+  const [imgBusy, setImgBusy] = useState(false);
   if (q.isLoading) return <Loading />;
-  if (q.error) return <ErrorBox error={q.error} />;
+  if (q.error) return <ErrorBox error={q.error} retry={() => q.refetch()} />;
   const c = q.data;
   if (!c.card) return <BasicDetails basic={c.basic} />;
-  const cur = draft ?? { data: c.card.data as CardData, template: c.card.template as CardTemplate };
-  const set = (patch: Partial<CardData>) => setDraft({ ...cur, data: { ...cur.data, ...patch } });
-  const u = (k: keyof CardData) => (e: { target: { value: string } }) => set({ [k]: e.target.value });
-  const list = (k: 'services' | 'serviceAreas') => (e: { target: { value: string } }) => set({ [k]: e.target.value.split(',').map((x) => x.trim()).filter(Boolean) });
-  const previewEl = <CardPreview data={cur.data} template={cur.template} icon={home.data?.advertiser.icon} imageUrl={home.data?.advertiser.imageUrl} hostName={home.data?.subscription?.hostName} />;
-  return (
-    <div className="grid lg:grid-cols-[1fr_380px] gap-6 items-start">
-      <div className="grid gap-5">
-        <div className="flex items-center justify-between gap-3"><h1 className="text-2xl font-semibold">הכרטיס שלי</h1><div className="flex items-center gap-2"><Badge tone={c.card.status === 'ACTIVE' ? 'green' : 'amber'}>{c.card.status === 'ACTIVE' ? 'פעיל' : 'ממתין להתקנה'}</Badge><Button size="sm" variant="secondary" className="lg:hidden" onClick={() => setPreview(true)}>תצוגה בנייד</Button></div></div>
-        {!c.editable && <Notice tone="sand">עריכת הכרטיס זמינה במסלול פלוס.</Notice>}
-        {draft && <Notice tone="blue">יש שינויים שטרם פורסמו. הם שמורים במכשיר הזה עד לשמירה.</Notice>}
-        <Section title="עיצוב">
-          <div className="grid grid-cols-3 gap-2">{TEMPLATES.map((t) => <button key={t.key} disabled={!c.editable} aria-pressed={cur.template === t.key} onClick={() => setDraft({ ...cur, template: t.key })} className={cx('rounded-xl border-2 p-3 text-right transition', cur.template === t.key ? 'border-teal-600 bg-teal-600/5' : 'border-sand-200 hover:border-sand-300')}><div className="font-medium text-sm">{t.name}</div><div className="text-xs text-navy-400 mt-0.5">{t.desc}</div></button>)}</div>
-        </Section>
-        <Card className="p-0 overflow-hidden">
-          <div className="px-4 pt-1"><Tabs value={tab} onChange={setTab} tabs={[{ key: 'details', label: 'פרטים' }, { key: 'services', label: 'שירותים' }, { key: 'links', label: 'קישורים' }, { key: 'image', label: 'תמונה' }]} /></div>
-          <fieldset disabled={!c.editable} className="grid gap-3 p-5">
-            {tab === 'details' && <>
-              <div className="grid sm:grid-cols-2 gap-3"><Field label="שם"><Input value={cur.data.fullName} onChange={u('fullName')} maxLength={80} /></Field><Field label="שם העסק"><Input value={cur.data.businessName ?? ''} onChange={u('businessName')} maxLength={100} /></Field></div>
-              <Field label="כותרת מקצועית"><Input value={cur.data.title ?? ''} onChange={u('title')} maxLength={120} /></Field>
-              <Field label="תיאור" hint={`${(cur.data.description ?? '').length}/500 · אפשר לבקש הצעת ניסוח. רק מה שתאשרו יישמר`}>
-                <Textarea value={cur.data.description ?? ''} onChange={u('description')} rows={4} maxLength={500} />
-              </Field>
-              <div><Button size="sm" variant="ghost" loading={imp.isPending} onClick={() => imp.mutate(cur.data.description ?? '')}>✨ הצעת ניסוח</Button></div>
-              {improve && <Notice tone="blue" title="הצעה לניסוח">{improve.suggestion}{improve.flagged.length > 0 && <div className="text-xs mt-1 text-amber-700">הוסרו טענות שלא ניתן לאמת: {improve.flagged.join(', ')}</div>}<div className="mt-2 flex gap-2"><Button size="sm" onClick={() => { set({ description: improve.suggestion }); setImprove(null); }}>שימוש בהצעה</Button><Button size="sm" variant="ghost" onClick={() => setImprove(null)}>ביטול</Button></div></Notice>}
-              <Field label="טלפון ווואטסאפ" hint="שינוי מספר מתבצע באימות קוד, בעמוד המנוי"><Input value={cur.data.phone ?? ''} disabled className="ltr text-right" /></Field>
-            </>}
-            {tab === 'services' && <>
-              <Field label="שירותים ותחומי התמחות" hint="מופרדים בפסיק"><Textarea rows={3} value={(cur.data.services ?? []).join(', ')} onChange={list('services')} /></Field>
-              {(cur.data.services ?? []).length > 0 && <div className="flex flex-wrap gap-1.5">{cur.data.services!.map((x) => <Badge key={x}>{x}</Badge>)}</div>}
-              <Field label="אזורי שירות" hint="מופרדים בפסיק"><Input value={(cur.data.serviceAreas ?? []).join(', ')} onChange={list('serviceAreas')} /></Field>
-              <Field label="כתובת" hint="רשות. מוצגת בכרטיס רק אם הוזנה"><Input value={cur.data.address ?? ''} onChange={u('address')} maxLength={200} /></Field>
-            </>}
-            {tab === 'links' && <div className="grid sm:grid-cols-2 gap-3">
-              <Field label="דוא״ל"><Input type="email" value={cur.data.email ?? ''} onChange={u('email')} className="ltr text-right" /></Field>
-              <Field label="אתר"><Input value={cur.data.website ?? ''} onChange={u('website')} className="ltr text-right" placeholder="https://" /></Field>
-              <Field label="פייסבוק"><Input value={cur.data.facebook ?? ''} onChange={u('facebook')} className="ltr text-right" placeholder="https://facebook.com/…" /></Field>
-              <Field label="אינסטגרם"><Input value={cur.data.instagram ?? ''} onChange={u('instagram')} className="ltr text-right" placeholder="https://instagram.com/…" /></Field>
-              <Field label="לינקדאין"><Input value={cur.data.linkedin ?? ''} onChange={u('linkedin')} className="ltr text-right" placeholder="https://linkedin.com/in/…" /></Field>
-            </div>}
-            {tab === 'image' && <div className="grid gap-3">
-              <p className="text-sm text-navy-500">בחרו מה יוצג בראש הכרטיס: הסמל המקצועי, הלוגו של העסק או תמונה אישית.</p>
-              <div className="flex flex-wrap gap-2">
-                <Button type="button" variant="secondary" size="sm" loading={img.isPending && img.variables?.kind === 'ICON'} onClick={() => img.mutate({ kind: 'ICON' })}>סמל התחום</Button>
-                {(['LOGO', 'PHOTO'] as const).map((k) => (
-                  <label key={k} className="inline-flex items-center h-8 px-3 rounded-xl border border-sand-300 text-sm cursor-pointer hover:bg-sand-50 focus-within:ring-2 focus-within:ring-teal-500">
-                    <input type="file" accept="image/png,image/jpeg,image/webp" className="sr-only" onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; if (!f) return; if (f.size > 8 * 1024 * 1024) return toast.err('הקובץ גדול מדי (עד 8MB)'); setCropFile({ kind: k, file: f }); }} />{k === 'LOGO' ? 'העלאת לוגו' : 'העלאת תמונה'}
-                  </label>
-                ))}
-              </div>
-              <p className="text-xs text-navy-400">PNG, JPG או WEBP עד 8MB. אחרי הבחירה אפשר לחתוך ולמקם.</p>
-            </div>}
-          </fieldset>
-        </Card>
-        {draft && <div className="sticky bottom-20 md:bottom-4 flex gap-2 bg-sand-100/90 backdrop-blur rounded-2xl p-2 -m-2"><Button size="lg" loading={save.isPending} onClick={() => save.mutate()}>שמירה ופרסום</Button><Button size="lg" variant="secondary" onClick={() => setDraft(null)}>ביטול שינויים</Button></div>}
+  const card = c.card;
+  const name = (card.data as CardData).businessName || (card.data as CardData).fullName;
+  const st = c.stats as { scans: number | null; visitsPlaque: number | null; visitsShare: number | null; clicks: number | null } | null;
+  const header = (
+    <>
+      <div className="flex items-center justify-between gap-3 flex-wrap">
+        <div><h1 className="text-2xl font-semibold">כרטיס הביקור שלי</h1><p className="text-sm text-navy-500 mt-0.5">עודכן לאחרונה {dateTime(card.updatedAt)} · גרסה <span className="num">{card.version}</span></p></div>
       </div>
-      <div className="hidden lg:block lg:sticky lg:top-6"><div className="text-sm text-navy-400 mb-2 text-center">תצוגה מקדימה</div>{previewEl}</div>
-      <Modal open={preview} onClose={() => setPreview(false)} title="תצוגה מקדימה">{previewEl}</Modal>
-      <CropModal file={cropFile?.file ?? null} busy={img.isPending} onCancel={() => setCropFile(null)} onDone={(crop) => cropFile && img.mutate({ kind: cropFile.kind, file: cropFile.file, crop })} />
-    </div>
+      {saved && <Notice tone="green" title="השינויים נשמרו">{saved} <a className="underline font-medium" href={card.isPublic ? card.url : `/c/${card.slug}?preview=1`} target="_blank" rel="noopener">לצפייה בכרטיס</a></Notice>}
+      <CardLinkPanel url={card.url} viewHref={card.isPublic ? card.url : `/c/${card.slug}?preview=1`} isPublic={card.isPublic} statusLabel={card.statusLabel} reason={card.visibilityReason} name={name} />
+      {st && (st.scans !== null || st.visitsPlaque !== null || st.clicks !== null) && (
+        <Section title="פעילות הכרטיס" subtitle="30 הימים האחרונים" actions={<Link to="/me/stats" className="text-sm text-teal-700 underline">לכל הנתונים</Link>}>
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+            {st.scans !== null && <Stat label="סריקות גלופה" value={num(st.scans)} />}
+            {st.visitsPlaque !== null && <Stat label="כניסות מהגלופה" value={num(st.visitsPlaque)} />}
+            {st.visitsShare !== null && <Stat label="כניסות משיתוף" value={num(st.visitsShare)} />}
+            {st.clicks !== null && <Stat label="פניות" value={num(st.clicks)} />}
+          </div>
+        </Section>
+      )}
+    </>
+  );
+  return (
+    <CardEditor
+      key={card.version}
+      initial={{ data: card.data as CardData, template: card.template as CardTemplate }}
+      editable={c.editable}
+      draftKey={DRAFT_KEY}
+      icon={home.data?.advertiser.icon}
+      imageUrl={home.data?.advertiser.imageUrl}
+      hostName={home.data?.subscription?.hostName}
+      category={home.data?.advertiser.category}
+      header={header}
+      phoneHint="שינוי מספר מתבצע באימות קוד, בעמוד המנוי"
+      saveLabel={card.isPublic ? 'שמירה ופרסום' : 'שמירה'}
+      onSave={async (d) => {
+        await api.put('/api/me/card', d);
+        const msg = card.isPublic ? 'הכרטיס הציבורי עודכן. הקישור הקבוע לא השתנה.' : 'הכרטיס שמור ויפורסם בקישור הקבוע לאחר התקנת הגלופה.';
+        toast.ok(card.isPublic ? 'הכרטיס נשמר ופורסם' : 'הכרטיס נשמר');
+        setSaved(msg);
+        await qc.invalidateQueries({ queryKey: ['me-card'] });
+      }}
+      imageBusy={imgBusy}
+      onImage={async (kind, file, crop) => {
+        setImgBusy(true);
+        try {
+          const fd = new FormData(); fd.append('kind', kind); if (file) fd.append('file', file); if (crop) fd.append('crop', JSON.stringify(crop));
+          await api.upload('/api/me/card/image', fd);
+          await qc.invalidateQueries();
+        } finally { setImgBusy(false); }
+      }}
+      improve={(description) => api.post<any>('/api/me/card/improve', { description })}
+    />
   );
 }
 function BasicDetails({ basic }: { basic: any }) {

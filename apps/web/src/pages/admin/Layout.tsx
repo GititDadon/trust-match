@@ -14,6 +14,7 @@ export const NAV: { to: string; label: string; perm: string[]; icon: ReactNode; 
   { to: '/admin/work', label: 'התראות ומשימות', perm: ['alerts.read'], icon: ic('M6 8a6 6 0 1 1 12 0c0 7 3 8 3 8H3s3-1 3-8M10 20a2 2 0 0 0 4 0') },
   { to: '/admin/hosts', label: 'מארחים', perm: ['hosts.read'], icon: ic('M3 21h18M5 21V8l7-5 7 5v13M9 21v-6h6v6'), group: 'רשת' },
   { to: '/admin/advertisers', label: 'מפרסמים', perm: ['advertisers.read'], icon: ic('M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8M22 21v-2a4 4 0 0 0-3-3.9M16 3.1a4 4 0 0 1 0 7.8') },
+  { to: '/admin/cards', label: 'כרטיסי ביקור', perm: ['advertisers.read'], icon: ic('M3 5h18v14H3zM7 9h4M7 13h6M15 9h2v4h-2z') },
   { to: '/admin/requests', label: 'בקשות הצטרפות', perm: ['advertisers.read'], icon: ic('M9 11l3 3L22 4M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11') },
   { to: '/admin/plaques', label: 'גלופות ו-QR', perm: ['plaques.read'], icon: ic('M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h3v3h-3zM20 14v.01M14 20h.01M17 20h4v-3'), group: 'תפעול' },
   { to: '/admin/inventory', label: 'מלאי וייצור', perm: ['plaques.read'], icon: ic('M21 8l-9-5-9 5 9 5 9-5zM3 8v8l9 5 9-5V8M12 13v8') },

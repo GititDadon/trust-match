@@ -8,22 +8,26 @@ import { ils, date } from '../../lib/format';
 import { useIsSandbox } from '../../lib/env';
 import { Button, Card, Checkbox, ErrorBox, Field, IconSvg, Input, Loading, Logo, Notice, OtpInput, SandboxRibbon, Textarea, cx, useToast } from '../../ui/kit';
 import { CropModal, type Crop } from '../../ui/Cropper';
+import { CardLinkPanel, CardSuccess } from '../../ui/CardShare';
 import { CardPreview, PlaqueBoard, TEMPLATES, type CardData, type CardTemplate } from '../../ui/brand';
 
-type Screen = 'landing' | 'category' | 'other' | 'details' | 'verify' | 'plan' | 'mockup' | 'questionnaire' | 'image' | 'card' | 'summary';
+type Screen = 'landing' | 'category' | 'other' | 'details' | 'verify' | 'plan' | 'mockup' | 'questionnaire' | 'image' | 'card' | 'cardDone' | 'summary';
 interface Draft {
   step: string; status: string; host: { name: string } | null; category: { id: string; name: string; icon: string; defaultTemplate: string } | null; otherText: string | null;
   details: { fullName: string | null; businessName: string | null; phone: string | null; whatsapp: string | null; email: string | null; phoneVerified: boolean; contactConsent: boolean };
   planId: string | null; plan: { id: string; code: string; name: string; features: Record<string, boolean> } | null; priceMonthly: number | null; joinFee: number | null;
   answers: Record<string, any> | null; card: CardData | null; template: CardTemplate; imageKind: string; imageFileId: string | null; cardApproved: boolean;
+  cardSlug: string | null; cardUrl: string | null; cardImageUrl: string | null; cardPublic: boolean;
   plans: { id: string; code: string; name: string; description: string; monthlyPrice: number; joinFee: number; features: Record<string, boolean>; highlights: string[] }[];
   approval: { status: string; sentAt: string } | null; agreement: { version: string; title: string; body: string } | null;
   payment: { status: string; failureReason: string | null } | null; completion: { advCode: string; subscriptionStatus: string; expectedInstallDate: string | null } | null;
   settings: { requireEmail: boolean };
 }
 const ORDER_BASIC: Screen[] = ['landing', 'category', 'details', 'verify', 'plan', 'mockup', 'summary'];
-const ORDER_PLUS: Screen[] = ['landing', 'category', 'details', 'verify', 'plan', 'mockup', 'questionnaire', 'image', 'card', 'summary'];
-const stepToScreen: Record<string, Screen> = { landing: 'landing', details: 'details', new_category: 'details', plan: 'plan', mockup: 'mockup', questionnaire: 'questionnaire', image: 'image', card: 'card', submit: 'summary' };
+const ORDER_PLUS: Screen[] = ['landing', 'category', 'details', 'verify', 'plan', 'mockup', 'questionnaire', 'image', 'card', 'cardDone', 'summary'];
+// Resume on the screen the registrant last saw (any screen name is a valid step; server-side step names are mapped).
+const SCREENS: Screen[] = ['landing', 'category', 'other', 'details', 'verify', 'plan', 'mockup', 'questionnaire', 'image', 'card', 'cardDone', 'summary'];
+const stepToScreen: Record<string, Screen> = { ...Object.fromEntries(SCREENS.map((s) => [s, s])), new_category: 'details', submit: 'summary' };
 
 export default function Register() {
   const { token } = useParams();
@@ -56,10 +60,10 @@ function Wizard({ token }: { token: string }) {
   const refresh = () => qc.invalidateQueries({ queryKey: ['draft', token] });
 
   // Server-driven states after submission
-  if (d.status === 'PENDING_HOST') return <Shell host={d.host?.name}><PendingHost d={d} token={token} onChange={set} /></Shell>;
+  if (d.status === 'PENDING_HOST') return <Shell host={d.host?.name}><PendingHost d={d} token={token} onChange={set} /><MyCard d={d} token={token} /></Shell>;
   if (d.status === 'HOST_REJECTED') return <Shell host={d.host?.name}><Rejected /></Shell>;
-  if (d.status === 'HOST_APPROVED' || d.status === 'PAYMENT_FAILED') return <Shell host={d.host?.name} step={[11, 12]}><Payment d={d} token={token} /></Shell>;
-  if (d.status === 'COMPLETED') return <Shell host={d.host?.name}><Done d={d} /></Shell>;
+  if (d.status === 'HOST_APPROVED' || d.status === 'PAYMENT_FAILED') return <Shell host={d.host?.name} step={[11, 12]}><Payment d={d} token={token} /><MyCard d={d} token={token} /></Shell>;
+  if (d.status === 'COMPLETED') return <Shell host={d.host?.name}><Done d={d} /><MyCard d={d} token={token} done /></Shell>;
 
   const order = d.plan?.features.card ? ORDER_PLUS : ORDER_BASIC;
   const idx = Math.max(0, order.indexOf(screen === 'other' ? 'category' : screen));
@@ -80,6 +84,7 @@ function Wizard({ token }: { token: string }) {
       {screen === 'questionnaire' && <Questionnaire {...props} />}
       {screen === 'image' && <ImageStep {...props} />}
       {screen === 'card' && <CardStep {...props} />}
+      {screen === 'cardDone' && <CardDone {...props} />}
       {screen === 'summary' && <Summary {...props} />}
     </Shell>
   );
@@ -492,13 +497,14 @@ function ImageStep({ d, token, set, refresh, next, back }: P) {
 }
 
 // 9 ─ Card draft (AI) & approval
-function CardStep({ d, token, set, next, back }: P) {
+function CardStep({ d, token, set, go, back }: P) {
   const toast = useToast();
   const [card, setCard] = useState<CardData | null>(d.card);
   const [template, setTemplate] = useState<CardTemplate>(d.template ?? 'CLASSIC');
   const gen = useMutation({ mutationFn: () => api.post<Draft>(`/api/register/${token}/card/generate`), onSuccess: (v) => { set(v); setCard(v.card); }, onError: toast.err });
   useEffect(() => { if (!d.card) gen.mutate(); /* eslint-disable-next-line */ }, []);
-  const approve = useMutation({ mutationFn: () => api.post<Draft>(`/api/register/${token}/card/approve`, { card, template }), onSuccess: (v) => { set(v); next(); }, onError: toast.err });
+  // The success screen is shown only after the server confirmed the save (never on failure).
+  const approve = useMutation({ mutationFn: () => api.post<Draft>(`/api/register/${token}/card/approve`, { card, template }), onSuccess: (v) => { set(v); go('cardDone'); }, onError: toast.err });
   if (!card) return <Loading label="מכינים עבורך טיוטת כרטיס…" />;
   const u = (k: keyof CardData) => (e: { target: { value: string } }) => setCard({ ...card, [k]: e.target.value });
   return (
@@ -507,7 +513,7 @@ function CardStep({ d, token, set, next, back }: P) {
       <div className="flex gap-2 mb-4 overflow-x-auto">
         {TEMPLATES.map((t) => <button key={t.key} onClick={() => setTemplate(t.key)} className={cx('px-4 py-2 rounded-xl border text-sm whitespace-nowrap', template === t.key ? 'bg-navy-800 text-white border-navy-800' : 'bg-white border-sand-300')}>{t.name}</button>)}
       </div>
-      <CardPreview data={card} template={template} icon={d.category?.icon} hostName={d.host?.name} />
+      <CardPreview data={card} template={template} icon={d.category?.icon} imageUrl={d.cardImageUrl} hostName={d.host?.name} category={d.category?.name} />
       <Card className="mt-5 grid gap-3">
         <Field label="כותרת"><Input value={card.title ?? ''} onChange={u('title')} maxLength={120} /></Field>
         <Field label="תיאור קצר" hint="עד 500 תווים. ללא הבטחות או סופרלטיבים."><Textarea value={card.description ?? ''} onChange={u('description')} maxLength={500} rows={4} /></Field>
@@ -515,7 +521,44 @@ function CardStep({ d, token, set, next, back }: P) {
         <Field label="אזורי שירות" hint="מופרדים בפסיק"><Input value={(card.serviceAreas ?? []).join(', ')} onChange={(e) => setCard({ ...card, serviceAreas: e.target.value.split(',').map((s) => s.trim()).filter(Boolean) })} /></Field>
         <Button variant="ghost" size="sm" loading={gen.isPending} onClick={() => gen.mutate()}>יצירת טיוטה מחדש</Button>
       </Card>
-      <Nav back={back}><Button size="lg" loading={approve.isPending} onClick={() => approve.mutate()}>אישור הכרטיס</Button></Nav>
+      <Nav back={back}><Button size="lg" loading={approve.isPending} disabled={approve.isPending} onClick={() => approve.mutate()}>{d.cardApproved ? 'שמירת השינויים בכרטיס' : 'יצירת הכרטיס'}</Button></Nav>
+    </div>
+  );
+}
+
+// 10b ─ Card created: what was saved, where it lives and what happens next
+function CardDone({ d, token, go, next }: P) {
+  if (!d.card || !d.cardUrl || !d.cardSlug) return <Loading />;
+  return (
+    <CardSuccess
+      preview={<CardPreview data={d.card} template={d.template} icon={d.category?.icon} imageUrl={d.cardImageUrl} hostName={d.host?.name} category={d.category?.name} />}
+      url={d.cardUrl}
+      viewHref={`/c/${d.cardSlug}?rt=${encodeURIComponent(token)}`}
+      isPublic={false}
+      statusLabel="נשמר · יפורסם לאחר ההתקנה"
+      reason="הכרטיס נשמר יחד עם בקשת ההצטרפות שלך. הוא יפורסם בכתובת הזו מיד לאחר התקנת הגלופה, והגלופה תוביל אליו."
+      name={d.card.businessName || d.card.fullName}
+      onEdit={() => go('card')}
+      primary={{ label: 'המשך להשלמת ההרשמה', onClick: next }}
+      secondary={<p className="text-xs text-center text-navy-400">לאחר ההצטרפות הכרטיס יופיע באזור האישי, תחת "כרטיס הביקור שלי", שם אפשר לערוך אותו בכל עת.</p>}
+    />
+  );
+}
+
+/** After submission the card is part of the advertiser's account; keep it visible on every later screen. */
+function MyCard({ d, token, done }: { d: Draft; token: string; done?: boolean }) {
+  if (!d.card || !d.cardUrl || !d.cardSlug) return null;
+  return (
+    <div className="mt-8 grid gap-3 text-right">
+      <h2 className="text-lg font-semibold">כרטיס הביקור שלך</h2>
+      <CardLinkPanel
+        url={d.cardUrl}
+        viewHref={d.cardPublic ? d.cardUrl : `/c/${d.cardSlug}?rt=${encodeURIComponent(token)}`}
+        isPublic={d.cardPublic}
+        statusLabel={d.cardPublic ? 'מפורסם' : 'נשמר · יפורסם לאחר ההתקנה'}
+        reason={done ? 'לעריכה: אזור אישי ← כרטיס הביקור שלי.' : 'הכרטיס שמור בחשבונך ויפורסם בכתובת הזו מיד לאחר התקנת הגלופה.'}
+        name={d.card.businessName || d.card.fullName}
+      />
     </div>
   );
 }
@@ -543,7 +586,7 @@ function Summary({ d, token, set, back, go }: P) {
           </div>
         ))}
       </Card>
-      {d.plan?.features.card && d.card && <div className="mt-5"><CardPreview data={d.card} template={d.template} icon={d.category?.icon} compact /></div>}
+      {d.plan?.features.card && d.card && <div className="mt-5 grid gap-2"><CardPreview data={d.card} template={d.template} icon={d.category?.icon} imageUrl={d.cardImageUrl} category={d.category?.name} compact />{d.cardUrl && <div className="text-center text-xs text-navy-500">הכרטיס שמור בכתובת <span className="ltr font-medium">{d.cardUrl.replace(/^https?:\/\//, '')}</span> · <button className="text-teal-700 underline" onClick={() => go('card')}>עריכה</button></div>}</div>}
       <Notice tone="sand" className="mt-5">לא יבוצע חיוב בשלב זה. החיוב החודשי יתחיל רק לאחר התקנת הגלופה.</Notice>
       <Nav back={back}><Button size="lg" loading={submit.isPending} onClick={() => submit.mutate()}>שליחת הבקשה לבית העסק</Button></Nav>
     </div>

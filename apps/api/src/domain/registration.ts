@@ -11,8 +11,9 @@ import { raiseAlert, createTask } from './alerts.js';
 import { notify, recipientForHost } from './notifications.js';
 import { categoryView, processOtherText } from './catalog.js';
 import { ai, factFilter } from '../ai/provider.js';
-import { cardDataSchema, createCard, type CardData } from './cards.js';
-import { transitionSubscription } from './state.js';
+import { cardDataSchema, cardUrl, createCard, saveCardForAdvertiser, type CardData } from './cards.js';
+import { signedFileUrl } from '../providers/storage.js';
+import { transitionCard, transitionSubscription } from './state.js';
 import { payments } from '../providers/payments.js';
 import { chargePayment } from './billing.js';
 import { fulfilPlaqueForSubscription } from './plaques.js';
@@ -83,6 +84,10 @@ export async function draftView(token: string) {
     imageKind: d.imageKind,
     imageFileId: d.imageFileId,
     cardApproved: !!d.cardApprovedAt,
+    cardSlug: d.cardSlug,
+    cardUrl: d.cardSlug ? cardUrl(d.cardSlug) : null,
+    cardImageUrl: d.imageKind !== 'ICON' && d.imageFileId ? signedFileUrl(d.imageFileId, 3600) : null,
+    cardPublic: await draftCardPublic(d.advertiserId),
     plans,
     approval: approval ? { status: approval.decision ?? (approval.expiresAt < new Date() ? 'EXPIRED' : 'PENDING'), sentAt: approval.createdAt } : null,
     agreement: agreement ? { version: agreement.version, title: agreement.title, body: agreement.body } : null,
@@ -296,7 +301,10 @@ export async function approveCard(token: string, card: CardData, template: 'CLAS
   assertEditable(d);
   const { validateCardForPublish } = await import('./cards.js');
   const clean = validateCardForPublish(card);
-  await prisma.registrationDraft.update({ where: { id: d.id }, data: { cardDraft: clean as never, template, cardApprovedAt: new Date() } });
+  // The permanent public address is reserved now, so the registrant sees the real link right after creating the card.
+  const { uniqueSlug } = await import('./cards.js');
+  const cardSlug = d.cardSlug ?? (await uniqueSlug(prisma, clean.businessName || clean.fullName, d.id));
+  await prisma.registrationDraft.update({ where: { id: d.id }, data: { cardDraft: clean as never, template, cardApprovedAt: new Date(), cardSlug } });
   await touch(d.id, 'submit');
   return draftView(token);
 }
@@ -320,6 +328,10 @@ export async function submitRegistration(token: string) {
       data: { advertiserId: adv.id, hostId: d.hostId, planId: d.planId!, priceMonthly: d.priceMonthly!, joinFee: d.joinFee!, status: 'DRAFT' },
     });
     await transitionSubscription(tx, sub.id, 'PENDING_HOST_APPROVAL', { type: 'PUBLIC', label: 'registrant' }, { reason: 'הרשמה נשלחה' });
+    // The approved card is stored as the advertiser's card right away (unpublished), at the address reserved on approval.
+    if (features.card && d.cardDraft) {
+      await saveCardForAdvertiser(tx, adv.id, d.cardDraft as CardData, (d.template ?? 'CLASSIC') as never, 'USER', { type: 'PUBLIC', label: 'registrant' }, { aiOriginal: d.cardAiOriginal ?? undefined, reservedSlug: d.cardSlug });
+    }
     await tx.registrationDraft.update({ where: { id: d.id }, data: { status: 'PENDING_HOST', step: 'pending_host', advertiserId: adv.id, subscriptionId: sub.id } });
     await audit(tx, { type: 'PUBLIC', label: 'registrant' }, 'RegistrationDraft', d.id, 'registration.submitted', { after: { advertiserId: adv.id, subscriptionId: sub.id } });
     return { adv, sub };
@@ -457,10 +469,11 @@ export async function completeJoin(paymentId: string) {
     await tx.agreementAcceptance.updateMany({ where: { draftId: p.draftId, advertiserId: null }, data: { advertiserId: sub.advertiserId } });
     const draft = p.draftId ? await tx.registrationDraft.findUnique({ where: { id: p.draftId } }) : null;
     const features = (sub.plan.features ?? {}) as Record<string, boolean>;
-    if (features.card && draft?.cardDraft && !sub.advertiser.card) {
-      const card = await createCard(tx, sub.advertiserId, draft.cardDraft as CardData, (draft.template ?? 'CLASSIC') as never, 'USER', SYSTEM, draft.cardAiOriginal ?? undefined);
+    if (features.card && draft?.cardDraft) {
+      // Registrations submitted before cards were saved at submission still get their card here.
+      const card = sub.advertiser.card ?? (await createCard(tx, sub.advertiserId, draft.cardDraft as CardData, (draft.template ?? 'CLASSIC') as never, 'USER', SYSTEM, draft.cardAiOriginal ?? undefined, draft.cardSlug));
       const publishEarly = await getSetting('card.publishBeforeInstall');
-      if (publishEarly) await tx.digitalCard.update({ where: { id: card.id }, data: { status: 'ACTIVE', publishedAt: new Date() } });
+      if (publishEarly) await transitionCard(tx, card.id, 'ACTIVE', SYSTEM, 'פרסום לפני התקנה (הגדרה)');
     }
     if (draft) await tx.registrationDraft.update({ where: { id: draft.id }, data: { status: 'COMPLETED', step: 'done' } });
     if (draft?.imageFileId) await tx.storedFile.update({ where: { id: draft.imageFileId }, data: { ownerType: 'ADVERTISER', ownerId: sub.advertiserId, isPublic: true } });
@@ -516,4 +529,12 @@ export async function remindHostApprovals() {
     await prisma.hostApproval.update({ where: { id: a.id }, data: { reminders: { increment: 1 } } });
   }
   return list.length;
+}
+
+async function draftCardPublic(advertiserId: string | null) {
+  if (!advertiserId) return false;
+  const c = await prisma.digitalCard.findUnique({ where: { advertiserId }, include: { advertiser: { include: { subscriptions: { where: { status: { notIn: ['CANCELLED', 'REJECTED'] } } } } } } });
+  if (!c) return false;
+  const { cardVisibility } = await import('./cards.js');
+  return (await cardVisibility(c, c.advertiser.subscriptions)).isPublic;
 }

@@ -1,5 +1,7 @@
 // Server-rendered public pages: digital card (fast, OG tags, < 1.5s on 4G — no JS bundle), neutral pages, fallback.
 import { config } from '../config.js';
+import fs from 'node:fs';
+import path from 'node:path';
 import { displayPhone, waDigits } from '../lib/phone.js';
 
 const esc = (s: unknown) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
@@ -25,10 +27,11 @@ export function fallbackPage() {
   return neutralPage('השירות יחזור בקרוב', 'אנחנו מבצעים עבודת תחזוקה קצרה. נסו לסרוק שוב בעוד מספר דקות.', 503);
 }
 
+// Three card themes (chosen by the advertiser). Each has a hero gradient, an accent and a matching soft tint.
 const TEMPLATES = {
-  CLASSIC: { header: 'linear-gradient(160deg,#0f2340,#1b3a63)', accent: '#0f766e', accentText: '#0f766e', call: '#0f766e', radius: '14px', titleFont: "700 22px/1.3 Heebo,Arial" },
-  BOLD: { header: 'linear-gradient(160deg,#1d4ed8,#2563eb)', accent: '#1d4ed8', accentText: '#1d4ed8', call: '#1d4ed8', radius: '999px', titleFont: "800 23px/1.25 Heebo,Arial" },
-  WARM: { header: 'linear-gradient(160deg,#6b4423,#8b5a2b)', accent: '#8b5a2b', accentText: '#7c4a1e', call: '#8b5a2b', radius: '12px', titleFont: "700 22px/1.35 Georgia,'Frank Ruhl Libre',serif" },
+  CLASSIC: { hero: 'linear-gradient(150deg,#0b1a30 0%,#13294b 55%,#1d4e6b 100%)', glow: 'rgba(45,212,191,.28)', accent: '#0f766e', accentDeep: '#0b5d57', tint: '#ecf7f5', ink: '#0f2340', display: "'Heebo',system-ui,sans-serif" },
+  BOLD: { hero: 'linear-gradient(150deg,#0b2a6f 0%,#1d4ed8 60%,#0ea5e9 100%)', glow: 'rgba(125,211,252,.35)', accent: '#1d4ed8', accentDeep: '#1e3a8a', tint: '#eef4ff', ink: '#0b1f4d', display: "'Heebo',system-ui,sans-serif" },
+  WARM: { hero: 'linear-gradient(150deg,#3b2414 0%,#6b4423 55%,#a0703f 100%)', glow: 'rgba(251,191,36,.25)', accent: '#8b5a2b', accentDeep: '#6b4423', tint: '#faf3ea', ink: '#2b1a0e', display: "'Frank Ruhl Libre','Heebo',Georgia,serif" },
 } as const;
 
 export interface CardRenderInput {
@@ -39,63 +42,136 @@ export interface CardRenderInput {
   imageUrl: string | null;
   source: string;
   preview?: boolean;
+  category?: string | null;
 }
 
-const SOCIAL_ICON: Record<string, string> = {
-  website: '<path d="M12 2a10 10 0 100 20 10 10 0 000-20zm0 0c3 3 3 17 0 20M12 2c-3 3-3 17 0 20M2 12h20"/>',
+const ICON: Record<string, string> = {
+  website: '<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.8 3 2.8 15 0 18M12 3c-2.8 3-2.8 15 0 18"/>',
   facebook: '<path d="M14 8h3V4h-3a4 4 0 00-4 4v2H8v4h2v8h4v-8h3l1-4h-4V8z"/>',
   instagram: '<rect x="3" y="3" width="18" height="18" rx="5"/><circle cx="12" cy="12" r="4"/><circle cx="17.5" cy="6.5" r="1"/>',
   linkedin: '<path d="M4 9h4v11H4zM6 3a2 2 0 110 4 2 2 0 010-4zM10 9h4v2c1-2 6-3 6 2v7h-4v-6c0-2-2-2-2 0v6h-4z"/>',
   email: '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 7l9 6 9-6"/>',
+  phone: '<path d="M5 4h3l2 5-2.5 1.5a11 11 0 005 5L14 13l5 2v3a2 2 0 01-2 2A15 15 0 013 6a2 2 0 012-2"/>',
+  whatsapp: '<path d="M4 20l1.3-3.9A8 8 0 1112 20a8 8 0 01-4.1-1.1z"/><path d="M9 9.5c0 3 2.5 5.5 5.5 5.5l1-1.5-2-1-1 .8a4 4 0 01-2-2l.8-1-1-2z"/>',
+  pin: '<path d="M12 21s-7-6.2-7-11a7 7 0 1114 0c0 4.8-7 11-7 11z"/><circle cx="12" cy="10" r="2.5"/>',
+  share: '<circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="M8.6 13.5l6.8 4M15.4 6.5l-6.8 4"/>',
+  save: '<path d="M16 21v-2a4 4 0 00-4-4H6a4 4 0 00-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M19 8v6M22 11h-6"/>',
+  check: '<path d="M5 12.5l4.5 4.5L19 7.5"/>',
 };
-const LABEL: Record<string, string> = { website: 'אתר', facebook: 'פייסבוק', instagram: 'אינסטגרם', linkedin: 'לינקדאין', email: 'דוא"ל' };
+const svg = (k: string, size = 20) => `<svg viewBox="0 0 24 24" width="${size}" height="${size}" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICON[k]}</svg>`;
+const SOCIAL_LABEL: Record<string, string> = { website: 'אתר', facebook: 'פייסבוק', instagram: 'אינסטגרם', linkedin: 'לינקדאין' };
+const safeUrl = (u: unknown) => (typeof u === 'string' && /^https?:\/\/[^\s"'<>]+$/i.test(u) ? u : null);
+const hostOf = (u: string) => { try { return new URL(u).hostname.replace(/^www\./, ''); } catch { return u; } };
 
+// Heebo is bundled with the web app; the card page reuses that file when it exists (no third-party font request).
+let fontCss: string | null = null;
+function fontFace() {
+  if (fontCss !== null) return fontCss;
+  fontCss = '';
+  try {
+    const dir = path.join(path.resolve(config.webDistDir), 'assets');
+    const f = fs.readdirSync(dir).find((x) => /^heebo-hebrew-wght-normal-.*\.woff2$/.test(x));
+    const l = fs.readdirSync(dir).find((x) => /^heebo-latin-wght-normal-.*\.woff2$/.test(x));
+    if (f) fontCss += `@font-face{font-family:'Heebo';font-style:normal;font-display:swap;font-weight:100 900;src:url(/assets/${f}) format('woff2');unicode-range:U+0307-0308,U+0590-05FF,U+200C-2010,U+20AA,U+25CC,U+FB1D-FB4F}`;
+    if (l) fontCss += `@font-face{font-family:'Heebo';font-style:normal;font-display:swap;font-weight:100 900;src:url(/assets/${l}) format('woff2');unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+2000-206F,U+20AC,U+2122,U+2212,U+2215}`;
+  } catch { /* fonts are optional */ }
+  return fontCss;
+}
+
+/** Public digital business card (mobile first, no JS bundle). Only fields that were filled in are shown. */
 export function cardPage(c: CardRenderInput) {
   const t = TEMPLATES[c.template] ?? TEMPLATES.CLASSIC;
   const d = c.data;
   const url = `${config.publicBaseUrl}/c/${c.slug}`;
-  const title = `${d.fullName}${d.businessName ? ' · ' + d.businessName : ''}`;
-  const desc = d.title || d.description || 'כרטיס ביקור דיגיטלי';
-  const img = c.imageUrl
-    ? `<img src="${esc(c.imageUrl)}" alt="" width="96" height="96" style="width:96px;height:96px;border-radius:24px;object-fit:cover">`
-    : `<div class="ic" aria-hidden="true">${c.iconSvg}</div>`;
-  const services = (d.services ?? []).map((s: string) => `<li>${esc(s)}</li>`).join('');
-  const areas = (d.serviceAreas ?? []).join(' · ');
-  const wa = d.whatsapp ? `<a class="b wa" data-ch="WHATSAPP" href="https://wa.me/${waDigits(d.whatsapp)}" rel="noopener">וואטסאפ</a>` : '';
-  const call = d.phone ? `<a class="b call" data-ch="PHONE" href="tel:${esc(d.phone)}">שיחה · ${esc(displayPhone(d.phone))}</a>` : '';
-  const links = ['website', 'facebook', 'instagram', 'linkedin', 'email']
-    .filter((k) => d[k])
-    .map((k) => `<a class="l" data-ch="${k.toUpperCase()}" href="${k === 'email' ? 'mailto:' + esc(d.email) : esc(d[k])}" rel="noopener" target="_blank" aria-label="${LABEL[k]}"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${SOCIAL_ICON[k]}</svg><span>${LABEL[k]}</span></a>`)
-    .join('');
-  return `<!doctype html><html lang="he" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>${esc(title)}</title><meta name="description" content="${esc(desc)}">
-<meta property="og:type" content="profile"><meta property="og:title" content="${esc(title)}"><meta property="og:description" content="${esc(desc)}"><meta property="og:url" content="${esc(url)}">
-${c.imageUrl ? `<meta property="og:image" content="${esc(config.publicBaseUrl + c.imageUrl)}">` : ''}<meta name="twitter:card" content="summary">
-${c.preview ? '<meta name="robots" content="noindex">' : ''}<link rel="canonical" href="${esc(url)}">
-<style>${BASE_CSS}
-.hd{background:${t.header};height:120px;color:#fff;font-size:12px;opacity:.95;text-align:center;padding-top:14px}
-.top{margin-top:-52px;text-align:center;padding:0 24px}.ic,.top img{display:inline-flex;width:96px;height:96px;border-radius:24px;background:#fff;box-shadow:0 8px 24px rgba(15,35,64,.15);align-items:center;justify-content:center;color:${t.accent}}
-.ic svg{width:56px;height:56px}h1{font:${t.titleFont};margin:16px 0 2px}.biz{color:#64748b;font-size:14px}.ttl{color:${t.accentText};font-weight:700;margin:12px 0 6px;font-size:16px}
-.desc{color:#334155;line-height:1.7;font-size:15px;margin:0 0 14px}ul{list-style:none;padding:0;margin:0 0 18px;display:flex;flex-wrap:wrap;gap:8px;justify-content:center}
-li{border:1px solid #e2e8f0;border-radius:999px;padding:6px 12px;font-size:13px;color:#334155;background:#f8fafc}
-.cta{display:grid;gap:10px;padding:0 24px}.b{display:block;text-align:center;text-decoration:none;font-weight:700;padding:15px;border-radius:${t.radius};font-size:16px}
-.wa{background:#15803d;color:#fff}.call{background:${t.call};color:#fff}.row{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;padding:18px 24px 6px}
-.l{display:flex;flex-direction:column;align-items:center;gap:4px;text-decoration:none;color:#334155;font-size:11px;min-width:58px;padding:8px;border-radius:12px;background:#f1f5f9}
-.area{color:#64748b;font-size:13px;text-align:center;padding:6px 24px}.sec{display:grid;grid-template-columns:1fr 1fr;gap:10px;padding:14px 24px}
-.sec a,.sec button{font:600 14px Heebo,Arial;border:1px solid #cbd5e1;background:#fff;border-radius:12px;padding:12px;color:#0f2340;text-decoration:none;text-align:center;cursor:pointer}
-.pv{background:#fff3cd;color:#7a5b00;text-align:center;font-size:13px;padding:8px}</style></head>
-<body><main class="wrap">${config.demoMode ? '<div class="pv" role="note">סביבת הדגמה – עסק ופרטי קשר בדויים</div>' : ''}${c.preview ? '<div class="pv">תצוגה מקדימה – הכרטיס עדיין אינו ציבורי</div>' : ''}
-<div class="hd">כרטיס ביקור דיגיטלי</div>
-<section class="top">${img}<h1>${esc(d.fullName)}</h1>${d.businessName ? `<div class="biz">${esc(d.businessName)}</div>` : ''}
-${d.title ? `<div class="ttl">${esc(d.title)}</div>` : ''}${d.description ? `<p class="desc">${esc(d.description)}</p>` : ''}${services ? `<ul>${services}</ul>` : ''}</section>
-<div class="cta">${wa}${call}</div>${links ? `<div class="row">${links}</div>` : ''}
-${d.address || areas ? `<div class="area">${esc(d.address ?? '')}${d.address && areas ? ' · ' : ''}${areas ? 'אזורי שירות: ' + esc(areas) : ''}</div>` : ''}
-<div class="sec"><a data-ch="VCARD" href="/c/${esc(c.slug)}/vcard">שמירת איש קשר</a><button type="button" id="share" data-ch="SHARE">שיתוף הכרטיס</button></div>
-<div class="brand">◆ חלק מרשת ההמלצות · <b>${esc(config.brandName)}</b></div></main>
-<script>(function(){var s=${JSON.stringify(c.source)},u='/api/c/${esc(c.slug)}/click',pv=${c.preview ? 'true' : 'false'};
+  const name = String(d.fullName ?? '').trim();
+  const biz = String(d.businessName ?? '').trim();
+  const heading = biz || name;
+  const role = String(d.title ?? '').trim() || c.category || '';
+  const title = `${heading}${role ? ' · ' + role : ''}`;
+  const desc = String(d.description ?? '').trim();
+  const services: string[] = (Array.isArray(d.services) ? d.services : []).map((x: unknown) => String(x).trim()).filter(Boolean);
+  const areas: string[] = (Array.isArray(d.serviceAreas) ? d.serviceAreas : []).map((x: unknown) => String(x).trim()).filter(Boolean);
+  const address = String(d.address ?? '').trim();
+  const wa = d.whatsapp ? waDigits(d.whatsapp) : '';
+  const tel = typeof d.phone === 'string' && /^\+?\d{7,15}$/.test(d.phone) ? d.phone : '';
+  const email = typeof d.email === 'string' && /^[^\s@<>"']+@[^\s@<>"']+\.[^\s@<>"']+$/.test(d.email) ? d.email : '';
+  const socials = (['website', 'instagram', 'facebook', 'linkedin'] as const).map((k) => [k, safeUrl(d[k])] as const).filter(([, v]) => v) as [string, string][];
+  const mapUrl = address ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(address)}` : '';
+  const waText = encodeURIComponent(`שלום${name ? ' ' + name.split(' ')[0] : ''}, הגעתי דרך כרטיס הביקור הדיגיטלי שלך`);
+
+  const avatar = c.imageUrl
+    ? `<img class="av" src="${esc(c.imageUrl)}" alt="${esc(heading)}" width="112" height="112">`
+    : `<div class="av ic" role="img" aria-label="${esc(c.category ?? 'סמל מקצועי')}">${c.iconSvg}</div>`;
+  const primary = [
+    wa && `<a class="cta wa" data-ch="WHATSAPP" href="https://wa.me/${esc(wa)}?text=${waText}" rel="noopener">${svg('whatsapp', 22)}<span>WhatsApp</span></a>`,
+    tel && `<a class="cta call" data-ch="PHONE" href="tel:${esc(tel)}">${svg('phone', 22)}<span>חיוג</span></a>`,
+  ].filter(Boolean);
+  const contacts = [
+    tel && `<a class="row" data-ch="PHONE" href="tel:${esc(tel)}"><span class="ri">${svg('phone')}</span><span class="rt"><small>טלפון</small><b class="ltr">${esc(displayPhone(tel))}</b></span></a>`,
+    wa && wa !== waDigits(tel || '') && `<a class="row" data-ch="WHATSAPP" href="https://wa.me/${esc(wa)}" rel="noopener"><span class="ri">${svg('whatsapp')}</span><span class="rt"><small>WhatsApp</small><b class="ltr">${esc(displayPhone(d.whatsapp))}</b></span></a>`,
+    email && `<a class="row" data-ch="EMAIL" href="mailto:${esc(email)}"><span class="ri">${svg('email')}</span><span class="rt"><small>דוא״ל</small><b class="ltr">${esc(email)}</b></span></a>`,
+    safeUrl(d.website) && `<a class="row" data-ch="WEBSITE" href="${esc(d.website)}" rel="noopener" target="_blank"><span class="ri">${svg('website')}</span><span class="rt"><small>אתר</small><b class="ltr">${esc(hostOf(d.website))}</b></span></a>`,
+    address && `<a class="row" href="${esc(mapUrl)}" rel="noopener" target="_blank"><span class="ri">${svg('pin')}</span><span class="rt"><small>כתובת</small><b>${esc(address)}</b></span></a>`,
+  ].filter(Boolean);
+  const social = socials.filter(([k]) => k !== 'website').map(([k, v]) => `<a class="so" data-ch="${k.toUpperCase()}" href="${esc(v)}" rel="noopener" target="_blank" aria-label="${SOCIAL_LABEL[k]}">${svg(k, 22)}</a>`).join('');
+
+  return `<!doctype html><html lang="he" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>${esc(title)}</title><meta name="description" content="${esc(desc || role || 'כרטיס ביקור דיגיטלי')}"><meta name="theme-color" content="${t.accentDeep}">
+<meta property="og:type" content="profile"><meta property="og:title" content="${esc(title)}"><meta property="og:description" content="${esc(desc || role || 'כרטיס ביקור דיגיטלי')}"><meta property="og:url" content="${esc(url)}">
+${c.imageUrl && !c.preview ? `<meta property="og:image" content="${esc(config.publicBaseUrl + c.imageUrl)}">` : ''}<meta name="twitter:card" content="summary">
+${c.preview ? '<meta name="robots" content="noindex"><meta name="referrer" content="no-referrer">' : ''}<link rel="canonical" href="${esc(url)}">
+<style>${fontFace()}
+*{box-sizing:border-box}html,body{margin:0}
+body{font-family:'Heebo',system-ui,-apple-system,'Segoe UI',Arial,sans-serif;color:${t.ink};background:#eef0f3;-webkit-font-smoothing:antialiased;line-height:1.5}
+@media(min-width:560px){body{background:radial-gradient(1200px 600px at 50% -10%,${t.glow},transparent),#e9ecf1;padding:32px 0}}
+a{color:inherit;text-decoration:none}a:focus-visible,button:focus-visible{outline:3px solid ${t.accent};outline-offset:3px;border-radius:14px}
+.ltr{direction:ltr;unicode-bidi:isolate}
+.wrap{max-width:480px;margin:0 auto;background:#fbfbfa;min-height:100dvh;position:relative;overflow:hidden}
+@media(min-width:560px){.wrap{min-height:auto;border-radius:32px;box-shadow:0 30px 80px -20px rgba(15,35,64,.35),0 0 0 1px rgba(15,35,64,.06)}}
+.note{background:#fff7db;color:#6b4e00;text-align:center;font-size:13px;padding:9px 16px;font-weight:500}
+.hero{background:${t.hero};color:#fff;padding:22px 22px 86px;position:relative;isolation:isolate}
+.hero:before{content:"";position:absolute;inset:0;background:radial-gradient(420px 220px at 85% 0%,${t.glow},transparent 70%),radial-gradient(300px 200px at 0% 100%,rgba(255,255,255,.08),transparent 70%);z-index:-1}
+.hero:after{content:"";position:absolute;inset:0;background-image:linear-gradient(rgba(255,255,255,.04) 1px,transparent 1px),linear-gradient(90deg,rgba(255,255,255,.04) 1px,transparent 1px);background-size:22px 22px;mask-image:linear-gradient(#000,transparent);z-index:-1}
+.bar{display:flex;align-items:center;justify-content:space-between;font-size:12px;letter-spacing:.02em;opacity:.9}
+.bar .mk{display:flex;align-items:center;gap:8px}.bar .dot{width:8px;height:8px;border-radius:2px;background:#5eead4;transform:rotate(45deg)}
+.ib{display:inline-grid;place-items:center;width:40px;height:40px;border-radius:14px;background:rgba(255,255,255,.12);border:1px solid rgba(255,255,255,.18);color:#fff;cursor:pointer;backdrop-filter:blur(6px)}
+.id{margin:-70px 20px 0;background:#fff;border-radius:28px;padding:0 22px 22px;text-align:center;box-shadow:0 18px 50px -18px rgba(15,35,64,.28),0 0 0 1px rgba(15,35,64,.05);position:relative}
+.av{display:inline-grid;place-items:center;width:112px;height:112px;border-radius:30px;object-fit:cover;background:#fff;margin-top:-56px;box-shadow:0 12px 30px -8px rgba(15,35,64,.35),0 0 0 5px #fff;color:${t.accent}}
+.av.ic{background:linear-gradient(160deg,#fff,${t.tint})}.av.ic svg{width:60px;height:60px}
+h1{font-family:${t.display};font-size:26px;line-height:1.2;font-weight:800;margin:16px 0 4px;letter-spacing:-.01em}
+.who{font-size:15px;color:#475569;font-weight:500}.role{display:inline-flex;align-items:center;gap:6px;margin-top:12px;padding:6px 14px;border-radius:999px;background:${t.tint};color:${t.accentDeep};font-weight:700;font-size:13px}
+.ctas{display:grid;grid-template-columns:repeat(${Math.max(primary.length, 1)},1fr);gap:10px;margin-top:20px}
+.cta{display:flex;align-items:center;justify-content:center;gap:8px;height:54px;border-radius:18px;font-weight:700;font-size:16px;color:#fff;transition:transform .15s ease,box-shadow .15s ease}
+.cta:active{transform:scale(.98)}.wa{background:linear-gradient(160deg,#16a34a,#15803d);box-shadow:0 10px 22px -10px rgba(21,128,61,.7)}.call{background:linear-gradient(160deg,${t.accent},${t.accentDeep});box-shadow:0 10px 22px -10px ${t.accentDeep}}
+.socials{display:flex;justify-content:center;gap:10px;margin-top:16px}.so{display:grid;place-items:center;width:46px;height:46px;border-radius:16px;background:${t.tint};color:${t.accentDeep}}
+section.blk{margin:14px 20px 0;background:#fff;border-radius:24px;padding:20px 20px;box-shadow:0 0 0 1px rgba(15,35,64,.05)}
+.blk h2{margin:0 0 10px;font-size:13px;font-weight:700;color:#64748b;letter-spacing:.06em}
+.about{font-size:16px;line-height:1.75;color:#1e293b;margin:0;white-space:pre-line}
+.chips{list-style:none;margin:0;padding:0;display:flex;flex-wrap:wrap;gap:8px}.chips li{display:inline-flex;align-items:center;gap:6px;padding:8px 13px;border-radius:14px;background:${t.tint};color:${t.ink};font-size:14px;font-weight:500}
+.chips li svg{color:${t.accent}}.areas{margin-top:12px;font-size:14px;color:#475569}
+.row{display:flex;align-items:center;gap:14px;padding:12px 4px;border-top:1px solid #f1f5f9}.row:first-of-type{border-top:0}
+.ri{display:grid;place-items:center;width:42px;height:42px;border-radius:14px;background:${t.tint};color:${t.accentDeep};flex:none}
+.rt{display:grid;min-width:0}.rt small{font-size:12px;color:#64748b}.rt b{font-weight:600;font-size:15px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.acts{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:16px 20px 0}
+.act{display:flex;align-items:center;justify-content:center;gap:8px;height:52px;border-radius:18px;border:1px solid #e2e8f0;background:#fff;font:600 15px 'Heebo',system-ui,sans-serif;color:${t.ink};cursor:pointer}
+.foot{text-align:center;font-size:12px;color:#5b6b80;padding:22px 0 calc(28px + env(safe-area-inset-bottom))}.foot b{color:${t.accent}}
+.toast{position:fixed;left:50%;bottom:24px;transform:translate(-50%,20px);background:#0f172a;color:#fff;padding:10px 18px;border-radius:999px;font-size:14px;opacity:0;transition:all .2s;pointer-events:none}.toast.on{opacity:1;transform:translate(-50%,0)}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style></head>
+<body><main class="wrap">${config.demoMode ? '<div class="note" role="note">סביבת הדגמה – עסק ופרטי קשר בדויים</div>' : ''}${c.preview ? '<div class="note" role="note">תצוגה מקדימה פרטית – הכרטיס עדיין אינו ציבורי</div>' : ''}
+<header class="hero"><div class="bar"><span class="mk"><span class="dot" aria-hidden="true"></span>כרטיס ביקור דיגיטלי</span><button type="button" class="ib" data-share aria-label="שיתוף הכרטיס">${svg('share', 18)}</button></div></header>
+<section class="id" aria-label="פרטי העסק">${avatar}<h1>${esc(heading)}</h1>${biz && name ? `<div class="who">${esc(name)}</div>` : ''}${role ? `<div class="role">${esc(role)}</div>` : ''}
+${primary.length ? `<div class="ctas">${primary.join('')}</div>` : ''}${social ? `<div class="socials">${social}</div>` : ''}</section>
+${desc ? `<section class="blk"><h2>אודות</h2><p class="about">${esc(desc)}</p></section>` : ''}
+${services.length || areas.length ? `<section class="blk"><h2>שירותים ותחומי התמחות</h2>${services.length ? `<ul class="chips">${services.map((x) => `<li>${svg('check', 16)}${esc(x)}</li>`).join('')}</ul>` : ''}${areas.length ? `<div class="areas">אזורי שירות: ${esc(areas.join(' · '))}</div>` : ''}</section>` : ''}
+${contacts.length ? `<section class="blk"><h2>פרטי התקשרות</h2>${contacts.join('')}</section>` : ''}
+<div class="acts"><a class="act" data-ch="VCARD" href="/c/${esc(c.slug)}/vcard"${c.preview ? ' aria-disabled="true" tabindex="-1" style="opacity:.5;pointer-events:none"' : ''}>${svg('save')}<span>שמירת איש קשר</span></a><button type="button" class="act" data-share data-ch="SHARE">${svg('share')}<span>שיתוף הכרטיס</span></button></div>
+<div class="foot">◆ חלק מרשת ההמלצות · <b>${esc(config.brandName)}</b></div><div class="toast" role="status" aria-live="polite" id="toast"></div></main>
+<script>(function(){var s=${JSON.stringify(c.source)},u='/api/c/${esc(c.slug)}/click',pv=${c.preview ? 'true' : 'false'},url=${JSON.stringify(url)};
 function t(ch){if(pv)return;try{var b=JSON.stringify({channel:ch,source:s});navigator.sendBeacon?navigator.sendBeacon(u,new Blob([b],{type:'application/json'})):fetch(u,{method:'POST',headers:{'content-type':'application/json'},body:b,keepalive:true})}catch(e){}}
-document.querySelectorAll('[data-ch]').forEach(function(a){a.addEventListener('click',function(){t(a.getAttribute('data-ch'))})});
-document.getElementById('share').addEventListener('click',function(){var url=location.origin+'/c/${esc(c.slug)}';if(navigator.share){navigator.share({title:document.title,url:url}).catch(function(){})}else{navigator.clipboard&&navigator.clipboard.writeText(url);this.textContent='הקישור הועתק ✓'}});})();</script>
+function toast(m){var e=document.getElementById('toast');e.textContent=m;e.classList.add('on');setTimeout(function(){e.classList.remove('on')},2200)}
+document.querySelectorAll('[data-ch]').forEach(function(a){if(a.hasAttribute('data-share'))return;a.addEventListener('click',function(){t(a.getAttribute('data-ch'))})});
+document.querySelectorAll('[data-share]').forEach(function(b){b.addEventListener('click',function(){t('SHARE');if(navigator.share){navigator.share({title:document.title,url:url}).catch(function(){})}else if(navigator.clipboard){navigator.clipboard.writeText(url).then(function(){toast('הקישור הועתק')},function(){toast(url)})}else{toast(url)}})});})();</script>
 </body></html>`;
 }
 

@@ -34,7 +34,7 @@ async function deadControls(page: Page, path: string) {
   });
 }
 
-const ADMIN = ['/admin', '/admin/work', '/admin/work?tab=approvals', '/admin/hosts', '/admin/advertisers', '/admin/requests', '/admin/plaques', '/admin/inventory',
+const ADMIN = ['/admin', '/admin/work', '/admin/work?tab=approvals', '/admin/hosts', '/admin/advertisers', '/admin/cards', '/admin/requests', '/admin/plaques', '/admin/inventory',
   '/admin/installations', '/admin/catalog', '/admin/finance', '/admin/finance?tab=failed', '/admin/finance?tab=documents', '/admin/payouts', '/admin/messages',
   '/admin/messages?tab=log', '/admin/messages?tab=bulk', '/admin/settings', '/admin/settings?tab=plans', '/admin/settings?tab=agreements', '/admin/users', '/admin/audit', '/admin/providers'];
 
@@ -44,7 +44,7 @@ test.describe('control center has no dead controls', () => {
     test.setTimeout(120_000);
     const found: string[] = [];
     for (const p of ADMIN) for (const d of await deadControls(page, p)) found.push(`${p}: ${d}`);
-    for (const list of ['/admin/hosts', '/admin/advertisers', '/admin/plaques', '/admin/catalog']) {
+    for (const list of ['/admin/hosts', '/admin/advertisers', '/admin/cards', '/admin/plaques', '/admin/catalog']) {
       await page.goto(list); await page.waitForLoadState('networkidle');
       const link = page.locator(`a[href^="${list}/"]`).first();
       if (await link.count()) await link.click();

@@ -8,14 +8,15 @@ import { ah, clientIp, parse } from '../lib/http.js';
 import { resolvePlaque } from '../domain/routing.js';
 import { recordClick, recordScan, recordVisit } from '../domain/events.js';
 import { cardPage, fallbackPage, neutralPage, vcard } from '../views/pages.js';
+import { cardVisibility } from '../domain/cards.js';
 import { getSetting } from '../lib/settings.js';
 import { startFromJoin, payWithToken, findDraft } from '../domain/registration.js';
 import { consumeMagicLink } from '../auth/magic.js';
 import { createSession } from '../auth/session.js';
-import { readFile, verifyFileToken } from '../providers/storage.js';
+import { readFile, signedFileUrl, verifyFileToken } from '../providers/storage.js';
 import { handlePaymentWebhook, chargePayment } from '../domain/billing.js';
 import { payments, TEST_CARDS } from '../providers/payments.js';
-import { verifyPayload } from '../lib/crypto.js';
+import { sha256, verifyPayload } from '../lib/crypto.js';
 import { iconSvg } from '../ai/icons.js';
 import { config } from '../config.js';
 import { badRequest, notFound } from '../lib/errors.js';
@@ -73,33 +74,38 @@ async function loadCard(slug: string) {
 }
 
 publicRouter.get('/c/:slug', qrLimiter, ah(async (req, res) => {
-  const card = await loadCard(String(req.params.slug).toLowerCase());
-  const preview = req.query.preview === '1' && req.user && (req.user.advertiserId === card?.advertiserId || req.user.kind === 'STAFF');
+  const slug = String(req.params.slug).toLowerCase();
+  const card = await loadCard(slug);
+  // Private previews: the owner or staff (?preview=1), or the registrant before joining (?rt=<resume token>).
+  const rt = typeof req.query.rt === 'string' ? req.query.rt.slice(0, 200) : null;
+  const draft = rt ? await prisma.registrationDraft.findFirst({ where: { resumeTokenHash: sha256(rt), cardSlug: slug }, include: { category: { include: { icons: { where: { isCurrent: true } } } } } }) : null;
+  const preview = !!draft || (req.query.preview === '1' && !!req.user && (req.user.advertiserId === card?.advertiserId || req.user.kind === 'STAFF'));
+  if (draft && (!card || card.advertiserId === draft.advertiserId) && (card || draft.cardDraft)) {
+    const data = (card?.data ?? draft.cardDraft) as Record<string, any>;
+    const imageUrl = data.imageKind && data.imageKind !== 'ICON' && data.imageFileId ? signedFileUrl(data.imageFileId, 3600) : null;
+    res.setHeader('Cache-Control', 'no-store');
+    return res.type('html').send(cardPage({ slug, template: (card?.template ?? draft.template ?? 'CLASSIC') as never, data, iconSvg: (card?.advertiser.category ?? draft.category)?.icons[0]?.svg ?? iconSvg('generic'), imageUrl, source: 'DIRECT', preview: true, category: (card?.advertiser.category ?? draft.category)?.name }));
+  }
   if (!card || (!preview && card.status === 'DRAFT')) {
     const p = neutralPage('הכרטיס לא נמצא', 'ייתכן שהקישור שגוי או שהכרטיס עדיין לא פורסם.', 404);
     return res.status(404).type('html').send(p.html);
   }
-  const liveSub = card.advertiser.subscriptions.some((s) => ['ACTIVE'].includes(s.status));
-  if (!preview && (card.status !== 'ACTIVE' || !liveSub)) {
-    const publishEarly = await getSetting('card.publishBeforeInstall');
-    const pending = card.advertiser.subscriptions.some((s) => s.status === 'PENDING_INSTALLATION');
-    if (!(publishEarly && pending && card.status === 'ACTIVE')) {
-      const title = (await getSetting('routing.neutralTitle')) as string;
-      const p = neutralPage(title, 'כרטיס הביקור אינו זמין כרגע.');
-      return res.status(200).type('html').send(p.html);
-    }
+  if (!preview && !(await cardVisibility(card, card.advertiser.subscriptions)).isPublic) {
+    const title = (await getSetting('routing.neutralTitle')) as string;
+    const p = neutralPage(title, 'כרטיס הביקור אינו זמין כרגע.');
+    return res.status(200).type('html').send(p.html);
   }
   const src = req.query.src === 'plaque' ? 'PLAQUE' : req.query.src === 'direct' ? 'DIRECT' : 'SHARE';
   if (!preview) void recordVisit({ cardId: card.id, advertiserId: card.advertiserId, source: src, referrer: String(req.headers.referer ?? '').slice(0, 300) || null }, clientIp(req), req.headers['user-agent']);
   const data = card.data as Record<string, any>;
   const imageUrl = data.imageKind && data.imageKind !== 'ICON' && data.imageFileId ? `/files/${data.imageFileId}` : null;
-  res.setHeader('Cache-Control', preview ? 'no-store' : 'public, max-age=60');
-  res.type('html').send(cardPage({ slug: card.slug, template: card.template, data, iconSvg: card.advertiser.category.icons[0]?.svg ?? iconSvg('generic'), imageUrl, source: src, preview: !!preview }));
+  res.setHeader('Cache-Control', preview ? 'no-store' : 'no-cache');
+  res.type('html').send(cardPage({ slug: card.slug, template: card.template, data, iconSvg: card.advertiser.category.icons[0]?.svg ?? iconSvg('generic'), imageUrl, source: src, preview: !!preview, category: card.advertiser.category.name }));
 }));
 
 publicRouter.get('/c/:slug/vcard', qrLimiter, ah(async (req, res) => {
   const card = await loadCard(String(req.params.slug).toLowerCase());
-  if (!card || card.status !== 'ACTIVE') throw notFound();
+  if (!card || !(await cardVisibility(card, card.advertiser.subscriptions)).isPublic) throw notFound();
   await recordClick({ cardId: card.id, advertiserId: card.advertiserId, channel: 'VCARD', source: 'CARD' }, req.headers['user-agent']);
   res.setHeader('Content-Type', 'text/vcard; charset=utf-8');
   res.setHeader('Content-Disposition', `attachment; filename="${card.slug}.vcf"`);
