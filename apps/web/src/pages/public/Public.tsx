@@ -20,7 +20,7 @@ export function SimpleShell({ children, narrow = true, brand }: { children: Reac
         {sandbox && <SandboxRibbon />}
         <div className="flex-1 grid lg:grid-cols-[minmax(0,1fr)_minmax(0,1.05fr)]">
           <div className="flex flex-col">
-            <header className="px-6 sm:px-10 h-16 flex items-center"><Link to="/" aria-label="דף הבית"><Logo /></Link></header>
+            <header className="px-6 sm:px-10 h-16 flex items-center"><Link to="/" aria-label="Trust Match – דף הבית"><Logo /></Link></header>
             <main className="flex-1 flex items-center justify-center px-5 sm:px-10 pb-12"><div className="w-full max-w-[400px] rise">{children}</div></main>
           </div>
           <aside aria-hidden="true" className="hidden lg:flex relative overflow-hidden m-3 rounded-2xl bg-ink-900 text-white flex-col justify-between p-12">
@@ -39,7 +39,7 @@ export function SimpleShell({ children, narrow = true, brand }: { children: Reac
   return (
     <div className="min-h-dvh bg-paper-100">
       {sandbox && <SandboxRibbon />}
-      <header className="border-b border-paper-200 bg-paper-100/85 backdrop-blur"><div className="max-w-5xl mx-auto px-5 h-16 flex items-center justify-between"><Link to="/" aria-label="דף הבית"><Logo /></Link></div></header>
+      <header className="border-b border-paper-200 bg-paper-100/85 backdrop-blur"><div className="max-w-5xl mx-auto px-5 h-16 flex items-center justify-between"><Link to="/" aria-label="Trust Match – דף הבית"><Logo /></Link></div></header>
       <main className={cx('mx-auto px-5 py-10 sm:py-14 rise', narrow ? 'max-w-md' : 'max-w-3xl')}>{children}</main>
     </div>
   );

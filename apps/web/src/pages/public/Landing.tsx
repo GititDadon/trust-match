@@ -151,7 +151,7 @@ export function Home() {
       {sandbox && <SandboxRibbon />}
       <header className="sticky top-0 z-30 bg-paper-100/75 backdrop-blur-xl border-b border-ink-800/[.06]">
         <div className="max-w-6xl mx-auto px-5 h-16 flex items-center justify-between gap-4">
-          <Link to="/" aria-label="דף הבית"><Logo /></Link>
+          <Link to="/" aria-label="Trust Match – דף הבית"><Logo /></Link>
           <nav aria-label="ניווט בדף" className="hidden md:flex items-center gap-1 text-[14px] text-ink-500">
             {[['#how', 'איך זה עובד'], ['#benefits', 'יתרונות'], ['#plans', 'מסלולים'], ['#faq', 'שאלות נפוצות']].map(([h, l]) => <a key={h} href={h} className="px-3 py-2 rounded-lg hover:text-ink-900 hover:bg-ink-800/[.04] transition-colors">{l}</a>)}
           </nav>

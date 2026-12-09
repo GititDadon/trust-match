@@ -84,7 +84,7 @@ export function AdminLayout() {
       <div className={cx('border-t border-paper-200/70 p-3 grid gap-2', mini && 'px-2')}>
         {!mini && <div className="rounded-lg bg-paper-100 px-3 py-2 text-[12px] text-ink-500 flex items-center gap-2"><span className={cx('size-2 rounded-full ring-4', sandbox ? 'bg-warning-600 ring-warning-600/15' : 'bg-success-600 ring-success-600/15')} aria-hidden="true" />{sandbox ? 'סביבת בדיקה · ספקים מדומים' : 'סביבת ייצור'}</div>}
         <button onClick={() => setCollapsed(!mini)} className="press hidden lg:flex items-center gap-2 h-8 px-2.5 rounded-lg text-[12.5px] text-ink-400 hover:text-ink-800 hover:bg-ink-100/70 justify-center" aria-label={mini ? 'הרחבת תפריט הצד' : 'כיווץ תפריט הצד'} aria-expanded={!mini}>
-          {mini ? <PanelRightOpen className="size-4" aria-hidden="true" /> : <><PanelRightClose className="size-4" aria-hidden="true" /><span className="flex-1 text-right">כיווץ התפריט</span></>}
+          {mini ? <PanelRightOpen className="size-4" aria-hidden="true" /> : <><PanelRightClose className="size-4" aria-hidden="true" /><span className="flex-1 text-right">כיווץ תפריט הצד</span></>}
         </button>
       </div>
     </aside>

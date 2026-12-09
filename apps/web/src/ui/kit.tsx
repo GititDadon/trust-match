@@ -397,9 +397,9 @@ export function Table<T extends { id?: string }>({ rows, cols, onRow, empty = '×
 
 export function Tabs<K extends string>({ tabs, value, onChange }: { tabs: { key: K; label: ReactNode; count?: number }[]; value: K; onChange: (k: K) => void }) {
   return (
-    <div className="flex gap-0.5 border-b border-paper-200 overflow-x-auto" role="tablist">
+    <div className="flex gap-0.5 border-b border-paper-200 overflow-x-auto">
       {tabs.map((t) => (
-        <button key={t.key} role="tab" aria-selected={value === t.key} onClick={() => onChange(t.key)} className={cx('relative px-3 py-2.5 text-[14px] whitespace-nowrap transition-colors after:absolute after:inset-x-2 after:-bottom-px after:h-[2px] after:rounded-full after:transition-colors', value === t.key ? 'text-ink-900 font-medium after:bg-brand-600' : 'text-ink-400 hover:text-ink-800 after:bg-transparent')}>
+        <button key={t.key} aria-pressed={value === t.key} onClick={() => onChange(t.key)} className={cx('relative px-3 py-2.5 text-[14px] whitespace-nowrap transition-colors after:absolute after:inset-x-2 after:-bottom-px after:h-[2px] after:rounded-full after:transition-colors', value === t.key ? 'text-ink-900 font-medium after:bg-brand-600' : 'text-ink-400 hover:text-ink-800 after:bg-transparent')}>
           {t.label}{t.count !== undefined && <span className={cx('ms-1.5 text-[11px] rounded-full px-1.5 py-px', value === t.key ? 'bg-brand-100 text-brand-700' : 'bg-ink-100 text-ink-500')}><span className="num">{t.count}</span></span>}
         </button>
       ))}
