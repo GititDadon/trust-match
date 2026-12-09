@@ -351,3 +351,49 @@ export function Audit() {
     </div>
   );
 }
+
+// ───── External providers status (payments, documents, WhatsApp, SMS, e-mail, AI) ─────
+const CH: Record<string, string> = { WHATSAPP: 'וואטסאפ', SMS: 'SMS', EMAIL: 'דוא״ל' };
+export function Providers() {
+  const q = useQuery({ queryKey: ['providers'], queryFn: () => api.get<any>('/api/admin/providers') });
+  if (q.isLoading) return <Loading />;
+  if (q.error) return <ErrorBox error={q.error} />;
+  const d = q.data;
+  const allSandbox = d.providers.every((p: any) => p.mode === 'SANDBOX');
+  return (
+    <div className="grid gap-5">
+      <PageHeader title="ספקים חיצוניים" subtitle="סליקה, מסמכים חשבונאיים, הודעות ו-AI. בחירת ספק אמיתי היא החלטה עסקית פתוחה ודורשת אישור הלקוח." />
+      {allSandbox
+        ? <Notice tone="amber" title="כל הספקים במצב Sandbox">לא מתבצעים חיובים אמיתיים, לא מופקים מסמכי מס ולא נשלחות הודעות. ההודעות נשמרות בתיבת הבדיקה.</Notice>
+        : <Notice tone="red" title="ספק אמיתי פעיל">לפחות ספק אחד פועל מול שירות אמיתי. כל פעולה עלולה לחייב או לשלוח הודעות ללקוחות.</Notice>}
+      <div className="grid md:grid-cols-2 xl:grid-cols-3 gap-4">
+        {d.providers.map((p: any) => (
+          <Card key={p.kind} className="grid gap-3 content-start">
+            <div className="flex items-start justify-between gap-3">
+              <div><div className="font-semibold">{p.label}</div><div className="text-xs text-navy-400 mt-0.5">החלטה פתוחה {p.decision}</div></div>
+              <Badge tone={p.mode === 'LIVE' ? 'red' : 'amber'}>{p.mode === 'LIVE' ? 'אמיתי' : 'Sandbox'}</Badge>
+            </div>
+            <KV items={[['מתאם פעיל', <span className="num">{p.adapter}</span>], ['משתנה הגדרה', <span className="num ltr">{p.envVar}</span>], ['תקינות', p.ready ? <Badge tone="green">תקין</Badge> : <Badge tone="red">לא תקין</Badge>]]} />
+            <p className="text-sm text-navy-500">{p.description}</p>
+            {p.problems.length > 0 && <Notice tone="red">{p.problems.join(' · ')}</Notice>}
+          </Card>
+        ))}
+      </div>
+      <Section title="הודעות ב-7 הימים האחרונים" subtitle="לפי ערוץ וסטטוס מסירה">
+        <Table rows={d.messaging7d.map((r: any, i: number) => ({ ...r, id: String(i) }))} empty="לא נשלחו הודעות" cols={[
+          { key: 'channel', label: 'ערוץ', render: (r: any) => CH[r.channel] ?? r.channel },
+          { key: 'status', label: 'סטטוס' },
+          { key: 'count', label: 'כמות', render: (r: any) => <span className="num">{r.count}</span> },
+        ]} />
+      </Section>
+      <Section title="איך מחברים ספק אמיתי">
+        <ol className="list-decimal ps-5 grid gap-1.5 text-sm text-navy-600">
+          <li>הלקוח בוחר ספק ומאשר את העלויות (החלטות פתוחות #14–#17).</li>
+          <li>מפתחים מתאם לפי הממשק הקיים ומריצים עליו את בדיקות החוזה (apps/api/test/providers.test.ts) מול סביבת הבדיקה של הספק.</li>
+          <li>מגדירים את הסודות כמשתני סביבה בשרת בלבד (לא ב-Git) ובוחרים את המתאם במשתנה ההגדרה.</li>
+          <li>מפעילים רק עם <span className="num ltr">LIVE_PROVIDERS_APPROVED=true</span>. בלי האישור הזה השרת מסרב לעלות עם ספק אמיתי.</li>
+        </ol>
+      </Section>
+    </div>
+  );
+}

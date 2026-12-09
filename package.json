@@ -9,6 +9,10 @@
     "test": "pnpm --filter api test",
     "typecheck": "pnpm -r typecheck",
     "db:migrate": "pnpm --filter api prisma:migrate",
-    "db:seed": "pnpm --filter api seed"
+    "db:seed": "pnpm --filter api seed",
+    "e2e": "bash scripts/e2e.sh"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.63.0"
   }
 }

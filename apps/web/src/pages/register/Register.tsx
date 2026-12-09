@@ -6,7 +6,8 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api, ApiError } from '../../lib/api';
 import { ils, date } from '../../lib/format';
 import { useIsSandbox } from '../../lib/env';
-import { Button, Card, Checkbox, ErrorBox, Field, IconSvg, Input, Loading, Logo, Notice, SandboxRibbon, Textarea, cx, useToast } from '../../ui/kit';
+import { Button, Card, Checkbox, ErrorBox, Field, IconSvg, Input, Loading, Logo, Notice, OtpInput, SandboxRibbon, Textarea, cx, useToast } from '../../ui/kit';
+import { CropModal, type Crop } from '../../ui/Cropper';
 import { CardPreview, PlaqueBoard, TEMPLATES, type CardData, type CardTemplate } from '../../ui/brand';
 
 type Screen = 'landing' | 'category' | 'other' | 'details' | 'verify' | 'plan' | 'mockup' | 'questionnaire' | 'image' | 'card' | 'summary';
@@ -126,11 +127,23 @@ function Landing({ d, next }: P) {
         <div className="absolute -left-16 -top-16 size-56 rounded-full bg-teal-500/20 blur-2xl" />
         <div className="text-teal-300 text-sm font-medium mb-2">רשת ההמלצות של העסקים השכונתיים</div>
         <h1 className="text-[28px] leading-tight font-semibold">{d.host ? <>להיות בעל המקצוע המומלץ של <span className="text-teal-300">{d.host.name}</span></> : 'להיות בעל המקצוע המומלץ בשכונה'}</h1>
-        <p className="text-white/75 mt-3 leading-7">גלופה ממותגת עם קוד QR מוצבת בבית העסק. לקוחות סורקים ומגיעים ישירות אליך – לוואטסאפ או לכרטיס ביקור דיגיטלי.</p>
+        <p className="text-white/75 mt-3 leading-7">גלופה ממותגת עם קוד QR מוצבת בבית העסק. לקוחות סורקים ומגיעים ישירות אליך, לוואטסאפ או לכרטיס ביקור דיגיטלי.</p>
+        <div className="flex flex-wrap gap-2 mt-5 text-sm">
+          {d.plans.length > 0 && <span className="rounded-full bg-white/10 ring-1 ring-white/15 px-3 py-1">החל מ-<span className="num">{ils(Math.min(...d.plans.map((p) => p.monthlyPrice)))}</span> לחודש</span>}
+          <span className="rounded-full bg-white/10 ring-1 ring-white/15 px-3 py-1">ההרשמה אורכת כ-<span className="num">3</span> דקות</span>
+          <span className="rounded-full bg-white/10 ring-1 ring-white/15 px-3 py-1">ללא התחייבות עד אישור המארח</span>
+        </div>
       </div>
-      <div className="grid gap-3 mt-6">
+      <div className="mt-6"><PlaqueBoard hostName={d.host?.name} name="המקצוע שלך" /></div>
+      <div className="grid sm:grid-cols-3 gap-3 mt-6">
+        {[['פניות מלקוחות שכבר סומכים', 'ההמלצה מגיעה מבית עסק שהלקוחות מכירים.'], ['בלי אפליקציה ובלי הרשמה', 'הלקוח סורק ומגיע אליך ישירות.'], ['נתונים באזור האישי', 'סריקות, כניסות ולחיצות בכל רגע.']].map(([t, x]) => (
+          <div key={t} className="rounded-2xl bg-white border border-sand-200 p-4"><div className="font-medium text-sm">{t}</div><div className="text-xs text-navy-500 mt-1 leading-5">{x}</div></div>
+        ))}
+      </div>
+      <h2 className="font-semibold mt-8">איך זה עובד</h2>
+      <div className="grid gap-3 mt-3">
         {[
-          ['בוחרים תחום ומסלול', 'מסלול בסיס – פנייה ישירה בוואטסאפ, או פלוס – כרטיס ביקור דיגיטלי.'],
+          ['בוחרים תחום ומסלול', 'מסלול בסיס: פנייה ישירה בוואטסאפ. מסלול פלוס: כרטיס ביקור דיגיטלי.'],
           ['בית העסק מאשר', 'המארח מקבל בקשה ומאשר את הצטרפותך. רק אחרי האישור משלמים דמי הצטרפות.'],
           ['מתקינים ומתחילים', 'הגלופה מותקנת בסבב ההתקנות הקרוב. החיוב החודשי מתחיל רק אחרי ההתקנה.'],
         ].map(([t, s], i) => (
@@ -140,7 +153,7 @@ function Landing({ d, next }: P) {
           </Card>
         ))}
       </div>
-      {!d.host && <Notice tone="amber" className="mt-4" title="לא זוהה בית עסק מארח">אפשר להמשיך בהרשמה – נציג ישייך אותך לבית עסק מתאים לפני שליחת הבקשה.</Notice>}
+      {!d.host && <Notice tone="amber" className="mt-4" title="לא זוהה בית עסק מארח">אפשר להמשיך בהרשמה. נציג ישייך אותך לבית עסק מתאים לפני שליחת הבקשה.</Notice>}
       <Nav><Button size="lg" onClick={next}>בואו נתחיל</Button></Nav>
     </div>
   );
@@ -204,15 +217,19 @@ function Other({ d, token, set, go }: P) {
       <Field label="תחום העיסוק" hint="לדוגמה: מאלף כלבים, יועצת שינה לתינוקות">
         <Input value={text} maxLength={80} onChange={(e) => setText(e.target.value)} className="h-12" />
       </Field>
-      {!r && <Nav back={() => go('category')}><Button size="lg" disabled={text.trim().length < 2} loading={send.isPending} onClick={() => send.mutate()}>המשך</Button></Nav>}
+      <div className="text-xs text-navy-400 mt-1 num text-left">{text.trim().length}/80</div>
+      {send.isPending && <AiProgress />}
+      {!r && !send.isPending && <Nav back={() => go('category')}><Button size="lg" disabled={text.trim().length < 2} onClick={() => send.mutate()}>המשך</Button></Nav>}
       {r?.status === 'MATCHED' && (
         <ResultCard icon={d.category?.icon} title={`מצאנו: ${r.name}`} text="התחום שתיארתם קיים במערכת. נמשיך איתו.">
           <Button size="lg" onClick={() => go('details')}>מצוין, המשך</Button>
+          <Button variant="ghost" className="mt-2" onClick={() => setRes(null)}>זה לא התחום שלי</Button>
         </ResultCard>
       )}
       {r?.status === 'CREATED' && (
-        <ResultCard icon={d.category?.icon} title={`יצרנו עבורך תחום: ${r.name}`} text="העיצוב הסופי של הגלופה יאושר על ידי הצוות שלנו לפני הייצור. אפשר להמשיך בהרשמה כרגיל.">
-          <Button size="lg" onClick={() => go('details')}>המשך</Button>
+        <ResultCard icon={d.category?.icon} title={r.name} text="זה התחום שלך ברשת. כך יופיע הסמל על הגלופה.">
+          <Button size="lg" onClick={() => go('details')}>מצוין, המשך</Button>
+          <Button variant="ghost" className="mt-2" onClick={() => setRes(null)}>זה לא התחום שלי</Button>
         </ResultCard>
       )}
       {r?.status === 'SIMILAR' && (
@@ -236,6 +253,22 @@ function Other({ d, token, set, go }: P) {
         <Notice tone="red" className="mt-6" title="לא ניתן להצטרף עם תחום זה">התחום שתיארתם אינו מתאים לרשת. לשאלות ניתן לפנות לשירות.<div className="mt-2"><Button size="sm" variant="secondary" onClick={() => setRes(null)}>לנסות שוב</Button></div></Notice>
       )}
     </div>
+  );
+}
+function AiProgress() {
+  const steps = ['מנתחים את התיאור', 'מזהים את תחום העיסוק', 'בודקים תחומים קיימים', 'מכינים סמל מקצועי'];
+  const [i, setI] = useState(0);
+  useEffect(() => { const t = setInterval(() => setI((x) => Math.min(x + 1, steps.length - 1)), 700); return () => clearInterval(t); }, [steps.length]);
+  return (
+    <Card className="mt-6" aria-live="polite">
+      <ol className="grid gap-2.5">
+        {steps.map((s, k) => (
+          <li key={s} className={cx('flex items-center gap-3 text-sm', k > i && 'text-navy-300')}>
+            <span className={cx('size-5 rounded-full grid place-items-center text-[10px]', k < i ? 'bg-teal-600 text-white' : k === i ? 'border-2 border-teal-600 border-t-transparent animate-spin' : 'bg-sand-200')}>{k < i ? '✓' : ''}</span>{s}
+          </li>
+        ))}
+      </ol>
+    </Card>
   );
 }
 function ResultCard({ icon, title, text, children }: { icon?: string | null; title: string; text: string; children: ReactNode }) {
@@ -276,7 +309,7 @@ function Details({ d, token, set, go, back }: P) {
           <Field label="טלפון נייד" required error={err.phone} hint="נשלח קוד אימות למספר זה"><Input value={f.phone} onChange={u('phone')} inputMode="tel" autoComplete="tel" className="ltr text-right" /></Field>
           <Checkbox checked={f.sameWhatsapp} onChange={(v) => setF({ ...f, sameWhatsapp: v })}>זה גם מספר הוואטסאפ שאליו יגיעו הפניות</Checkbox>
           {!f.sameWhatsapp && <Field label="מספר וואטסאפ" error={err.whatsapp}><Input value={f.whatsapp} onChange={u('whatsapp')} inputMode="tel" className="ltr text-right" /></Field>}
-          <Field label="דוא״ל" required={d.settings.requireEmail} error={err.email}><Input value={f.email} onChange={u('email')} type="email" autoComplete="email" className="ltr text-right" /></Field>
+          <Field label="דוא״ל" hint="לקבלת חשבוניות וקבלות" required={d.settings.requireEmail} error={err.email}><Input value={f.email} onChange={u('email')} type="email" autoComplete="email" className="ltr text-right" /></Field>
           <Checkbox checked={f.contactConsent} onChange={(v) => setF({ ...f, contactConsent: v })}>אני מסכים/ה לקבל עדכונים ותזכורות מ-Trust Match (ניתן לבטל בכל עת)</Checkbox>
           {err._ && <ErrorBox error={new ApiError(400, '', err._)} />}
         </div>
@@ -293,19 +326,19 @@ function Verify({ d, token, set, go }: P) {
   const [wait, setWait] = useState(0);
   const toast = useToast();
   const send = useMutation({ mutationFn: () => api.post<{ resendSeconds: number }>(`/api/register/${token}/otp/send`), onSuccess: (r) => setWait(r.resendSeconds ?? 45), onError: toast.err });
-  const verify = useMutation({ mutationFn: () => api.post<Draft>(`/api/register/${token}/otp/verify`, { code }), onSuccess: (v) => { set(v); go('plan'); }, onError: toast.err });
+  const verify = useMutation({ mutationFn: (c: string = code) => api.post<Draft>(`/api/register/${token}/otp/verify`, { code: c }), onSuccess: (v) => { set(v); go('plan'); }, onError: toast.err });
   useEffect(() => { send.mutate(); /* eslint-disable-next-line */ }, []);
   useEffect(() => { if (wait > 0) { const t = setTimeout(() => setWait(wait - 1), 1000); return () => clearTimeout(t); } }, [wait]);
   return (
     <div>
       <Title sub={<>שלחנו קוד בן 6 ספרות למספר <span className="num font-medium">{d.details.phone?.replace('+972', '0')}</span></>}>אימות מספר הטלפון</Title>
-      <Input value={code} onChange={(e) => setCode(e.target.value.replace(/\D/g, '').slice(0, 6))} inputMode="numeric" autoComplete="one-time-code" placeholder="••••••" className="h-14 text-center text-2xl tracking-[0.5em] num" />
-      <div className="flex items-center justify-between mt-3 text-sm">
+      <OtpInput value={code} onChange={setCode} autoFocus onComplete={(c) => !verify.isPending && verify.mutate(c)} />
+      <div className="flex items-center justify-between mt-4 text-sm">
         <button className="text-teal-700 disabled:text-navy-300" disabled={wait > 0 || send.isPending} onClick={() => send.mutate()}>{wait > 0 ? `שליחה חוזרת בעוד ${wait} שניות` : 'שליחת קוד חדש'}</button>
         <button className="text-navy-400" onClick={() => go('details')}>שינוי מספר</button>
       </div>
       {sandbox && <Notice tone="amber" className="mt-5" title="סביבת בדיקה">הודעות אינן נשלחות באמת. את הקוד אפשר לראות ב<a className="underline font-medium" href={`/sandbox/inbox?phone=${encodeURIComponent(d.details.phone ?? '')}`} target="_blank">תיבת ההודעות של סביבת הבדיקה</a>.</Notice>}
-      <Nav back={() => go('details')}><Button size="lg" disabled={code.length < 6} loading={verify.isPending} onClick={() => verify.mutate()}>אימות והמשך</Button></Nav>
+      <Nav back={() => go('details')}><Button size="lg" disabled={code.length < 6} loading={verify.isPending} onClick={() => verify.mutate(code)}>אימות והמשך</Button></Nav>
     </div>
   );
 }
@@ -345,7 +378,14 @@ function Mockup({ d, next, back }: P) {
   return (
     <div>
       <Title sub="כך תיראה הגלופה שלך על לוח ההמלצות בבית העסק. העיצוב אחיד לכל בעלי המקצוע ברשת.">הגלופה שלך</Title>
-      <PlaqueBoard hostName={d.host?.name} icon={d.category?.icon} name={d.category?.name ?? ''} neighbours={neighbours} />
+      <div className="relative">
+        <PlaqueBoard hostName={d.host?.name} icon={d.category?.icon} name={d.category?.name ?? ''} neighbours={neighbours} />
+        <span className="absolute top-2 left-2 rounded-full bg-white/90 text-navy-700 text-[11px] font-medium px-2.5 py-1">הדמיה בלבד</span>
+      </div>
+      <div className="grid grid-cols-2 gap-3 mt-4 text-sm">
+        <Card className="py-3"><div className="text-navy-400 text-xs">מיקום</div><div className="font-medium">{d.host?.name ?? 'ייקבע לפני ההתקנה'}</div></Card>
+        <Card className="py-3"><div className="text-navy-400 text-xs">תחום על הגלופה</div><div className="font-medium">{d.category?.name}</div></Card>
+      </div>
       <Notice tone="sand" className="mt-4">לקוחות שסורקים את הקוד {d.plan?.features.card ? 'יגיעו לכרטיס הביקור הדיגיטלי שלך' : 'יפתחו איתך שיחת וואטסאפ עם הודעה מוכנה מראש'}.</Notice>
       <Nav back={back}><Button size="lg" onClick={next}>{d.plan?.features.card ? 'המשך לבניית הכרטיס' : 'המשך לסיכום'}</Button></Nav>
     </div>
@@ -402,15 +442,21 @@ function ImageStep({ d, token, set, refresh, next, back }: P) {
   const [kind, setKind] = useState<'ICON' | 'LOGO' | 'PHOTO'>((d.imageKind as any) ?? 'ICON');
   const [preview, setPreview] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-  const upload = async (f: File) => {
+  const [pending, setPending] = useState<File | null>(null);
+  const pickFile = (f: File) => {
     if (f.size > 8 * 1024 * 1024) return toast.err('הקובץ גדול מדי (עד 8MB)');
+    setPending(f);
+  };
+  const upload = async (f: File, crop: Crop) => {
     setBusy(true);
     try {
       const fd = new FormData();
       fd.append('kind', kind === 'ICON' ? 'LOGO' : kind);
       fd.append('file', f);
+      fd.append('crop', JSON.stringify(crop));
       const r = await api.upload<{ url: string }>(`/api/register/${token}/image`, fd);
       setPreview(r.url);
+      setPending(null);
       refresh();
     } catch (e) { toast.err(e); } finally { setBusy(false); }
   };
@@ -429,12 +475,13 @@ function ImageStep({ d, token, set, refresh, next, back }: P) {
         </div>
         {kind !== 'ICON' && (
           <label className="mt-4 inline-flex">
-            <input type="file" accept="image/jpeg,image/png,image/webp" className="hidden" onChange={(e) => e.target.files?.[0] && upload(e.target.files[0])} />
+            <input type="file" accept="image/jpeg,image/png,image/webp" className="sr-only" onChange={(e) => { if (e.target.files?.[0]) pickFile(e.target.files[0]); e.target.value = ''; }} />
             <span className="inline-flex items-center gap-2 rounded-xl border border-sand-300 px-4 h-10 cursor-pointer hover:bg-sand-50">{busy ? 'מעלה…' : 'בחירת קובץ'}</span>
           </label>
         )}
-        <p className="text-xs text-navy-400 mt-3">JPG / PNG / WEBP עד 8MB. התמונה תיחתך לריבוע ותותאם אוטומטית.</p>
+        <p className="text-xs text-navy-400 mt-3">JPG / PNG / WEBP עד 8MB. אחרי הבחירה אפשר לחתוך ולמקם.</p>
       </Card>
+      <CropModal file={pending} busy={busy} onCancel={() => setPending(null)} onDone={(c) => pending && upload(pending, c)} />
       <Nav back={back}><Button size="lg" onClick={next}>המשך</Button></Nav>
     </div>
   );
@@ -547,7 +594,7 @@ function Payment({ d, token }: { d: Draft; token: string }) {
         {open && <div className="mt-3 max-h-64 overflow-y-auto text-sm text-navy-600 whitespace-pre-line bg-sand-50 rounded-xl p-4 leading-6">{d.agreement?.body}</div>}
       </Card>
       <p className="text-xs text-navy-400 mt-4 leading-5">התשלום מתבצע בעמוד מאובטח של ספק הסליקה. פרטי הכרטיס אינם נשמרים במערכת Trust Match.</p>
-      <Nav><Button size="lg" variant="teal" disabled={!ok} loading={pay.isPending} onClick={() => pay.mutate()}>למעבר לתשלום מאובטח · <span className="num">{ils(d.joinFee)}</span></Button></Nav>
+      <Nav><Button size="lg" variant="teal" disabled={!ok} loading={pay.isPending} onClick={() => pay.mutate()}>תשלום <span className="num">{ils(d.joinFee)}</span> והשלמת ההרשמה</Button></Nav>
     </div>
   );
 }
@@ -560,6 +607,11 @@ function Done({ d }: { d: Draft }) {
       <h1 className="text-[26px] font-semibold mt-5">ברוכים הבאים ל-Trust Match!</h1>
       <p className="text-navy-500 mt-2 leading-7">התשלום התקבל וההצטרפות הושלמה. שלחנו אליך הודעת וואטסאפ עם קישור לאזור האישי.</p>
       <Card className="mt-6 text-right">
+        <ol className="grid gap-2.5 text-sm mb-4 pb-4 border-b border-sand-100">
+          {([['ההרשמה הושלמה', true], ['בית העסק אישר', true], ['דמי ההצטרפות שולמו', true], ['הכנת הגלופה', false], ['התקנה והפעלה', false]] as const).map(([l, ok]) => (
+            <li key={l} className={cx('flex items-center gap-3', !ok && 'text-navy-400')}><span className={cx('size-5 rounded-full grid place-items-center text-[10px]', ok ? 'bg-teal-600 text-white' : 'bg-sand-200')}>{ok ? '✓' : ''}</span>{l}</li>
+          ))}
+        </ol>
         <div className="grid gap-3 text-sm">
           <div className="flex justify-between"><span className="text-navy-400">מספר מפרסם</span><span className="font-semibold num">{d.completion?.advCode}</span></div>
           <div className="flex justify-between"><span className="text-navy-400">מועד התקנה משוער</span><span className="font-medium">{d.completion?.expectedInstallDate ? date(d.completion.expectedInstallDate) : 'יעודכן בקרוב'}</span></div>

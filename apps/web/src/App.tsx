@@ -14,6 +14,7 @@ const MeHome = L(() => import('./pages/portal/Portal'), 'MeHome');
 const MeStats = L(() => import('./pages/portal/Portal'), 'MeStats');
 const MeSubscription = L(() => import('./pages/portal/Portal'), 'MeSubscription');
 const MeTracking = L(() => import('./pages/portal/Portal'), 'MeTracking');
+const MeMore = L(() => import('./pages/portal/Portal'), 'MeMore');
 const AdminLayout = L(() => import('./pages/admin/Layout'), 'AdminLayout');
 const StaffLogin = L(() => import('./pages/admin/Layout'), 'StaffLogin');
 const Dashboard = lazy(() => import('./pages/admin/Dashboard'));
@@ -36,6 +37,7 @@ const Messages = L(() => import('./pages/admin/Messages'), 'Messages');
 const Audit = L(() => import('./pages/admin/System'), 'Audit');
 const Settings = L(() => import('./pages/admin/System'), 'Settings');
 const Users = L(() => import('./pages/admin/System'), 'Users');
+const Providers = L(() => import('./pages/admin/System'), 'Providers');
 
 function NotFound() {
   return <SimpleShell><Empty title="העמוד לא נמצא">הקישור שגוי או שפג תוקפו.</Empty><div className="text-center"><LinkButton to="/">לדף הבית</LinkButton></div></SimpleShell>;
@@ -62,6 +64,7 @@ export default function App() {
         <Route path="tracking" element={<MeTracking />} />
         <Route path="stats" element={<MeStats />} />
         <Route path="subscription" element={<MeSubscription />} />
+        <Route path="more" element={<MeMore />} />
       </Route>
       <Route path="/host" element={<HostPortal />} />
       <Route path="/installer" element={<InstallerApp />} />
@@ -86,6 +89,7 @@ export default function App() {
         <Route path="settings" element={<Settings />} />
         <Route path="users" element={<Users />} />
         <Route path="audit" element={<Audit />} />
+        <Route path="providers" element={<Providers />} />
         <Route path="*" element={<Navigate to="/admin" replace />} />
       </Route>
       <Route path="*" element={<NotFound />} />

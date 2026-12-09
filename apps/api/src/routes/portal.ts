@@ -13,7 +13,7 @@ import { changePhone, changePlan, requestCancellation, currentSubscription } fro
 import { issueOtp, verifyOtp } from '../auth/otp.js';
 import { normalizePhone } from '../lib/phone.js';
 import { badRequest, forbidden, notFound, unauthorized } from '../lib/errors.js';
-import { processImage } from './registration.js';
+import { parseCrop, processImage } from './registration.js';
 import { saveFile } from '../providers/storage.js';
 import { createTask } from '../domain/alerts.js';
 import { signPayload } from '../lib/crypto.js';
@@ -26,7 +26,10 @@ const adv = (req: Express.Request) => req.user!.advertiserId!;
 meRouter.get('/home', ah(async (req, res) => res.json(await portal.advertiserHome(adv(req)))));
 meRouter.get('/tracking', ah(async (req, res) => res.json(await portal.plaqueTracking(adv(req)))));
 meRouter.get('/stats', ah(async (req, res) => {
-  const q = parse(z.object({ days: z.coerce.number().int().min(1).max(366).default(30), from: z.string().optional(), to: z.string().optional() }), req.query);
+  const day = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
+  const q = parse(z.object({ days: z.coerce.number().int().min(1).max(366).default(30), from: day.optional(), to: day.optional() })
+    .refine((v) => !v.from || !v.to || (Date.parse(v.to) >= Date.parse(v.from) && Date.parse(v.to) - Date.parse(v.from) <= 366 * 864e5), { message: 'טווח תאריכים לא תקין (עד שנה)' })
+    .refine((v) => !!v.from === !!v.to, { message: 'יש לבחור תאריך התחלה וסיום' }), req.query);
   res.json(await portal.advertiserStats(adv(req), q.days, q.from, q.to));
 }));
 meRouter.get('/subscription', ah(async (req, res) => res.json(await portal.advertiserSubscription(adv(req)))));
@@ -78,13 +81,13 @@ meRouter.post('/card/improve', ah(async (req, res) => {
 
 const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 8 * 1024 * 1024, files: 1 } });
 meRouter.post('/card/image', upload.single('file'), ah(async (req, res) => {
-  const kind = z.enum(['LOGO', 'PHOTO', 'ICON']).parse(req.body.kind);
+  const kind = parse(z.object({ kind: z.enum(['LOGO', 'PHOTO', 'ICON']) }), req.body).kind;
   const card = await prisma.digitalCard.findUnique({ where: { advertiserId: adv(req) } });
   if (!card) throw notFound();
   let fileId: string | null = null;
   if (kind !== 'ICON') {
     if (!req.file) throw badRequest('לא נבחר קובץ');
-    const out = await processImage(req.file.buffer, req.file.mimetype, req.body.crop ? JSON.parse(req.body.crop) : undefined);
+    const out = await processImage(req.file.buffer, req.file.mimetype, parseCrop(req.body.crop));
     const f = await saveFile(out, { kind: kind === 'LOGO' ? 'LOGO' : 'CARD_IMAGE', mime: 'image/webp', ext: 'webp', isPublic: true, ownerType: 'ADVERTISER', ownerId: adv(req) });
     fileId = f.id;
   }

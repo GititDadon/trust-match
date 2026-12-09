@@ -106,6 +106,19 @@ describe('monthly billing', () => {
   });
 });
 
+describe('separation of duties', () => {
+  it('a requester cannot approve their own single-approver request unless the company allows it', async () => {
+    const a = await actors();
+    const { requestCommissionChange } = await import('../src/domain/hosts.js');
+    const ap = await requestCommissionChange(hostId, 0.33, new Date(Date.now() + 30 * 864e5), 'בדיקת הפרדת תפקידים', a.admin);
+    const id = (ap as { id?: string }).id ?? (await prisma.approvalRequest.findFirstOrThrow({ where: { type: 'COMMISSION_CHANGE', status: 'PENDING' }, orderBy: { createdAt: 'desc' } })).id;
+    await expect(decideApproval(id, a.admin, a.admin.perms, 'APPROVE')).rejects.toThrow(/שהגשת בעצמך/);
+    expect((await prisma.approvalRequest.findUniqueOrThrow({ where: { id } })).status).toBe('PENDING');
+    const done = await decideApproval(id, a.admin2, a.admin2.perms, 'APPROVE');
+    expect(done?.status).toBe('EXECUTED');
+  });
+});
+
 describe('failed monthly charge', () => {
   it('moves to PAST_DUE with a retry date and a customer message, without double charging', async () => {
     const { sub } = await activeSubscription('0500000702', '4000000000000341'); // succeeds at join, fails later

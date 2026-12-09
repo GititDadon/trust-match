@@ -25,6 +25,7 @@ export const DEFAULT_SETTINGS = {
   'routing.neutralTitle': { value: 'השירות אינו זמין כרגע', description: 'כותרת עמוד ניטרלי' },
   'otp': { value: { length: 6, ttlSeconds: 300, maxAttempts: 5, lockMinutes: 15, resendSeconds: 45, captchaAfterFailures: 3 }, description: 'מדיניות OTP' },
   'approvals.hostLink': { value: { ttlHours: 72, reminderAfterHours: 24, maxReminders: 2 }, description: 'קישור אישור מארח (פתוח)' },
+  'approvals.allowSelfApproval': { value: false, description: 'האם עובד רשאי לאשר בקשה שהוא עצמו הגיש (הפרדת תפקידים). כבוי כברירת מחדל' },
   'approvals.adminOverrideHostApproval': { value: false, description: 'האם מנהל רשאי לאשר מפרסם בלי המארח (פתוח). כבוי' },
   'registration': { value: { requireEmail: false, otpStage: 'DETAILS', reminderAfterHours: 24, maxReminders: 1 }, description: 'הרשמה' },
   'card.publishBeforeInstall': { value: false, description: 'פרסום כרטיס לשיתוף עצמאי לפני התקנה (פתוח)' },

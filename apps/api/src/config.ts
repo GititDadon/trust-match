@@ -39,8 +39,8 @@ export const config = {
   documentsProvider: env('DOCUMENTS_PROVIDER', 'sandbox'),
   messagingProvider: env('MESSAGING_PROVIDER', 'sandbox'),
   aiProvider: env('AI_PROVIDER', 'local'),
-  // Public sandbox inbox page showing simulated WhatsApp/SMS messages (preview/demo only; never with a real provider).
-  sandboxInbox: (process.env.SANDBOX_INBOX ?? (isProd ? 'false' : 'true')) === 'true',
+  // Public view of simulated messages (includes OTP codes): preview only, refused in production whatever the env says.
+  sandboxInbox: !isProd && (process.env.SANDBOX_INBOX ?? 'true') === 'true',
   // Preview/demo helpers (show demo staff 2FA code). Refused in production.
   demoMode: !isProd && process.env.DEMO_MODE === 'true',
   runJobs: (process.env.RUN_JOBS ?? 'true') === 'true',

@@ -5,6 +5,7 @@ import cookieParser from 'cookie-parser';
 import path from 'node:path';
 import fs from 'node:fs';
 import { ZodError } from 'zod';
+import { providerStatus } from './providers/registry.js';
 import { config } from './config.js';
 import { prisma } from './db.js';
 import { logger } from './lib/logger.js';
@@ -56,7 +57,7 @@ export function createApp() {
 
   app.get('/healthz', ah(async (_req, res) => {
     await prisma.$queryRaw`SELECT 1`;
-    res.json({ ok: true, env: config.nodeEnv, sandbox: { payments: config.paymentProvider, messaging: config.messagingProvider, documents: config.documentsProvider, ai: config.aiProvider } });
+    res.json({ ok: true, env: config.nodeEnv, sandbox: providerStatus().some((p) => p.mode === 'SANDBOX'), providers: Object.fromEntries(providerStatus().map((p) => [p.kind, `${p.adapter}${p.mode === 'SANDBOX' ? ' (sandbox)' : ''}`])) });
   }));
 
   // Public surface (QR, cards, files, webhooks need raw bodies) is mounted before the JSON parser.

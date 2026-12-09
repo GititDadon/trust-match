@@ -45,8 +45,14 @@ authRouter.post('/otp/request', ah(async (req, res) => {
   const cfg = { resendSeconds: 45 };
   // Never reveal whether the account exists: same response either way.
   if (user && user.status === 'ACTIVE' && user.kind !== 'STAFF') {
-    const r = await issueOtp(phone, 'LOGIN', { send: true });
-    cfg.resendSeconds = r.resendSeconds;
+    // A resend-too-soon error would only happen for real accounts, so it is answered like any other request
+    // (the screen already shows the resend countdown); otherwise the status code would reveal that the number exists.
+    try {
+      const r = await issueOtp(phone, 'LOGIN', { send: true });
+      cfg.resendSeconds = r.resendSeconds;
+    } catch (e) {
+      if (!(e instanceof Error && 'status' in e && (e as { status: number }).status === 429)) throw e;
+    }
   }
   res.json({ ...GENERIC_SENT, resendSeconds: cfg.resendSeconds });
 }));

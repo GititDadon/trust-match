@@ -6,7 +6,7 @@ import { api, ApiError, setCsrf } from '../../lib/api';
 import { ils, dateTime, phone as fmtPhone } from '../../lib/format';
 import { useAuth } from '../../lib/auth';
 import { useIsSandbox } from '../../lib/env';
-import { Badge, Button, Card, ErrorBox, Field, Input, Loading, Logo, Notice, SandboxRibbon, Textarea, cx, useToast } from '../../ui/kit';
+import { Badge, Button, Card, ErrorBox, Field, Input, Loading, Logo, Notice, OtpInput, SandboxRibbon, Textarea, cx, useCountdown, useToast } from '../../ui/kit';
 import { PlaqueBoard } from '../../ui/brand';
 
 export function SimpleShell({ children, narrow = true }: { children: ReactNode; narrow?: boolean }) {
@@ -77,13 +77,14 @@ export function Login() {
   const [captcha, setCaptcha] = useState<{ question: string; token: string } | null>(null);
   const [answer, setAnswer] = useState('');
   const toast = useToast();
+  const cd = useCountdown(60);
   const req = useMutation({
     mutationFn: () => api.post('/api/auth/otp/request', { phone, captchaToken: captcha?.token, captchaAnswer: answer }),
-    onSuccess: () => { setSent(true); setCaptcha(null); },
+    onSuccess: () => { setSent(true); setCaptcha(null); setCode(''); cd.start(); },
     onError: (e) => { if (e instanceof ApiError && e.status === 428) setCaptcha(e.body.captcha); else toast.err(e); },
   });
   const ver = useMutation({
-    mutationFn: () => api.post<{ kind: string; csrf: string }>('/api/auth/otp/verify', { phone, code }),
+    mutationFn: (c: string = code) => api.post<{ kind: string; csrf: string }>('/api/auth/otp/verify', { phone, code: c }),
     onSuccess: async (r) => { setCsrf(r.csrf); await refresh(); nav(r.kind === 'HOST' ? '/host' : '/me'); },
     onError: toast.err,
   });
@@ -92,18 +93,24 @@ export function Login() {
       <h1 className="text-2xl font-semibold">כניסה לאזור האישי</h1>
       <p className="text-navy-500 mt-1 mb-6">למפרסמים ולבתי עסק מארחים. נשלח קוד חד-פעמי לנייד.</p>
       {sp.get('expired') && <Notice tone="amber" className="mb-4">הקישור פג תוקף. אפשר להתחבר עם קוד חד-פעמי.</Notice>}
-      <Card className="grid gap-4">
-        <Field label="מספר טלפון נייד"><Input value={phone} onChange={(e) => setPhone(e.target.value)} inputMode="tel" className="ltr text-right h-12" disabled={sent} /></Field>
-        {captcha && <Field label={captcha.question} hint="בדיקת אבטחה קצרה"><Input value={answer} onChange={(e) => setAnswer(e.target.value)} inputMode="numeric" /></Field>}
-        {!sent ? (
-          <Button size="lg" loading={req.isPending} disabled={phone.length < 9} onClick={() => req.mutate()}>שליחת קוד</Button>
-        ) : (
-          <>
-            <Field label="קוד אימות"><Input value={code} onChange={(e) => setCode(e.target.value.replace(/\D/g, '').slice(0, 6))} inputMode="numeric" autoComplete="one-time-code" className="text-center text-xl tracking-[0.4em] num h-12" /></Field>
-            <Button size="lg" loading={ver.isPending} disabled={code.length < 6} onClick={() => ver.mutate()}>כניסה</Button>
-            <button className="text-sm text-navy-400" onClick={() => { setSent(false); setCode(''); }}>שינוי מספר / שליחה חוזרת</button>
-          </>
-        )}
+      <Card>
+        <form className="grid gap-4" onSubmit={(e) => { e.preventDefault(); if (!sent) req.mutate(); else if (code.length === 6) ver.mutate(code); }}>
+          <Field label="מספר טלפון נייד"><Input value={phone} onChange={(e) => setPhone(e.target.value)} inputMode="tel" autoComplete="tel" placeholder="050-0000000" className="ltr text-right h-12" disabled={sent} /></Field>
+          {captcha && <Field label={captcha.question} hint="בדיקת אבטחה קצרה"><Input value={answer} onChange={(e) => setAnswer(e.target.value)} inputMode="numeric" /></Field>}
+          {!sent ? (
+            <Button type="submit" size="lg" loading={req.isPending} disabled={phone.replace(/\D/g, '').length < 9}>שליחת קוד</Button>
+          ) : (
+            <>
+              <div className="text-sm text-navy-500 text-center">שלחנו קוד בן 6 ספרות למספר <span className="num font-medium">{phone}</span></div>
+              <OtpInput value={code} onChange={setCode} autoFocus onComplete={(c) => !ver.isPending && ver.mutate(c)} />
+              <Button type="submit" size="lg" loading={ver.isPending} disabled={code.length < 6}>כניסה</Button>
+              <div className="flex justify-between text-sm">
+                <button type="button" className="text-navy-500 hover:text-navy-800" onClick={() => { setSent(false); setCode(''); }}>שינוי מספר</button>
+                {cd.left > 0 ? <span className="text-navy-400">שליחה חוזרת בעוד <span className="num">{cd.left}</span> שניות</span> : <button type="button" className="text-teal-700 font-medium" disabled={req.isPending} onClick={() => req.mutate()}>שליחת קוד חדש</button>}
+              </div>
+            </>
+          )}
+        </form>
       </Card>
       {sandbox && sent && <Notice tone="amber" className="mt-4">בסביבת הבדיקה הקוד מופיע ב<a className="underline font-medium" target="_blank" href={`/sandbox/inbox?phone=${encodeURIComponent(phone)}`}>תיבת ההודעות</a>. למשל המפרסמת לדוגמה: <span className="num">050-0000301</span>, המארחת: <span className="num">050-0000201</span>.</Notice>}
     </SimpleShell>
@@ -145,8 +152,8 @@ export function HostApproval() {
         </Card>
       ) : (
         <div className="grid gap-2 mt-6">
-          <Button size="lg" variant="teal" loading={decide.isPending} onClick={() => decide.mutate('APPROVE')}>אישור ההצטרפות</Button>
-          <Button variant="ghost" onClick={() => setReject(true)}>לא מאשר/ת</Button>
+          <Button size="lg" variant="teal" loading={decide.isPending} onClick={() => decide.mutate('APPROVE')}>כן, אני מאשר/ת</Button>
+          <Button variant="ghost" onClick={() => setReject(true)}>לא מכיר/ה · דחייה</Button>
         </div>
       )}
     </SimpleShell>

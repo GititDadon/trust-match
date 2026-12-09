@@ -6,6 +6,15 @@ import { startRouteListener } from './domain/routing.js';
 import { startWorker, stopWorker } from './jobs/queue.js';
 import { startScheduler, stopScheduler } from './jobs/automations.js';
 import { flushEvents } from './domain/events.js';
+import { initProviders } from './providers/registry.js';
+
+// Refuse to start with an unknown, unapproved or incomplete external provider configuration.
+try {
+  initProviders();
+} catch (e) {
+  logger.fatal((e as Error).message);
+  process.exit(1);
+}
 
 const app = createApp();
 const server = app.listen(config.port, () => {

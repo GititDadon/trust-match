@@ -13,6 +13,7 @@ import { exportTransferFile, markPayoutPaid, payoutDetail, preparePayouts, prevM
 import { notify, recipientForAdvertiser, recipientForHost, render } from '../../domain/notifications.js';
 import { messaging } from '../../providers/messaging.js';
 import { config } from '../../config.js';
+import { providerStatus } from '../../providers/registry.js';
 import { setSandboxUnavailable, TEST_CARDS } from '../../providers/payments.js';
 
 export const adminMoney = Router();
@@ -131,6 +132,12 @@ adminMoney.post('/payouts/:id/paid', requirePerm('payouts.approve'), ah(async (r
 // ───────────── Sandbox controls (never in production) ─────────────
 adminMoney.get('/sandbox', requirePerm('settings.write'), ah(async (_req, res) => {
   res.json({ payments: config.paymentProvider, messaging: config.messagingProvider, documents: config.documentsProvider, ai: config.aiProvider, testCards: TEST_CARDS });
+}));
+// Status of every external provider (adapter, sandbox/live, missing secret NAMES only, configuration problems).
+adminMoney.get('/providers', requirePerm('settings.write'), ah(async (_req, res) => {
+  const list = providerStatus();
+  const recent = await prisma.notification.groupBy({ by: ['channel', 'status'], where: { createdAt: { gt: new Date(Date.now() - 7 * 864e5) } }, _count: true });
+  res.json({ providers: list, liveApproved: process.env.LIVE_PROVIDERS_APPROVED === 'true', isProd: config.isProd, messaging7d: recent.map((r) => ({ channel: r.channel, status: r.status, count: r._count })) });
 }));
 adminMoney.post('/sandbox/payments-unavailable', requirePerm('settings.write'), ah(async (req, res) => {
   if (config.isProd) throw badRequest('לא זמין בסביבת ייצור');

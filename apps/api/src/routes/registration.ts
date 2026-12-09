@@ -19,18 +19,33 @@ regRouter.use(limiter);
 const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 8 * 1024 * 1024, files: 1 } });
 const ALLOWED = ['image/png', 'image/jpeg', 'image/webp', 'image/svg+xml'];
 
-/** Validate type & size, crop, compress, strip metadata → PNG/WebP. SVG is rasterised (never served as SVG). */
+const cropSchema = z.object({ x: z.number().finite().min(0), y: z.number().finite().min(0), w: z.number().finite().positive(), h: z.number().finite().positive() });
+/** Parses the optional crop form field; malformed input is a 400, never a 500. */
+export function parseCrop(raw: unknown) {
+  if (raw === undefined || raw === null || raw === '') return undefined;
+  try { return cropSchema.parse(typeof raw === 'string' ? JSON.parse(raw) : raw); } catch { throw badRequest('נתוני חיתוך לא תקינים'); }
+}
+
+/** Validate type & size, crop, compress, strip metadata → WebP. SVG is rasterised (never served as SVG).
+ *  The declared MIME type is not trusted: the decoded format must match, and decoding is capped against pixel bombs. */
 export async function processImage(buf: Buffer, mime: string, crop?: { x: number; y: number; w: number; h: number }) {
-  if (!ALLOWED.includes(mime)) throw badRequest('סוג קובץ לא נתמך. ניתן להעלות PNG, JPG או SVG');
-  let img = sharp(buf, { density: mime === 'image/svg+xml' ? 300 : undefined }).rotate();
-  const meta = await img.metadata();
-  if (!meta.width || !meta.height) throw badRequest('קובץ תמונה לא תקין');
-  if (crop && crop.w > 0 && crop.h > 0) {
-    const left = Math.max(0, Math.round(crop.x));
-    const top = Math.max(0, Math.round(crop.y));
-    img = img.extract({ left, top, width: Math.min(Math.round(crop.w), meta.width - left), height: Math.min(Math.round(crop.h), meta.height - top) });
+  if (!ALLOWED.includes(mime)) throw badRequest('סוג קובץ לא נתמך. ניתן להעלות PNG, JPG, WEBP או SVG');
+  try {
+    let img = sharp(buf, { density: mime === 'image/svg+xml' ? 300 : undefined, limitInputPixels: 40_000_000 }).rotate();
+    const meta = await img.metadata();
+    if (!meta.width || !meta.height || !['png', 'jpeg', 'webp', 'svg'].includes(meta.format ?? '')) throw badRequest('קובץ תמונה לא תקין');
+    if (crop) {
+      const left = Math.min(Math.round(crop.x), meta.width - 1);
+      const top = Math.min(Math.round(crop.y), meta.height - 1);
+      const width = Math.max(1, Math.min(Math.round(crop.w), meta.width - left));
+      const height = Math.max(1, Math.min(Math.round(crop.h), meta.height - top));
+      img = img.extract({ left, top, width, height });
+    }
+    return await img.resize(512, 512, { fit: 'cover' }).webp({ quality: 82 }).toBuffer();
+  } catch (e) {
+    if (e instanceof Error && 'status' in e) throw e;
+    throw badRequest('לא ניתן לעבד את קובץ התמונה');
   }
-  return img.resize(512, 512, { fit: 'cover' }).webp({ quality: 82 }).toBuffer();
 }
 
 regRouter.get('/catalog', ah(async (_req, res) => res.json(await publicCatalog())));
@@ -116,7 +131,7 @@ regRouter.post('/:token/image', upload.single('file'), ah(async (req, res) => {
   const d = await reg.findDraft(req.params.token!);
   const kind = z.enum(['LOGO', 'PHOTO']).parse(req.body.kind);
   if (!req.file) throw badRequest('לא נבחר קובץ');
-  const crop = req.body.crop ? JSON.parse(req.body.crop) : undefined;
+  const crop = parseCrop(req.body.crop);
   const out = await processImage(req.file.buffer, req.file.mimetype, crop);
   const f = await saveFile(out, { kind: kind === 'LOGO' ? 'LOGO' : 'CARD_IMAGE', mime: 'image/webp', ext: 'webp', isPublic: false, ownerType: 'DRAFT', ownerId: d.id });
   await reg.setImage(req.params.token!, kind, f.id);

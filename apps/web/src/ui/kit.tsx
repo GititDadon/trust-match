@@ -120,9 +120,9 @@ export function Loading({ label = 'טוען…' }: { label?: string }) {
   return <div className="flex items-center justify-center gap-2 py-16 text-navy-400"><Spinner /> {label}</div>;
 }
 export function ErrorBox({ error, retry }: { error: unknown; retry?: () => void }) {
-  const msg = error instanceof ApiError ? error.message : 'אירעה שגיאה. נסו שוב.';
+  const msg = errorText(error);
   return (
-    <div className="rounded-xl bg-red-50 border border-red-100 text-red-700 px-4 py-3 text-sm flex items-center justify-between gap-3">
+    <div role="alert" className="rounded-xl bg-red-50 border border-red-100 text-red-700 px-4 py-3 text-sm flex items-center justify-between gap-3">
       <span>{msg}</span>
       {retry && <button onClick={retry} className="underline">נסו שוב</button>}
     </div>
@@ -183,27 +183,66 @@ export function ToastProvider({ children }: { children: ReactNode }) {
     </ToastCtx.Provider>
   );
 }
+/** A clear Hebrew message for any error: server messages are shown as-is, network and server faults get guidance. */
+export function errorText(e: unknown): string {
+  if (typeof e === 'string') return e;
+  if (e instanceof ApiError) {
+    if (e.status >= 500 && !e.message) return 'אירעה תקלה זמנית. נסו שוב בעוד רגע';
+    if (e.status === 429 && !e.message) return 'יותר מדי ניסיונות. נסו שוב בעוד דקה';
+    return e.message || 'הפעולה לא הושלמה';
+  }
+  if (e instanceof TypeError) return 'אין חיבור לשרת. בדקו את החיבור לאינטרנט ונסו שוב';
+  if (e instanceof Error && e.message) return e.message;
+  return 'אירעה שגיאה';
+}
 export const useToast = () => {
   const push = useContext(ToastCtx);
-  return { ok: (t: string) => push(t, 'ok'), err: (e: unknown) => push(e instanceof ApiError ? e.message : typeof e === 'string' ? e : 'אירעה שגיאה', 'err') };
+  return { ok: (t: string) => push(t, 'ok'), err: (e: unknown) => push(errorText(e), 'err') };
 };
 
 // ───── Table ─────
 export interface Col<T> { key: string; label: ReactNode; render?: (r: T) => ReactNode; className?: string }
+/** True below the `sm` breakpoint; tables switch to stacked cards so nothing scrolls sideways on a phone. */
+export function useIsNarrow(query = '(max-width: 639px)') {
+  const [m, setM] = useState(() => typeof window !== 'undefined' && window.matchMedia(query).matches);
+  useEffect(() => { const mq = window.matchMedia(query); const f = () => setM(mq.matches); mq.addEventListener('change', f); return () => mq.removeEventListener('change', f); }, [query]);
+  return m;
+}
 export function Table<T extends { id?: string }>({ rows, cols, onRow, empty = 'אין נתונים להצגה', dense }: { rows: T[]; cols: Col<T>[]; onRow?: (r: T) => void; empty?: string; dense?: boolean }) {
+  const narrow = useIsNarrow();
   if (!rows.length) return <Empty title={empty} />;
+  const cell = (c: Col<T>, r: T) => (c.render ? c.render(r) : String((r as any)[c.key] ?? '—'));
+  if (narrow) {
+    return (
+      <ul className="grid gap-2 -mx-1">
+        {rows.map((r, i) => (
+          <li key={r.id ?? i}>
+            <div role={onRow ? 'button' : undefined} tabIndex={onRow ? 0 : undefined} onClick={onRow ? () => onRow(r) : undefined} onKeyDown={onRow ? (e) => e.key === 'Enter' && onRow(r) : undefined}
+              className={cx('rounded-xl border border-sand-200 bg-white px-3.5 py-2.5 grid gap-1 text-sm', onRow && 'cursor-pointer active:bg-sand-50')}>
+              {cols.map((c, k) => (
+                <div key={c.key} className={cx('flex items-start justify-between gap-3 min-w-0', k === 0 && 'font-medium')}>
+                  {k > 0 && <span className="text-navy-400 text-xs shrink-0 pt-0.5">{c.label}</span>}
+                  <span className={cx('min-w-0 break-words', k > 0 && 'text-left')}>{cell(c, r)}</span>
+                </div>
+              ))}
+            </div>
+          </li>
+        ))}
+      </ul>
+    );
+  }
   return (
     <div className="overflow-x-auto -mx-5">
       <table className="w-full text-sm">
         <thead>
           <tr className="text-navy-400 text-xs border-b border-sand-200">
-            {cols.map((c) => <th key={c.key} className={cx('font-medium text-right px-5 py-2.5 whitespace-nowrap', c.className)}>{c.label}</th>)}
+            {cols.map((c) => <th key={c.key} scope="col" className={cx('font-medium text-right px-5 py-2.5 whitespace-nowrap', c.className)}>{c.label}</th>)}
           </tr>
         </thead>
         <tbody>
           {rows.map((r, i) => (
-            <tr key={r.id ?? i} onClick={onRow ? () => onRow(r) : undefined} className={cx('border-b border-sand-100 last:border-0', onRow && 'cursor-pointer hover:bg-sand-50')}>
-              {cols.map((c) => <td key={c.key} className={cx('px-5', dense ? 'py-2' : 'py-3', 'align-middle', c.className)}>{c.render ? c.render(r) : String((r as any)[c.key] ?? '—')}</td>)}
+            <tr key={r.id ?? i} onClick={onRow ? () => onRow(r) : undefined} tabIndex={onRow ? 0 : undefined} onKeyDown={onRow ? (e) => e.key === 'Enter' && onRow(r) : undefined} className={cx('border-b border-sand-100 last:border-0 transition-colors', onRow && 'cursor-pointer hover:bg-sand-50 focus-visible:bg-sand-50')}>
+              {cols.map((c) => <td key={c.key} className={cx('px-5', dense ? 'py-2' : 'py-3', 'align-middle', c.className)}>{cell(c, r)}</td>)}
             </tr>
           ))}
         </tbody>
@@ -279,4 +318,49 @@ export function useReasonDialog() {
     </Modal>
   );
   return { dialog, ask: (s: NonNullable<typeof state>) => { setReason(''); setState(s); } };
+}
+
+/** Six separate digit boxes for one-time codes. Accepts paste and SMS autofill; always left-to-right. */
+export function OtpInput({ value, onChange, length = 6, autoFocus, onComplete }: { value: string; onChange: (v: string) => void; length?: number; autoFocus?: boolean; onComplete?: (v: string) => void }) {
+  const refs = useRef<(HTMLInputElement | null)[]>([]);
+  const setAt = (i: number, raw: string) => {
+    const digits = raw.replace(/\D/g, '');
+    if (!digits) return;
+    const next = (value.slice(0, i) + digits + value.slice(i + digits.length)).slice(0, length);
+    onChange(next);
+    refs.current[Math.min(i + digits.length, length - 1)]?.focus();
+    if (next.length === length) onComplete?.(next);
+  };
+  return (
+    <div dir="ltr" className="flex justify-center gap-2" role="group" aria-label="קוד אימות">
+      {Array.from({ length }, (_, i) => (
+        <input
+          key={i}
+          ref={(el) => { refs.current[i] = el; }}
+          value={value[i] ?? ''}
+          autoFocus={autoFocus && i === 0}
+          inputMode="numeric"
+          autoComplete={i === 0 ? 'one-time-code' : 'off'}
+          aria-label={`ספרה ${i + 1}`}
+          maxLength={i === 0 ? length : 1}
+          onChange={(e) => setAt(i, e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key === 'Backspace') { e.preventDefault(); onChange(value.slice(0, value[i] ? i : Math.max(0, i - 1)) + value.slice(i + 1)); if (!value[i]) refs.current[i - 1]?.focus(); }
+            else if (e.key === 'ArrowLeft') refs.current[i - 1]?.focus();
+            else if (e.key === 'ArrowRight') refs.current[i + 1]?.focus();
+          }}
+          onPaste={(e) => { e.preventDefault(); setAt(0, e.clipboardData.getData('text')); }}
+          onFocus={(e) => e.target.select()}
+          className="num w-11 h-13 sm:w-12 sm:h-14 text-center text-xl font-semibold rounded-xl border border-sand-300 bg-white focus:border-teal-600 focus:ring-2 focus:ring-teal-500/30 outline-none transition"
+        />
+      ))}
+    </div>
+  );
+}
+
+/** Seconds left until a resend is allowed. */
+export function useCountdown(seconds: number) {
+  const [left, setLeft] = useState(0);
+  useEffect(() => { if (left <= 0) return; const t = setTimeout(() => setLeft((l) => l - 1), 1000); return () => clearTimeout(t); }, [left]);
+  return { left, start: () => setLeft(seconds) };
 }

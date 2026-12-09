@@ -3,6 +3,7 @@ import { prisma, type Tx } from '../db.js';
 import { audit, type Actor } from '../lib/audit.js';
 import { badRequest, conflict, forbidden, notFound } from '../lib/errors.js';
 import type { PermissionKey } from '../auth/permissions.js';
+import { getSetting } from '../lib/settings.js';
 
 export const APPROVAL_PERMISSION: Record<string, PermissionKey> = {
   DESIGN_TO_PRODUCTION: 'catalog.approve',
@@ -64,7 +65,12 @@ export async function decideApproval(id: string, actor: Actor, perms: Set<string
   const approvals = (req.approvals as { userId: string; at: string }[]) ?? [];
   if (req.status === 'PENDING') {
     if (approvals.some((a) => a.userId === actor.id)) throw conflict('כבר אישרת בקשה זו');
-    if (req.requiredApprovals > 1 && req.requestedById === actor.id) throw badRequest('נדרש מאשר שונה ממגיש הבקשה (אישור כפול)');
+    if (req.requestedById && req.requestedById === actor.id) {
+      // Separation of duties: the requester never counts as an approver of a multi-approver request,
+      // and may approve a single-approver request only if the company explicitly allows it.
+      if (req.requiredApprovals > 1) throw badRequest('נדרש מאשר שונה ממגיש הבקשה (אישור כפול)');
+      if (!(await getSetting('approvals.allowSelfApproval'))) throw forbidden('לא ניתן לאשר בקשה שהגשת בעצמך. נדרש אישור של עובד אחר');
+    }
     approvals.push({ userId: actor.id!, at: new Date().toISOString() });
   }
   if (approvals.length < req.requiredApprovals) {
