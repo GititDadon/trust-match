@@ -203,7 +203,8 @@ adminCore.put('/settings/:key', requirePerm('settings.write'), ah(async (req, re
   if (key === 'billing.defaultHostRate' && !(value >= 0 && value <= 1)) throw badRequest('שיעור לא תקין');
   await setSetting(key, value, req.user!.id);
   await audit(prisma, actorFromReq(req), 'SystemSetting', key, 'setting.update', { before, after: value, reason: req.body?.reason });
-  if (key.startsWith('routing.')) await notifyRouteChange(prisma);
+  // Settings that decide where a QR / card leads: routing rules, debt policy, early card publication.
+  if (key.startsWith('routing.') || key.startsWith('card.') || key === 'billing.dunning') await notifyRouteChange(prisma);
   res.json({ ok: true });
 }));
 adminCore.post('/holidays', requirePerm('settings.write'), ah(async (req, res) => {

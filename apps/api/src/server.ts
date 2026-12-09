@@ -2,7 +2,7 @@ import { createApp } from './app.js';
 import { config } from './config.js';
 import { prisma } from './db.js';
 import { logger } from './lib/logger.js';
-import { startRouteListener } from './domain/routing.js';
+import { startRouteListener, stopRouteListener } from './domain/routing.js';
 import { startWorker, stopWorker } from './jobs/queue.js';
 import { startScheduler, stopScheduler } from './jobs/automations.js';
 import { flushEvents } from './domain/events.js';
@@ -31,6 +31,7 @@ async function shutdown(sig: string) {
   stopScheduler();
   stopWorker();
   server.close();
+  await stopRouteListener();
   await flushEvents().catch(() => undefined);
   await prisma.$disconnect();
   process.exit(0);

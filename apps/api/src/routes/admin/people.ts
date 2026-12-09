@@ -24,7 +24,7 @@ import {
 import { updateCard, cardDataSchema, cardUrl, cardVisibility, createCardForAdvertiser, listCards, setCardStatus } from '../../domain/cards.js';
 import multer from 'multer';
 import { processImage, parseCrop } from '../registration.js';
-import { saveFile } from '../../providers/storage.js';
+import { saveFile, signedFileUrl } from '../../providers/storage.js';
 import { getSetting } from '../../lib/settings.js';
 import { decryptField } from '../../lib/crypto.js';
 import { SUBSCRIPTION_LABELS } from '../../domain/state.js';
@@ -332,7 +332,7 @@ async function cardDetail(id: string) {
   if (!c) throw notFound('הכרטיס לא נמצא');
   const live = c.advertiser.subscriptions.filter((s) => !['CANCELLED', 'REJECTED'].includes(s.status));
   const sub = live[0] ?? c.advertiser.subscriptions[0];
-  const v = await cardVisibility(c, live);
+  const v = await cardVisibility(c);
   const d = c.data as Record<string, any>;
   const since = new Date(Date.now() - 30 * 864e5);
   const act = await prisma.activityDaily.aggregate({ where: { advertiserId: c.advertiserId, date: { gte: since } }, _sum: { scans: true, visitsPlaque: true, visitsShare: true, visitsDirect: true } });
@@ -341,7 +341,7 @@ async function cardDetail(id: string) {
     id: c.id, slug: c.slug, url: cardUrl(c.slug), status: c.status, statusLabel: v.label, isPublic: v.isPublic, visibilityReason: v.reason,
     template: c.template, data: d, version: c.version, createdAt: c.createdAt, updatedAt: c.updatedAt, publishedAt: c.publishedAt,
     versions: c.versions.map((x) => ({ version: x.version, source: x.source, createdAt: x.createdAt })),
-    imageUrl: d.imageKind && d.imageKind !== 'ICON' && d.imageFileId ? `/files/${d.imageFileId}` : null, iconSvg: c.advertiser.category.icons[0]?.svg ?? null,
+    imageUrl: d.imageKind && d.imageKind !== 'ICON' && d.imageFileId ? signedFileUrl(d.imageFileId, 3600) : null, iconSvg: c.advertiser.category.icons[0]?.svg ?? null,
     advertiser: { id: c.advertiserId, fullName: c.advertiser.fullName, businessName: c.advertiser.businessName, advCode: c.advertiser.advCode, category: c.advertiser.category.name },
     plan: sub?.plan.code ?? null, planName: sub?.plan.name ?? null, subscriptionStatus: sub?.status ?? null, hostName: sub?.host?.businessName ?? null,
     editable: !!sub && !!((sub.plan.features ?? {}) as Record<string, boolean>).card,
@@ -355,7 +355,7 @@ adminPeople.put('/cards/:id', requirePerm('advertisers.write'), ah(async (req, r
   if (!c) throw notFound('הכרטיס לא נמצא');
   // phone / WhatsApp change only through the verified phone-change flow on the advertiser record
   const cur = c.data as Record<string, unknown>;
-  await updateCard(c.advertiserId, { ...b.data, phone: cur.phone as string, whatsapp: cur.whatsapp as string }, b.template, actorFromReq(req), 'ADMIN');
+  await updateCard(c.advertiserId, { ...b.data, phone: cur.phone as string, whatsapp: cur.whatsapp as string, imageKind: (cur.imageKind ?? 'ICON') as never, imageFileId: (cur.imageFileId ?? null) as string | null }, b.template, actorFromReq(req), 'ADMIN');
   res.json(await cardDetail(c.id));
 }));
 adminPeople.post('/cards/:id/status', requirePerm('advertisers.write'), ah(async (req, res) => {

@@ -1,5 +1,6 @@
 // Read models for the advertiser and host personal areas. Ownership is ALWAYS taken from the session, never from input.
 // The host DTO is a dedicated, minimal shape: contract-tested to never leak forbidden fields (spec p.45).
+import { signedFileUrl } from '../providers/storage.js';
 import dayjs from 'dayjs';
 import { prisma } from '../db.js';
 import { config } from '../config.js';
@@ -25,7 +26,7 @@ export async function advertiserHome(advertiserId: string) {
   const clicks = agg.reduce((n, r) => n + Object.values((r.clicks ?? {}) as Record<string, number>).reduce((x, y) => x + y, 0), 0);
   const assignment = s ? await prisma.plaqueAssignment.findFirst({ where: { subscriptionId: s.id, endedAt: null }, include: { plaque: { include: { route: true } } } }) : null;
   return {
-    advertiser: { fullName: a.fullName, businessName: a.businessName, advCode: a.advCode, category: a.category.name, icon: a.category.icons[0]?.svg ?? iconSvg('generic'), imageUrl: a.imageFileId ? `/files/${a.imageFileId}` : null, phone: a.phone, whatsapp: a.whatsapp, email: a.email },
+    advertiser: { fullName: a.fullName, businessName: a.businessName, advCode: a.advCode, category: a.category.name, icon: a.category.icons[0]?.svg ?? iconSvg('generic'), imageUrl: a.imageFileId ? signedFileUrl(a.imageFileId, 3600) : null, phone: a.phone, whatsapp: a.whatsapp, email: a.email },
     subscription: s ? { id: s.id, status: s.status, statusLabel: SUBSCRIPTION_LABELS[s.status], plan: { code: s.plan.code, name: s.plan.name, features: f }, hostName: s.host?.businessName ?? null, cancelRequested: !!s.cancelRequestedAt } : null,
     metrics: last
       ? {

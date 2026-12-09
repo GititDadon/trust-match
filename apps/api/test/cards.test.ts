@@ -216,13 +216,21 @@ describe('permissions and inactive subscriptions', () => {
     expect(log).toBeGreaterThanOrEqual(2);
   });
 
-  it('a past-due card stays reachable while the debt policy keeps QR codes on; a cancelled one is hidden', async () => {
+  it('a past-due card follows the same debt policy as its QR code (open decision #9); a cancelled one is hidden', async () => {
     const sub = await prisma.subscription.findFirstOrThrow({ where: { advertiserId: advId } });
+    const dunningOff = { maxAttempts: 3, retryAfterDays: [3, 7, 14], disableRouteOnDebt: false, autoDisableAfterMax: false, decided: false };
+    const neutral = { FROZEN: 'NEUTRAL', CANCELLED: 'NEUTRAL', PAST_DUE: 'NEUTRAL', PENDING: 'NEUTRAL' };
     await prisma.subscription.update({ where: { id: sub.id }, data: { status: 'PAST_DUE' } });
-    expect((await request(app()).get(`/c/${slug}`)).text).toContain('כרטיס ושות׳');
-    await setSetting('billing.dunning', { maxAttempts: 3, retryAfterDays: [3, 7, 14], disableRouteOnDebt: true, autoDisableAfterMax: false, decided: false });
+    // default: debt → neutral page, exactly like the QR code
     expect((await request(app()).get(`/c/${slug}`)).text).not.toContain('כרטיס ושות׳');
-    await setSetting('billing.dunning', { maxAttempts: 3, retryAfterDays: [3, 7, 14], disableRouteOnDebt: false, autoDisableAfterMax: false, decided: false });
+    // company decides debt keeps destinations working → the card is reachable
+    await setSetting('routing.inactiveBehavior', { ...neutral, PAST_DUE: 'ACTIVE_DESTINATION' });
+    expect((await request(app()).get(`/c/${slug}`)).text).toContain('כרטיס ושות׳');
+    // …unless the dunning policy disables destinations on debt
+    await setSetting('billing.dunning', { ...dunningOff, disableRouteOnDebt: true });
+    expect((await request(app()).get(`/c/${slug}`)).text).not.toContain('כרטיס ושות׳');
+    await setSetting('billing.dunning', dunningOff);
+    await setSetting('routing.inactiveBehavior', neutral);
     await prisma.subscription.update({ where: { id: sub.id }, data: { status: 'ACTIVE' } });
 
     const a = await A();

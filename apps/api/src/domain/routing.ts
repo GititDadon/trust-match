@@ -7,6 +7,7 @@ import { config } from '../config.js';
 import { getSetting } from '../lib/settings.js';
 import { waDigits } from '../lib/phone.js';
 import { logger } from '../lib/logger.js';
+import { subscriptionShowsCard } from './cards.js';
 
 export type RouteDecision =
   | { kind: 'redirect'; url: string; scanType: 'REDIRECT_WHATSAPP' | 'REDIRECT_CARD' | 'OVERRIDE'; ctx: Ctx }
@@ -20,8 +21,22 @@ interface Ctx {
   advertiserId: string | null;
 }
 
+// Bounded LRU cache (Map keeps insertion order; a hit is re-inserted at the end, the oldest entry is evicted).
 const cache = new Map<string, { d: RouteDecision; at: number }>();
 const TTL = 60_000;
+/** While cross-instance invalidation is down, cached decisions live only this long, so other instances' changes still show within seconds. */
+const DEGRADED_TTL = 5_000;
+let CACHE_MAX = Math.max(100, Number(process.env.QR_CACHE_MAX ?? 50_000));
+/** For tests and tuning: change the cache size limit at runtime. */
+export function setRouteCacheMax(n: number) { CACHE_MAX = Math.max(1, n); while (cache.size > CACHE_MAX) cache.delete(cache.keys().next().value as string); }
+let listenerUp = false;
+export const routeCacheStats = () => ({ size: cache.size, max: CACHE_MAX, listenerUp, generation });
+
+function cachePut(code: string, d: RouteDecision) {
+  cache.delete(code);
+  cache.set(code, { d, at: Date.now() });
+  while (cache.size > CACHE_MAX) cache.delete(cache.keys().next().value as string);
+}
 
 export function invalidateRoute(code?: string) {
   generation++;
@@ -29,35 +44,76 @@ export function invalidateRoute(code?: string) {
   else { cache.delete(code); inflight.delete(code); }
 }
 
-/** Call inside a transaction whenever anything affecting a destination changes; fires on commit. */
+/**
+ * Call inside a transaction whenever anything affecting a destination changes (card, subscription, plaque, route,
+ * assignment, plan, settings). Clears this instance now, and – because pg_notify is delivered only on COMMIT – every
+ * instance (this one included, via its listener) again after the change is visible, so a scan that raced the
+ * transaction cannot leave a stale decision cached. Without a listener a short delayed re-clear covers the commit.
+ */
 export async function notifyRouteChange(db: { $executeRawUnsafe: (q: string, ...v: unknown[]) => Promise<unknown> }, code = '*') {
   invalidateRoute(code);
   await db.$executeRawUnsafe(`SELECT pg_notify('route_changed', $1)`, code);
+  if (!listenerUp) for (const ms of [250, 1500]) setTimeout(() => invalidateRoute(code), ms).unref?.();
 }
 
-export async function startRouteListener() {
-  try {
+let listenerClient: pg.Client | null = null;
+let stopped = false;
+/** LISTEN for changes from all instances; reconnects with backoff and clears the whole cache after any gap (missed notifications). */
+export async function startRouteListener(): Promise<pg.Client | null> {
+  stopped = false;
+  let delay = 1000;
+  const connect = async (): Promise<void> => {
+    if (stopped) return;
     const client = new pg.Client({ connectionString: config.databaseUrl });
-    await client.connect();
-    await client.query('LISTEN route_changed');
-    client.on('notification', (m) => invalidateRoute(m.payload));
-    client.on('error', (e) => logger.error(e, 'route listener error'));
-    return client;
-  } catch (e) {
-    logger.error(e, 'route listener failed to start');
-    return null;
-  }
+    let gone = false;
+    const retry = () => {
+      if (gone) return; // 'error' and 'end' both fire for one disconnect
+      gone = true;
+      if (listenerClient === client) listenerClient = null;
+      if (listenerUp) logger.warn('route listener disconnected; QR cache in degraded mode until it reconnects');
+      listenerUp = false;
+      client.removeAllListeners();
+      client.on('error', () => undefined); // a dead socket may still emit; never crash the process
+      client.end().catch(() => undefined);
+      if (stopped) return;
+      setTimeout(() => void connect(), delay).unref?.();
+      delay = Math.min(delay * 2, 30_000);
+    };
+    client.on('error', (e) => { logger.error(e, 'route listener error'); retry(); });
+    client.on('end', () => retry());
+    try {
+      await client.connect();
+      await client.query('LISTEN route_changed');
+      client.on('notification', (m) => invalidateRoute(m.payload));
+      listenerClient = client;
+      listenerUp = true;
+      delay = 1000;
+      invalidateRoute('*'); // anything may have changed while we were not listening
+    } catch (e) {
+      logger.error(e, 'route listener failed to connect; retrying');
+      retry();
+    }
+  };
+  await connect();
+  return listenerClient;
+}
+export async function stopRouteListener() {
+  stopped = true;
+  listenerUp = false;
+  const c = listenerClient;
+  listenerClient = null;
+  if (c) { c.removeAllListeners(); await c.end().catch(() => undefined); }
 }
 
 export async function resolvePlaque(code: string): Promise<RouteDecision> {
   const hit = cache.get(code);
-  if (hit && Date.now() - hit.at < TTL) return hit.d;
+  if (hit && Date.now() - hit.at < (listenerUp ? TTL : DEGRADED_TTL)) { cache.delete(code); cache.set(code, hit); return hit.d; }
   // Single flight per code: a burst of scans of the same plaque after expiry costs one query, not hundreds.
   let p = inflight.get(code);
   if (!p) {
     const gen = generation;
     p = computeDecision(code)
-      .then((d) => { if (gen === generation) cache.set(code, { d, at: Date.now() }); return d; })
+      .then((d) => { if (gen === generation) cachePut(code, d); return d; })
       .finally(() => inflight.delete(code));
     inflight.set(code, p);
   }
@@ -113,7 +169,8 @@ async function computeDecision(code: string): Promise<RouteDecision> {
   if (!sub) return { kind: 'neutral', variant: 'UNASSIGNED', scanType: 'UNASSIGNED', ctx };
   const features = (sub.plan.features ?? {}) as Record<string, boolean>;
   const card = a.advertiser.card;
-  if (features.card && card && card.status === 'ACTIVE') {
+  // Same rule as the card page itself (cards.ts), so a QR never leads to a card the page would hide.
+  if (features.card && card && card.status === 'ACTIVE' && (await subscriptionShowsCard(sub))) {
     return { kind: 'redirect', url: `${config.publicBaseUrl}/c/${card.slug}?src=plaque`, scanType: 'REDIRECT_CARD', ctx };
   }
   const prefill = (await getSetting('routing.whatsappPrefill')) as { enabled: boolean; template: string };

@@ -12,6 +12,7 @@ import { logger } from './lib/logger.js';
 import { AppError } from './lib/errors.js';
 import { loadSession, csrfGuard, requireKind } from './auth/session.js';
 import { publicRouter } from './routes/public.js';
+import { routeCacheStats } from './domain/routing.js';
 import { authRouter } from './routes/auth.js';
 import { regRouter, approvalRouter } from './routes/registration.js';
 import { meRouter, hostRouter } from './routes/portal.js';
@@ -59,7 +60,7 @@ export function createApp() {
 
   app.get('/healthz', ah(async (_req, res) => {
     await prisma.$queryRaw`SELECT 1`;
-    res.json({ ok: true, env: config.nodeEnv, sandbox: providerStatus().some((p) => p.mode === 'SANDBOX'), providers: Object.fromEntries(providerStatus().map((p) => [p.kind, p.mode === 'SANDBOX' && p.adapter !== 'sandbox' ? `${p.adapter} (sandbox)` : p.adapter])) });
+    res.json({ ok: true, env: config.nodeEnv, sandbox: providerStatus().some((p) => p.mode === 'SANDBOX'), qrCache: routeCacheStats(), providers: Object.fromEntries(providerStatus().map((p) => [p.kind, p.mode === 'SANDBOX' && p.adapter !== 'sandbox' ? `${p.adapter} (sandbox)` : p.adapter])) });
   }));
 
   // Public surface (QR, cards, files, webhooks need raw bodies) is mounted before the JSON parser.

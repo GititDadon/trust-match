@@ -4,6 +4,8 @@ import type { CardStatus, PhysicalStatus, RouteStatus, SubscriptionStatus } from
 import type { Tx } from '../db.js';
 import { audit, type Actor } from '../lib/audit.js';
 import { conflict } from '../lib/errors.js';
+import { notifyRouteChange } from './routing.js';
+// Every status change below can change where a QR code leads, so each one clears the QR cache on all instances (on commit).
 
 export const SUBSCRIPTION_TRANSITIONS: Record<SubscriptionStatus, SubscriptionStatus[]> = {
   DRAFT: ['PENDING_HOST_APPROVAL', 'CANCELLED'],
@@ -75,6 +77,7 @@ export async function transitionSubscription(
   const updated = await tx.subscription.update({ where: { id }, data: { status: to, ...(opts.data ?? {}) } });
   await tx.subscriptionEvent.create({ data: { subscriptionId: id, fromStatus: s.status, toStatus: to, reason: opts.reason, actorId: actor.id ?? null } });
   await audit(tx, actor, 'Subscription', id, 'subscription.status', { before: { status: s.status }, after: { status: to }, reason: opts.reason });
+  await notifyRouteChange(tx);
   return updated;
 }
 
@@ -85,16 +88,18 @@ export async function transitionPhysical(tx: Tx, plaqueId: string, to: PhysicalS
   const updated = await tx.plaque.update({ where: { id: plaqueId }, data: { physicalStatus: to, ...data } });
   await tx.plaqueStatusEvent.create({ data: { plaqueId, axis: 'PHYSICAL', fromStatus: p.physicalStatus, toStatus: to, reason, actorId: actor.id ?? null } });
   await audit(tx, actor, 'Plaque', plaqueId, 'plaque.physical', { before: { status: p.physicalStatus }, after: { status: to }, reason });
+  await notifyRouteChange(tx);
   return updated;
 }
 
 export async function transitionRoute(tx: Tx, plaqueId: string, to: RouteStatus, actor: Actor, reason?: string, data: Record<string, unknown> = {}) {
   const r = await tx.qrRoute.findUniqueOrThrow({ where: { plaqueId } });
-  if (r.status === to) return tx.qrRoute.update({ where: { plaqueId }, data });
+  if (r.status === to) { const u = await tx.qrRoute.update({ where: { plaqueId }, data }); await notifyRouteChange(tx); return u; }
   if (!ROUTE_TRANSITIONS[r.status].includes(to)) throw conflict(`מעבר סטטוס הפניה לא חוקי: ${r.status} → ${to}`);
   const updated = await tx.qrRoute.update({ where: { plaqueId }, data: { status: to, ...data } });
   await tx.plaqueStatusEvent.create({ data: { plaqueId, axis: 'ROUTE', fromStatus: r.status, toStatus: to, reason, actorId: actor.id ?? null } });
   await audit(tx, actor, 'QrRoute', r.id, 'route.status', { before: { status: r.status }, after: { status: to }, reason });
+  await notifyRouteChange(tx);
   return updated;
 }
 
@@ -112,5 +117,6 @@ export async function transitionCard(tx: Tx, cardId: string, to: CardStatus, act
   if (!CARD_TRANSITIONS[c.status].includes(to)) throw conflict(`מעבר סטטוס כרטיס לא חוקי: ${CARD_LABELS[c.status]} → ${CARD_LABELS[to]}`);
   const updated = await tx.digitalCard.update({ where: { id: cardId }, data: { status: to, ...(to === 'ACTIVE' ? { publishedAt: c.publishedAt ?? new Date() } : {}) } });
   await audit(tx, actor, 'DigitalCard', cardId, 'card.status', { before: { status: c.status }, after: { status: to }, reason });
+  await notifyRouteChange(tx);
   return updated;
 }

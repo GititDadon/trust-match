@@ -39,7 +39,7 @@ meRouter.get('/card', ah(async (req, res) => {
   const s = await currentSubscription(a.id);
   const f = (s?.plan.features ?? {}) as Record<string, boolean>;
   const subs = await prisma.subscription.findMany({ where: { advertiserId: a.id, status: { notIn: ['CANCELLED', 'REJECTED'] } } });
-  const vis = a.card ? await cardVisibility(a.card, subs) : null;
+  const vis = a.card ? await cardVisibility(a.card) : null;
   // Activity on the card, separated by where visitors came from (plaque scan vs. shared link), per plan features.
   let stats = null as null | Record<string, number | null>;
   if (a.card) {
@@ -69,7 +69,8 @@ meRouter.put('/card', ah(async (req, res) => {
   const cur = await prisma.digitalCard.findUnique({ where: { advertiserId: adv(req) } });
   // phone/whatsapp on the card can only change through the verified phone-change flow
   const curData = (cur?.data ?? {}) as Record<string, unknown>;
-  const data = { ...b.data, phone: curData.phone as string, whatsapp: curData.whatsapp as string };
+  // phone/WhatsApp and the image are server-controlled (verified phone flow / image upload endpoint), never from the body
+  const data = { ...b.data, phone: curData.phone as string, whatsapp: curData.whatsapp as string, imageKind: (curData.imageKind ?? 'ICON') as never, imageFileId: (curData.imageFileId ?? null) as string | null };
   const u = await updateCard(adv(req), data, b.template, actorFromReq(req), 'USER');
   res.json({ ok: true, version: u.version, url: cardUrl(u.slug), updatedAt: u.updatedAt });
 }));

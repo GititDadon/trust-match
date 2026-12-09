@@ -300,7 +300,8 @@ export async function approveCard(token: string, card: CardData, template: 'CLAS
   const d = await findDraft(token);
   assertEditable(d);
   const { validateCardForPublish } = await import('./cards.js');
-  const clean = validateCardForPublish(card);
+  // The image is set only through the image step (file owned by this draft); never taken from the client's card JSON.
+  const clean = validateCardForPublish({ ...card, imageKind: (d.imageKind ?? 'ICON') as never, imageFileId: d.imageKind === 'ICON' ? null : d.imageFileId });
   // The permanent public address is reserved now, so the registrant sees the real link right after creating the card.
   const { uniqueSlug } = await import('./cards.js');
   const cardSlug = d.cardSlug ?? (await uniqueSlug(prisma, clean.businessName || clean.fullName, d.id));
@@ -328,6 +329,8 @@ export async function submitRegistration(token: string) {
       data: { advertiserId: adv.id, hostId: d.hostId, planId: d.planId!, priceMonthly: d.priceMonthly!, joinFee: d.joinFee!, status: 'DRAFT' },
     });
     await transitionSubscription(tx, sub.id, 'PENDING_HOST_APPROVAL', { type: 'PUBLIC', label: 'registrant' }, { reason: 'הרשמה נשלחה' });
+    // The registration image now belongs to the advertiser (still private until the card is published).
+    if (d.imageFileId) await tx.storedFile.updateMany({ where: { id: d.imageFileId, ownerType: 'DRAFT', ownerId: d.id }, data: { ownerType: 'ADVERTISER', ownerId: adv.id } });
     // The approved card is stored as the advertiser's card right away (unpublished), at the address reserved on approval.
     if (features.card && d.cardDraft) {
       await saveCardForAdvertiser(tx, adv.id, d.cardDraft as CardData, (d.template ?? 'CLASSIC') as never, 'USER', { type: 'PUBLIC', label: 'registrant' }, { aiOriginal: d.cardAiOriginal ?? undefined, reservedSlug: d.cardSlug });
@@ -476,7 +479,7 @@ export async function completeJoin(paymentId: string) {
       if (publishEarly) await transitionCard(tx, card.id, 'ACTIVE', SYSTEM, 'פרסום לפני התקנה (הגדרה)');
     }
     if (draft) await tx.registrationDraft.update({ where: { id: draft.id }, data: { status: 'COMPLETED', step: 'done' } });
-    if (draft?.imageFileId) await tx.storedFile.update({ where: { id: draft.imageFileId }, data: { ownerType: 'ADVERTISER', ownerId: sub.advertiserId, isPublic: true } });
+    if (draft?.imageFileId) await tx.storedFile.updateMany({ where: { id: draft.imageFileId, OR: [{ ownerType: 'DRAFT', ownerId: draft.id }, { ownerType: 'ADVERTISER', ownerId: sub.advertiserId }] }, data: { ownerType: 'ADVERTISER', ownerId: sub.advertiserId, isPublic: true } });
     return sub;
   });
   if (!done) return;
@@ -536,5 +539,5 @@ async function draftCardPublic(advertiserId: string | null) {
   const c = await prisma.digitalCard.findUnique({ where: { advertiserId }, include: { advertiser: { include: { subscriptions: { where: { status: { notIn: ['CANCELLED', 'REJECTED'] } } } } } } });
   if (!c) return false;
   const { cardVisibility } = await import('./cards.js');
-  return (await cardVisibility(c, c.advertiser.subscriptions)).isPublic;
+  return (await cardVisibility(c)).isPublic;
 }

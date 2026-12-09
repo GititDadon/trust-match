@@ -1,4 +1,5 @@
 // Digital business card (PLUS): versions, slug, templates, publish rules (spec p.28, 35–37, 40).
+import { signedFileUrl } from '../providers/storage.js';
 import { prisma, type Tx } from '../db.js';
 import { slugify } from '../lib/normalize.js';
 import { randomCode } from '../lib/crypto.js';
@@ -70,23 +71,61 @@ export async function uniqueSlug(db: Tx | typeof prisma, base: string, exceptDra
 }
 
 /**
- * Who may see a card right now. A card is public only when it is published (ACTIVE) and the subscription allows it:
- * an active subscription, a past-due one while the debt policy keeps QR codes working, or – if the company decided so
- * (`card.publishBeforeInstall`) – a paid subscription waiting for installation.
+ * The ONE rule for who may see a card (used by the public page, vCard, click tracking, QR routing, portal and admin).
+ * A card is public only when it is published (ACTIVE), its advertiser has a subscription whose plan includes a card, and
+ * that subscription lets the destination work: ACTIVE; PAST_DUE only when the debt policy keeps destinations working
+ * (open decision #9: `routing.inactiveBehavior.PAST_DUE` = ACTIVE_DESTINATION and `billing.dunning.disableRouteOnDebt` off);
+ * PENDING_INSTALLATION only if the company decided so (`card.publishBeforeInstall`, open decision). FROZEN, CANCELLED,
+ * REJECTED and the pre-payment states never expose the card.
  */
-export async function cardVisibility(card: { status: CardStatus }, subs: { status: SubscriptionStatus }[]) {
+export async function subscriptionShowsCard(sub: { status: SubscriptionStatus; plan: { features: unknown } | null }) {
+  if (!((sub.plan?.features ?? {}) as Record<string, boolean>).card) return false;
+  if (sub.status === 'ACTIVE') return true;
+  if (sub.status === 'PAST_DUE') {
+    const behaviour = (await getSetting('routing.inactiveBehavior')) as Record<string, string>;
+    const dunning = (await getSetting('billing.dunning')) as { disableRouteOnDebt: boolean };
+    return behaviour.PAST_DUE === 'ACTIVE_DESTINATION' && !dunning.disableRouteOnDebt;
+  }
+  if (sub.status === 'PENDING_INSTALLATION') return Boolean(await getSetting('card.publishBeforeInstall'));
+  return false;
+}
+
+export async function cardVisibility(card: { status: CardStatus; advertiserId: string }) {
+  const subs = await prisma.subscription.findMany({ where: { advertiserId: card.advertiserId, status: { notIn: ['CANCELLED', 'REJECTED'] } }, include: { plan: true } });
   const has = (...st: SubscriptionStatus[]) => subs.some((x) => st.includes(x.status));
   if (card.status === 'DRAFT') {
     const pending = has('PENDING_HOST_APPROVAL', 'PENDING_JOIN_PAYMENT', 'PENDING_INSTALLATION', 'DRAFT');
     return { isPublic: false, label: CARD_LABELS.DRAFT, reason: pending ? 'הכרטיס שמור ויפורסם אוטומטית בכתובת הקבועה מיד לאחר התקנת הגלופה' : 'הכרטיס שמור אך טרם פורסם' };
   }
   if (card.status === 'INACTIVE') return { isPublic: false, label: CARD_LABELS.INACTIVE, reason: 'הכרטיס הושבת ואינו מוצג לציבור' };
-  const dunning = (await getSetting('billing.dunning')) as { disableRouteOnDebt: boolean };
-  const publishEarly = (await getSetting('card.publishBeforeInstall')) as boolean;
-  if (has('ACTIVE') || (has('PAST_DUE') && !dunning.disableRouteOnDebt) || (publishEarly && has('PENDING_INSTALLATION'))) {
-    return { isPublic: true, label: CARD_LABELS.ACTIVE, reason: 'הכרטיס מפורסם ופתוח לכל מי שמחזיק בקישור' };
+  for (const sb of subs) if (await subscriptionShowsCard(sb)) return { isPublic: true, label: CARD_LABELS.ACTIVE, reason: 'הכרטיס מפורסם ופתוח לכל מי שמחזיק בקישור' };
+  if (subs.length && !subs.some((x) => ((x.plan?.features ?? {}) as Record<string, boolean>).card)) {
+    return { isPublic: false, label: 'מוסתר – המסלול אינו כולל כרטיס', reason: 'המסלול הנוכחי אינו כולל כרטיס ביקור, ולכן הכרטיס מוסתר' };
   }
   return { isPublic: false, label: 'מוסתר – המנוי אינו פעיל', reason: 'המנוי אינו פעיל ולכן הכרטיס מוסתר. מי שיפתח את הקישור יראה עמוד ניטרלי' };
+}
+
+/** Who is looking: the card owner, or staff with advertisers.read who completed 2FA, may preview a non-public card. */
+export interface CardViewer { kind: string; advertiserId?: string | null; permissions: Set<string>; requires2fa?: boolean; mfaPassed?: boolean }
+export function canPreviewCard(viewer: CardViewer | undefined | null, advertiserId: string) {
+  if (!viewer) return false;
+  if (viewer.kind === 'ADVERTISER') return viewer.advertiserId === advertiserId;
+  if (viewer.kind === 'STAFF') return (!viewer.requires2fa || !!viewer.mfaPassed) && viewer.permissions.has('advertisers.read');
+  return false;
+}
+
+/** Rejects a card whose image file is not an image owned by this advertiser (stops reuse of another user's file). */
+export async function assertCardImage(db: Tx | typeof prisma, data: { imageKind?: string | null; imageFileId?: string | null }, advertiserId: string) {
+  if (!data.imageFileId || data.imageKind === 'ICON') return;
+  if (!(await cardImageAllowed(db, data.imageFileId, advertiserId))) throw badRequest('קובץ התמונה אינו שייך למפרסם');
+}
+
+/** A file may appear on a card only if it is an image that belongs to that advertiser (or to its registration draft). */
+export async function cardImageAllowed(db: Tx | typeof prisma, fileId: string | null | undefined, advertiserId: string | null, draftId?: string | null) {
+  if (!fileId) return false;
+  const f = await db.storedFile.findUnique({ where: { id: fileId } });
+  if (!f || !f.mime.startsWith('image/')) return false;
+  return (!!advertiserId && f.ownerType === 'ADVERTISER' && f.ownerId === advertiserId) || (!!draftId && f.ownerType === 'DRAFT' && f.ownerId === draftId);
 }
 
 export async function createCard(db: Tx, advertiserId: string, data: CardData, template: 'CLASSIC' | 'BOLD' | 'WARM', source: 'AI' | 'USER' | 'ADMIN', actor: Actor, aiOriginal?: unknown, reservedSlug?: string | null) {
@@ -102,9 +141,18 @@ export async function createCard(db: Tx, advertiserId: string, data: CardData, t
 
 export async function updateCard(advertiserId: string, data: CardData, template: 'CLASSIC' | 'BOLD' | 'WARM' | undefined, actor: Actor, source: 'USER' | 'ADMIN') {
   return prisma.$transaction(async (tx) => {
+    await tx.$executeRawUnsafe(`SELECT 1 FROM "Advertiser" WHERE id=$1 FOR UPDATE`, advertiserId);
     const card = await tx.digitalCard.findUnique({ where: { advertiserId } });
-    if (!card) throw badRequest('אין כרטיס ביקור למפרסם');
+    if (!card) {
+      // No card yet (e.g. after an upgrade): create it as an unpublished draft at a new permanent address.
+      const a = await tx.advertiser.findUnique({ where: { id: advertiserId } });
+      if (!a) throw badRequest('המפרסם לא נמצא');
+      const created = await saveCardForAdvertiser(tx, advertiserId, data, template ?? 'CLASSIC', source, actor);
+      await notifyRouteChange(tx);
+      return created;
+    }
     const clean = validateCardForPublish(data);
+    await assertCardImage(tx, clean, advertiserId);
     const version = card.version + 1;
     const u = await tx.digitalCard.update({ where: { id: card.id }, data: { data: clean as never, template: template ?? card.template, version } });
     await tx.cardVersion.create({ data: { cardId: card.id, version, data: clean as never, template: u.template, source, actorId: actor.id ?? null } });
@@ -118,8 +166,9 @@ export async function updateCard(advertiserId: string, data: CardData, template:
 export async function saveCardForAdvertiser(db: Tx, advertiserId: string, data: CardData, template: 'CLASSIC' | 'BOLD' | 'WARM', source: 'USER' | 'ADMIN', actor: Actor, opts: { aiOriginal?: unknown; reservedSlug?: string | null } = {}) {
   await db.$executeRawUnsafe(`SELECT 1 FROM "Advertiser" WHERE id=$1 FOR UPDATE`, advertiserId); // serializes double clicks
   const existing = await db.digitalCard.findUnique({ where: { advertiserId } });
-  if (!existing) return createCard(db, advertiserId, data, template, source, actor, opts.aiOriginal, opts.reservedSlug);
   const clean = validateCardForPublish(data);
+  await assertCardImage(db, clean, advertiserId);
+  if (!existing) return createCard(db, advertiserId, data, template, source, actor, opts.aiOriginal, opts.reservedSlug);
   const version = existing.version + 1;
   const u = await db.digitalCard.update({ where: { id: existing.id }, data: { data: clean as never, template, version } });
   await db.cardVersion.create({ data: { cardId: existing.id, version, data: clean as never, template, source, actorId: actor.id ?? null } });
@@ -193,13 +242,13 @@ export async function listCards(q: { q?: string; status?: string; plan?: string;
   let rows = await Promise.all(cards.map(async (c) => {
     const live = c.advertiser.subscriptions.filter((s) => !['CANCELLED', 'REJECTED'].includes(s.status));
     const sub = live[0] ?? c.advertiser.subscriptions[0];
-    const v = await cardVisibility(c, live);
+    const v = await cardVisibility(c);
     const d = c.data as Record<string, any>;
     const a = act.find((x) => x.advertiserId === c.advertiserId)?._sum;
     return {
       id: c.id, slug: c.slug, url: cardUrl(c.slug), status: c.status, statusLabel: v.label, isPublic: v.isPublic, visibilityReason: v.reason,
       template: c.template, version: c.version, createdAt: c.createdAt, updatedAt: c.updatedAt, publishedAt: c.publishedAt,
-      imageUrl: d.imageKind && d.imageKind !== 'ICON' && d.imageFileId ? `/files/${d.imageFileId}` : null, iconSvg: c.advertiser.category.icons[0]?.svg ?? null,
+      imageUrl: d.imageKind && d.imageKind !== 'ICON' && d.imageFileId ? signedFileUrl(d.imageFileId, 3600) : null, iconSvg: c.advertiser.category.icons[0]?.svg ?? null,
       businessName: d.businessName || c.advertiser.businessName, fullName: d.fullName || c.advertiser.fullName,
       advertiserId: c.advertiserId, advCode: c.advertiser.advCode, category: c.advertiser.category.name,
       plan: sub?.plan.code ?? null, planName: sub?.plan.name ?? null, subscriptionStatus: sub?.status ?? null,
