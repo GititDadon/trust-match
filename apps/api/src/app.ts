@@ -34,7 +34,9 @@ import './jobs/automations.js';
 
 export function createApp() {
   const app = express();
-  app.set('trust proxy', 1);
+  // Number of reverse-proxy hops in front of the app (client IP for rate limits/scan hashing). Set TRUST_PROXY=0
+  // when the app is exposed directly, otherwise clients could spoof X-Forwarded-For to dodge rate limits.
+  app.set('trust proxy', config.trustProxy);
   app.disable('x-powered-by');
   app.use(
     helmet({

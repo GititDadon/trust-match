@@ -43,6 +43,7 @@ export const config = {
   sandboxInbox: !isProd && (process.env.SANDBOX_INBOX ?? 'true') === 'true',
   // Preview/demo helpers (show demo staff 2FA code). Refused in production.
   demoMode: !isProd && process.env.DEMO_MODE === 'true',
+  trustProxy: Number(process.env.TRUST_PROXY ?? 1),
   runJobs: (process.env.RUN_JOBS ?? 'true') === 'true',
   cookieSecure: (process.env.COOKIE_SECURE ?? (isProd ? 'true' : 'false')) === 'true',
 };

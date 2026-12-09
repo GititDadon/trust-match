@@ -24,8 +24,9 @@ const cache = new Map<string, { d: RouteDecision; at: number }>();
 const TTL = 60_000;
 
 export function invalidateRoute(code?: string) {
-  if (!code || code === '*') cache.clear();
-  else cache.delete(code);
+  generation++;
+  if (!code || code === '*') { cache.clear(); inflight.clear(); }
+  else { cache.delete(code); inflight.delete(code); }
 }
 
 /** Call inside a transaction whenever anything affecting a destination changes; fires on commit. */
@@ -51,10 +52,20 @@ export async function startRouteListener() {
 export async function resolvePlaque(code: string): Promise<RouteDecision> {
   const hit = cache.get(code);
   if (hit && Date.now() - hit.at < TTL) return hit.d;
-  const d = await computeDecision(code);
-  cache.set(code, { d, at: Date.now() });
-  return d;
+  // Single flight per code: a burst of scans of the same plaque after expiry costs one query, not hundreds.
+  let p = inflight.get(code);
+  if (!p) {
+    const gen = generation;
+    p = computeDecision(code)
+      .then((d) => { if (gen === generation) cache.set(code, { d, at: Date.now() }); return d; })
+      .finally(() => inflight.delete(code));
+    inflight.set(code, p);
+  }
+  return p;
 }
+const inflight = new Map<string, Promise<RouteDecision>>();
+// Bumped on every invalidation so that a lookup that started before a change never re-caches stale data.
+let generation = 0;
 
 async function computeDecision(code: string): Promise<RouteDecision> {
   const ctx: Ctx = { plaqueId: null, plaqueCode: code, assignmentId: null, hostId: null, advertiserId: null };

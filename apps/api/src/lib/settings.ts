@@ -51,10 +51,21 @@ const cache = new Map<string, { v: unknown; at: number }>();
 export async function getSetting<K extends SettingKey>(key: K, db: Db = prisma): Promise<(typeof DEFAULT_SETTINGS)[K]['value']> {
   const c = cache.get(key);
   if (c && Date.now() - c.at < 5_000) return c.v as never;
+  if (db !== prisma) return load(key, db) as never; // inside a transaction: read through, no sharing
+  // Single flight: concurrent readers of an expired key share one query (no thundering herd under load).
+  let p = inflight.get(key);
+  if (!p) {
+    p = load(key, db).finally(() => inflight.delete(key));
+    inflight.set(key, p);
+  }
+  return (await p) as never;
+}
+const inflight = new Map<string, Promise<unknown>>();
+async function load(key: SettingKey, db: Db) {
   const row = await db.systemSetting.findUnique({ where: { key } });
   const v = row ? row.value : DEFAULT_SETTINGS[key].value;
   cache.set(key, { v, at: Date.now() });
-  return v as never;
+  return v;
 }
 
 export async function setSetting(key: SettingKey, value: unknown, actorId?: string) {

@@ -9,13 +9,20 @@ const BOT_RE = /(bot|crawl|spider|slurp|preview|facebookexternalhit|whatsapp|tel
 export const isBot = (ua: string | undefined) => !ua || BOT_RE.test(ua);
 
 const lastSeen = new Map<string, number>();
+const DEDUP_MAX = 200_000; // ~20 MB worst case; beyond it the oldest visitors are forgotten first
 async function dup(key: string): Promise<boolean> {
   const win = ((await getSetting('analytics.dedupWindowMinutes')) as number) * 60_000;
   const now = Date.now();
   const prev = lastSeen.get(key);
+  // Map keeps insertion order: re-inserting moves the key to the end, so the oldest entries are always first.
+  // Eviction is therefore O(1) amortised (a full sweep per request would collapse under many distinct visitors).
+  lastSeen.delete(key);
   lastSeen.set(key, now);
-  if (lastSeen.size > 50_000) {
-    for (const [k, t] of lastSeen) if (now - t > win) lastSeen.delete(k);
+  if (lastSeen.size > DEDUP_MAX) {
+    for (const [k, t] of lastSeen) {
+      if (lastSeen.size <= DEDUP_MAX * 0.9 && now - t <= win) break;
+      lastSeen.delete(k);
+    }
   }
   return prev !== undefined && now - prev < win;
 }
@@ -29,24 +36,48 @@ type VisitRow = { at: Date; cardId: string; advertiserId: string; source: string
 let scanBuf: ScanRow[] = [];
 let visitBuf: VisitRow[] = [];
 let flushTimer: NodeJS.Timeout | null = null;
+let aggTimer: NodeJS.Timeout | null = null;
+const dirty = new Set<string>();
+let chain: Promise<void> = Promise.resolve();
+const AGG_INTERVAL_MS = 5_000;
+const MAX_BUFFER = 5_000;
+
+/** Runs DB work strictly one batch at a time, so bursts of scans can never pile up parallel writes and
+ *  starve the connection pool that the redirect itself needs. */
+const serial = (fn: () => Promise<void>) => (chain = chain.then(fn, fn).catch((e) => logger.error(e, 'event flush failed')));
 
 function scheduleFlush() {
+  if (scanBuf.length + visitBuf.length >= MAX_BUFFER) { if (flushTimer) clearTimeout(flushTimer); flushTimer = null; void serial(writeBatch); return; }
   if (flushTimer) return;
-  flushTimer = setTimeout(() => {
-    flushTimer = null;
-    flushEvents().catch((e) => logger.error(e, 'event flush failed'));
-  }, 300);
+  flushTimer = setTimeout(() => { flushTimer = null; void serial(writeBatch); }, 300);
+}
+function scheduleAggregates() {
+  if (aggTimer) return;
+  aggTimer = setTimeout(() => { aggTimer = null; void serial(refreshDirty); }, AGG_INTERVAL_MS);
 }
 
-export async function flushEvents() {
+async function writeBatch() {
   const s = scanBuf;
   const v = visitBuf;
   scanBuf = [];
   visitBuf = [];
   if (s.length) await prisma.scanEvent.createMany({ data: s });
   if (v.length) await prisma.cardVisit.createMany({ data: v });
-  const touched = new Set([...s.map((x) => x.advertiserId), ...v.map((x) => x.advertiserId)].filter(Boolean) as string[]);
-  for (const adv of touched) await refreshDailyAggregate(adv, new Date());
+  for (const x of [...s, ...v]) if (x.advertiserId) dirty.add(x.advertiserId);
+  if (dirty.size) scheduleAggregates();
+}
+async function refreshDirty() {
+  const ids = [...dirty];
+  dirty.clear();
+  const today = new Date();
+  for (const adv of ids) await refreshDailyAggregate(adv, today);
+}
+
+/** Writes every buffered event and refreshes the affected daily aggregates now (shutdown, tests, reports). */
+export async function flushEvents() {
+  if (flushTimer) { clearTimeout(flushTimer); flushTimer = null; }
+  if (aggTimer) { clearTimeout(aggTimer); aggTimer = null; }
+  await serial(async () => { await writeBatch(); await refreshDirty(); });
 }
 
 export async function recordScan(e: Omit<ScanRow, 'at' | 'ipHash' | 'userAgent' | 'isBot' | 'isDuplicate'>, ip: string, ua: string | undefined) {
