@@ -15,5 +15,11 @@
   "devDependencies": {
     "@axe-core/playwright": "^4.14.1",
     "@playwright/test": "1.63.0"
+  },
+  "pnpm": {
+    "overrides": {
+      "effect": "^3.22.1",
+      "deepmerge-ts": "^8.0.0"
+    }
   }
 }

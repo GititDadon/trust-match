@@ -226,7 +226,7 @@ const planSchema = z.object({
   description: z.string().max(300).optional().nullable(),
   monthlyPrice: z.number().int().positive().nullable(),
   hostShareRate: z.number().min(0).max(1),
-  features: z.record(z.boolean()),
+  features: z.record(z.string(), z.boolean()),
   routing: z.enum(['WHATSAPP', 'CARD']),
   highlights: z.array(z.string().max(80)).max(10).optional(),
   status: z.enum(['ACTIVE', 'HIDDEN', 'DRAFT']),

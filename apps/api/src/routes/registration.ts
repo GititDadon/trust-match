@@ -120,7 +120,7 @@ regRouter.post('/:token/answers', ah(async (req, res) => {
       segment: z.string().max(20).optional(),
       contact: z.array(z.string().max(30)).max(5).optional(),
       unique: z.array(z.string().max(80)).max(10).optional(),
-      links: z.record(z.string().max(300)).optional(),
+      links: z.record(z.string(), z.string().max(300)).optional(),
     }),
     req.body,
   );
