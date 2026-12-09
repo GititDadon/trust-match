@@ -38,9 +38,10 @@ for i in $(seq 1 60); do
 done
 
 # 3. schema and demo data
-(cd apps/api && pnpm exec prisma migrate deploy >/dev/null)
-USERS=$(cd apps/api && node -e "const {PrismaClient}=require('@prisma/client');const p=new PrismaClient();p.user.count().then(n=>{console.log(n);return p.\$disconnect()}).catch(()=>{console.log(0)})")
-if [ "${USERS:-0}" = "0" ]; then say "• empty database: loading demo data…"; (cd apps/api && SEED_DEMO=true pnpm exec tsx prisma/seed.ts >/dev/null); fi
+(cd apps/api && pnpm exec prisma migrate deploy >/dev/null) || { say "✘ database migration failed; the server was not restarted. Details: cd apps/api && pnpm exec prisma migrate deploy"; exit 1; }
+# Only a database that answers AND is empty gets demo data; a query error stops here instead of seeding on top of data.
+USERS=$(cd apps/api && node -e "const {PrismaClient}=require('@prisma/client');const p=new PrismaClient();p.user.count().then(n=>{console.log(n);return p.\$disconnect()}).catch(e=>{console.error(e.message);process.exit(1)})") || { say "✘ could not read the database to decide about demo data"; exit 1; }
+if [ "$USERS" = "0" ]; then say "• empty database: loading demo data…"; (cd apps/api && SEED_DEMO=true pnpm exec tsx prisma/seed.ts >/dev/null); fi
 
 # 4. web build up to date
 if [ ! -f apps/web/dist/index.html ] || [ -n "$(find apps/web/src apps/web/index.html -newer apps/web/dist/index.html -print -quit 2>/dev/null)" ]; then
