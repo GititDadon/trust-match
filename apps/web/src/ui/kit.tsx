@@ -1,4 +1,5 @@
-// Design system primitives — "Ink & Brass" (DESIGN_SYSTEM.md): ivory canvas, hairline surfaces, ink actions, brass accent. RTL-first.
+// Design system primitives — "Tech Luxury" (DESIGN_SYSTEM.md): cool canvas, soft-bordered white surfaces, violet primary. RTL-first.
+import { createPortal } from 'react-dom';
 import { clsx } from 'clsx';
 import { Children, Component, Fragment, createContext, useMemo, useCallback, useContext, useEffect, useRef, useState, type ButtonHTMLAttributes, type ErrorInfo, type Ref, type InputHTMLAttributes, type ReactNode, type SelectHTMLAttributes, type TextareaHTMLAttributes } from 'react';
 import { Link } from 'react-router-dom';
@@ -9,12 +10,12 @@ export const cx = clsx;
 
 type BtnVariant = 'primary' | 'teal' | 'secondary' | 'ghost' | 'danger' | 'outline';
 const btn: Record<BtnVariant, string> = {
-  primary: 'bg-ink-800 text-white hover:bg-ink-700 shadow-[0_1px_2px_rgb(0_0_0/.12),inset_0_1px_0_rgb(255_255_255/.08)]',
-  teal: 'bg-brand-600 text-white hover:bg-brand-700 shadow-[0_1px_2px_rgb(0_0_0/.12),inset_0_1px_0_rgb(255_255_255/.12)]',
-  secondary: 'bg-white text-ink-800 border border-paper-300 hover:border-ink-300 hover:bg-paper-50 shadow-[0_1px_1px_rgb(0_0_0/.03)]',
+  primary: 'bg-brand-600 text-white hover:bg-brand-700 shadow-[0_1px_2px_rgb(23_32_57/.12),inset_0_1px_0_rgb(255_255_255/.14)] hover:shadow-[0_4px_14px_-4px_rgb(87_73_231/.55)]',
+  teal: 'bg-ink-800 text-white hover:bg-ink-700 shadow-[0_1px_2px_rgb(0_0_0/.12),inset_0_1px_0_rgb(255_255_255/.08)]',
+  secondary: 'bg-white text-ink-800 border border-paper-200 hover:border-ink-300 hover:bg-paper-50 shadow-[0_1px_2px_rgb(23_32_57/.04)]',
   outline: 'bg-transparent text-ink-800 border border-ink-200 hover:bg-ink-50',
   ghost: 'bg-transparent text-ink-600 hover:bg-ink-100/70 hover:text-ink-800',
-  danger: 'bg-red-700 text-white hover:bg-red-800 shadow-[0_1px_2px_rgb(0_0_0/.12)]',
+  danger: 'bg-danger-600 text-white hover:bg-danger-700 shadow-[0_1px_2px_rgb(0_0_0/.12)]',
 };
 export function Button({ variant = 'primary', size = 'md', loading, className, children, ...p }: ButtonHTMLAttributes<HTMLButtonElement> & { variant?: BtnVariant; size?: 'sm' | 'md' | 'lg'; loading?: boolean }) {
   return (
@@ -57,10 +58,10 @@ export function Section({ title, actions, children, className, subtitle }: { tit
 }
 
 const tones: Record<Tone, string> = {
-  green: 'bg-emerald-50 text-emerald-800 ring-emerald-700/15', amber: 'bg-amber-50 text-amber-800 ring-amber-700/20', red: 'bg-red-50 text-red-800 ring-red-700/15',
-  blue: 'bg-blue-50 text-blue-800 ring-blue-700/15', gray: 'bg-ink-50 text-ink-600 ring-ink-700/10', navy: 'bg-ink-800 text-white ring-ink-800', teal: 'bg-brand-50 text-brand-700 ring-brand-600/25',
+  green: 'bg-success-50 text-success-700 ring-success-600/20', amber: 'bg-warning-50 text-warning-700 ring-warning-600/25', red: 'bg-danger-50 text-danger-700 ring-danger-600/20',
+  blue: 'bg-blue-50 text-blue-800 ring-blue-700/15', gray: 'bg-ink-50 text-ink-600 ring-ink-700/10', navy: 'bg-ink-800 text-white ring-ink-800', teal: 'bg-brand-100 text-brand-700 ring-brand-600/20',
 };
-const dots: Record<Tone, string> = { green: 'bg-emerald-500', amber: 'bg-amber-500', red: 'bg-red-500', blue: 'bg-blue-500', gray: 'bg-ink-300', navy: 'bg-brand-300', teal: 'bg-brand-500' };
+const dots: Record<Tone, string> = { green: 'bg-success-600', amber: 'bg-warning-600', red: 'bg-danger-600', blue: 'bg-blue-500', gray: 'bg-ink-300', navy: 'bg-ink-400', teal: 'bg-brand-600' };
 export function Badge({ tone = 'gray', children, className, dot }: { tone?: Tone; children: ReactNode; className?: string; dot?: boolean }) {
   return <span className={cx('inline-flex items-center gap-1.5 rounded-md px-2 py-0.5 text-[12px] font-medium ring-1 ring-inset whitespace-nowrap', tones[tone], className)}>{dot && <span aria-hidden="true" className={cx('size-1.5 rounded-full', dots[tone])} />}{children}</span>;
 }
@@ -90,7 +91,7 @@ export function Field({ label, hint, error, children, required, className }: { l
     </label>
   );
 }
-const inputCls = 'rounded-lg border border-paper-300 bg-white px-3 h-10 text-[14px] text-ink-800 placeholder:text-ink-400 shadow-[0_1px_1px_rgb(0_0_0/.02)] hover:border-ink-300 focus:border-ink-800 focus:ring-4 focus:ring-ink-800/[.06] outline-none transition disabled:bg-paper-100 disabled:text-ink-400';
+const inputCls = 'rounded-lg border border-paper-200 bg-white px-3 h-10 text-[14px] text-ink-800 placeholder:text-ink-400 shadow-[0_1px_1px_rgb(0_0_0/.02)] hover:border-ink-300 focus:border-brand-600 focus:ring-4 focus:ring-brand-600/15 outline-none transition disabled:bg-paper-100 disabled:text-ink-400';
 // Full width unless the caller sets an explicit width (w-40 etc.) — avoids w-full overriding it in the cascade.
 const widthCls = (c?: string) => (/(^|\s)w-/.test(c ?? '') ? '' : 'w-full');
 export const Input = ({ className, ...p }: InputHTMLAttributes<HTMLInputElement> & { ref?: Ref<HTMLInputElement> }) => <input {...p} className={cx(inputCls, widthCls(className), className)} />;
@@ -105,7 +106,7 @@ export const Select = ({ className, children, ...p }: SelectHTMLAttributes<HTMLS
 export function Checkbox({ checked, onChange, children }: { checked: boolean; onChange: (v: boolean) => void; children: ReactNode }) {
   return (
     <label className="flex items-start gap-2.5 cursor-pointer select-none">
-      <input type="checkbox" checked={checked} onChange={(e) => onChange(e.target.checked)} className="mt-1 size-4 accent-ink-800 rounded" />
+      <input type="checkbox" checked={checked} onChange={(e) => onChange(e.target.checked)} className="mt-1 size-4 accent-brand-600 rounded" />
       <span className="text-sm text-ink-600 leading-6">{children}</span>
     </label>
   );
@@ -119,8 +120,8 @@ export function Stat({ label, value, sub, tone, icon, hint }: { label: string; v
         <div className="text-[13px] sm:text-sm text-ink-500 leading-5">{label}</div>
         {icon && <div className="text-ink-400">{icon}</div>}
       </div>
-      <div className="mt-2 text-[22px] sm:text-[28px] leading-none font-display font-medium tracking-tight num text-ink-900 text-right">{value}</div>
-      {sub && <div className={cx('mt-2 text-[12px]', tone === 'up' ? 'text-emerald-700' : tone === 'down' ? 'text-red-700' : 'text-ink-400')}>{sub}</div>}
+      <div className="mt-2 text-[24px] sm:text-[28px] leading-none font-semibold tracking-[-0.02em] num text-ink-900 text-right">{value}</div>
+      {sub && <div className={cx('mt-2 text-[12px]', tone === 'up' ? 'text-success-600' : tone === 'down' ? 'text-danger-600' : 'text-ink-400')}>{sub}</div>}
     </Card>
   );
 }
@@ -215,18 +216,20 @@ export function Modal({ open, onClose, title, children, footer, wide }: { open: 
     return () => { document.removeEventListener('keydown', k); opener?.focus?.(); };
   }, [open]);
   if (!open) return null;
-  return (
-    <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-6" role="dialog" aria-modal="true" aria-labelledby={titleId}>
-      <div className="absolute inset-0 bg-ink-900/30 backdrop-blur-[3px] fade" onClick={onClose} />
-      <div ref={ref} className={cx('relative bg-white w-full rounded-t-2xl sm:rounded-xl shadow-pop rise max-h-[92vh] flex flex-col', wide ? 'sm:max-w-3xl' : 'sm:max-w-lg')}>
+  // Portalled to <body> so page transitions (transforms on ancestors) never clip or re-anchor the dialog.
+  return createPortal(
+    <div className="fixed inset-0 z-[60] flex items-end sm:items-center justify-center p-0 sm:p-6" role="dialog" aria-modal="true" aria-labelledby={titleId}>
+      <div className="absolute inset-0 bg-ink-900/35 backdrop-blur-[3px] fade" onClick={onClose} />
+      <div ref={ref} className={cx('relative bg-white w-full rounded-t-2xl sm:rounded-2xl shadow-pop rise sm:[animation-name:scale-in] max-h-[92vh] flex flex-col', wide ? 'sm:max-w-3xl' : 'sm:max-w-lg')}>
         <div className="flex items-center justify-between px-5 pt-5 pb-3">
           <h3 id={titleId} className="font-semibold text-[17px] tracking-tight">{title}</h3>
           <button onClick={onClose} className="press size-8 grid place-items-center rounded-md hover:bg-ink-100 text-ink-400 hover:text-ink-800" aria-label="סגירה"><svg viewBox="0 0 24 24" className="size-4" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><path d="M6 6l12 12M18 6L6 18" /></svg></button>
         </div>
         <div className="dlg-body px-5 pb-5 overflow-y-auto">{children}</div>
-        {footer && <footer className="px-5 py-3.5 border-t border-paper-200 bg-paper-50 rounded-b-xl flex gap-2 justify-start flex-wrap">{footer}</footer>}
+        {footer && <footer className="px-5 py-3.5 border-t border-paper-200 bg-paper-50 rounded-b-2xl flex gap-2 justify-start flex-wrap">{footer}</footer>}
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }
 
@@ -246,7 +249,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
       <div className="fixed bottom-20 sm:bottom-6 inset-x-0 z-[60] flex flex-col items-center gap-2 pointer-events-none px-4" role="status" aria-live="polite">
         {items.map((t) => (
           <div key={t.id} className={cx('rise pointer-events-auto rounded-lg ps-3 pe-4 py-2.5 text-[14px] shadow-pop max-w-md flex items-center gap-2.5', t.tone === 'ok' ? 'bg-ink-900 text-white' : 'bg-red-700 text-white')}>
-            <span aria-hidden="true" className={cx('size-5 shrink-0 rounded-full grid place-items-center text-[11px] font-bold', t.tone === 'ok' ? 'bg-emerald-400 text-ink-900' : 'bg-white text-red-700')}>{t.tone === 'ok' ? '✓' : '!'}</span>{t.text}
+            <span aria-hidden="true" className={cx('size-5 shrink-0 rounded-full grid place-items-center text-[11px] font-bold', t.tone === 'ok' ? 'bg-success-600 text-white' : 'bg-white text-red-700')}>{t.tone === 'ok' ? '✓' : '!'}</span>{t.text}
           </div>
         ))}
       </div>
@@ -396,8 +399,8 @@ export function Tabs<K extends string>({ tabs, value, onChange }: { tabs: { key:
   return (
     <div className="flex gap-0.5 border-b border-paper-200 overflow-x-auto" role="tablist">
       {tabs.map((t) => (
-        <button key={t.key} role="tab" aria-selected={value === t.key} onClick={() => onChange(t.key)} className={cx('relative px-3 py-2.5 text-[14px] whitespace-nowrap transition-colors after:absolute after:inset-x-2 after:-bottom-px after:h-[2px] after:rounded-full after:transition-colors', value === t.key ? 'text-ink-900 font-medium after:bg-ink-800' : 'text-ink-400 hover:text-ink-800 after:bg-transparent')}>
-          {t.label}{t.count !== undefined && <span className={cx('ms-1.5 text-[11px] rounded-full px-1.5 py-px', value === t.key ? 'bg-ink-800 text-white' : 'bg-ink-100 text-ink-500')}><span className="num">{t.count}</span></span>}
+        <button key={t.key} role="tab" aria-selected={value === t.key} onClick={() => onChange(t.key)} className={cx('relative px-3 py-2.5 text-[14px] whitespace-nowrap transition-colors after:absolute after:inset-x-2 after:-bottom-px after:h-[2px] after:rounded-full after:transition-colors', value === t.key ? 'text-ink-900 font-medium after:bg-brand-600' : 'text-ink-400 hover:text-ink-800 after:bg-transparent')}>
+          {t.label}{t.count !== undefined && <span className={cx('ms-1.5 text-[11px] rounded-full px-1.5 py-px', value === t.key ? 'bg-brand-100 text-brand-700' : 'bg-ink-100 text-ink-500')}><span className="num">{t.count}</span></span>}
         </button>
       ))}
     </div>
@@ -449,8 +452,8 @@ export function IconSvg({ svg, className }: { svg: string | null | undefined; cl
 export function Logo({ light, className }: { light?: boolean; className?: string }) {
   return (
     <span className={cx('inline-flex items-center gap-2 font-semibold tracking-tight', light ? 'text-white' : 'text-ink-800', className)}>
-      <span className={cx('size-8 rounded-lg grid place-items-center shadow-[inset_0_1px_0_rgb(255_255_255/.15)]', light ? 'bg-white/10' : 'bg-ink-800')}>
-        <svg viewBox="0 0 64 64" className="size-5" aria-hidden="true"><path d="M18 22h28M32 22v24" stroke="#fbf7ef" strokeWidth="7" strokeLinecap="round" /><circle cx="46" cy="44" r="5" fill="#c49a52" /></svg>
+      <span className={cx('size-8 rounded-lg grid place-items-center shadow-[inset_0_1px_0_rgb(255_255_255/.15)]', light ? 'bg-white/10' : 'bg-gradient-to-br from-brand-500 to-brand-700')}>
+        <svg viewBox="0 0 64 64" className="size-5" aria-hidden="true"><path d="M18 22h28M32 22v24" stroke="#fff" strokeWidth="7" strokeLinecap="round" /><circle cx="46" cy="44" r="5" fill="#b7f0e6" /></svg>
       </span>
       <span className="ltr text-[16px] tracking-tight">Trust Match</span>
     </span>
@@ -462,7 +465,7 @@ export function PageHeader({ title, subtitle, actions, back }: { title: ReactNod
     <div className="flex flex-wrap items-end justify-between gap-3 mb-7">
       <div className="min-w-0">
         {back && <Link to={back} className="press inline-flex items-center gap-1 text-[13px] text-ink-400 hover:text-ink-800 mb-2"><span aria-hidden="true">→</span> חזרה</Link>}
-        <h1 className="font-display text-[28px] sm:text-[32px] leading-tight font-medium tracking-tight text-ink-900">{title}</h1>
+        <h1 className="text-[24px] sm:text-[28px] leading-tight font-semibold tracking-[-0.02em] text-ink-900">{title}</h1>
         {subtitle && <p className="text-ink-400 mt-1.5 text-[14px]">{subtitle}</p>}
       </div>
       {actions && <div className="flex gap-2 flex-wrap">{actions}</div>}
@@ -542,7 +545,7 @@ export function OtpInput({ value, onChange, length = 6, autoFocus, onComplete }:
           }}
           onPaste={(e) => { e.preventDefault(); setAt(0, e.clipboardData.getData('text')); }}
           onFocus={(e) => e.target.select()}
-          className="num w-11 h-13 sm:w-12 sm:h-14 text-center text-xl font-semibold rounded-lg border border-paper-300 bg-white focus:border-ink-800 focus:ring-4 focus:ring-ink-800/[.06] outline-none transition"
+          className="num w-11 h-13 sm:w-12 sm:h-14 text-center text-xl font-semibold rounded-lg border border-paper-300 bg-white focus:border-brand-600 focus:ring-4 focus:ring-brand-600/15 outline-none transition"
         />
       ))}
     </div>

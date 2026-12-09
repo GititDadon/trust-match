@@ -360,6 +360,8 @@ async function cardDetail(id: string) {
   const since = new Date(Date.now() - 30 * 864e5);
   const act = await prisma.activityDaily.aggregate({ where: { advertiserId: c.advertiserId, date: { gte: since } }, _sum: { scans: true, visitsPlaque: true, visitsShare: true, visitsDirect: true } });
   const clicks = await prisma.contactClick.count({ where: { advertiserId: c.advertiserId, at: { gte: since } } });
+  // The physical plaque (its own permanent QR, routed by the business rules) is distinct from the card's share link.
+  const asg = await prisma.plaqueAssignment.findFirst({ where: { advertiserId: c.advertiserId, endedAt: null }, orderBy: { startedAt: 'desc' }, include: { plaque: { include: { route: true } }, host: true } });
   return {
     id: c.id, slug: c.slug, url: cardUrl(c.slug), status: c.status, statusLabel: v.label, isPublic: v.isPublic, visibilityReason: v.reason,
     template: c.template, data: d, version: c.version, createdAt: c.createdAt, updatedAt: c.updatedAt, publishedAt: c.publishedAt,
@@ -368,6 +370,7 @@ async function cardDetail(id: string) {
     advertiser: { id: c.advertiserId, fullName: c.advertiser.fullName, businessName: c.advertiser.businessName, advCode: c.advertiser.advCode, category: c.advertiser.category.name },
     plan: sub?.plan.code ?? null, planName: sub?.plan.name ?? null, subscriptionStatus: sub?.status ?? null, hostName: sub?.host?.businessName ?? null,
     editable: !!sub && !!((sub.plan.features ?? {}) as Record<string, boolean>).card,
+    plaque: asg ? { id: asg.plaque.id, code: asg.plaque.code, physicalStatus: asg.plaque.physicalStatus, routeStatus: asg.plaque.route?.status ?? null, hostName: asg.host.businessName } : null,
     stats30: { scans: act._sum.scans ?? 0, visitsPlaque: act._sum.visitsPlaque ?? 0, visitsShare: (act._sum.visitsShare ?? 0) + (act._sum.visitsDirect ?? 0), clicks },
   };
 }

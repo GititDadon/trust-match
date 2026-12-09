@@ -23,7 +23,10 @@ export const adminCore = Router();
 adminCore.get('/dashboard', requirePerm('dashboard.finance', 'dashboard.ops'), ah(async (req, res) => {
   const q = parse(z.object({ range: z.string().default('month'), from: z.string().optional(), to: z.string().optional() }), req.query);
   const d = await ceoDashboard(q.range, q.from, q.to);
-  if (!can(req, 'dashboard.finance')) (d as { finance?: unknown }).finance = undefined; // finance hidden without permission
+  if (!can(req, 'dashboard.finance')) { // finance hidden without permission – including the revenue trend
+    (d as { finance?: unknown }).finance = undefined;
+    delete (d.trend as Record<string, unknown>).revenue;
+  }
   res.json(d);
 }));
 

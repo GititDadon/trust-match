@@ -45,60 +45,8 @@ export function SimpleShell({ children, narrow = true, brand }: { children: Reac
   );
 }
 
-// ───── Home ─────
-export function Home() {
-  const sandbox = useIsSandbox();
-  const cat = useQuery({ queryKey: ['catalog'], queryFn: () => api.get<{ id: string; name: string; icon: string }[]>('/api/register/catalog') });
-  const n = cat.data ?? [];
-  return (
-    <div className="min-h-dvh bg-paper-100 overflow-x-clip">
-      {sandbox && <SandboxRibbon />}
-      <header className="sticky top-0 z-30 bg-paper-100/80 backdrop-blur-md border-b border-paper-200/70">
-        <div className="max-w-6xl mx-auto px-5 h-16 flex items-center justify-between">
-          <Logo />
-          <nav className="flex items-center gap-1 text-[14px]">
-            <Link to="/staff" className="press px-3 py-2 rounded-md text-ink-500 hover:text-ink-900 hover:bg-ink-100/70 hidden sm:block">צוות</Link>
-            <Link to="/login" className="press px-3.5 h-9 inline-flex items-center rounded-md bg-white border border-paper-300 text-ink-800 hover:border-ink-300">כניסה לאזור האישי</Link>
-          </nav>
-        </div>
-      </header>
-      <section className="max-w-6xl mx-auto px-5 pt-14 sm:pt-20 pb-16 grid lg:grid-cols-[1.1fr_1fr] gap-14 items-center">
-        <div className="stagger">
-          <div className="inline-flex items-center gap-2 rounded-full bg-white border border-paper-200 ps-1.5 pe-3 py-1 text-[13px] text-ink-600 shadow-card"><span className="rounded-full bg-brand-50 text-brand-700 px-2 py-px text-[12px] font-medium ring-1 ring-brand-200">חדש</span>רשת ההמלצות של העסקים השכונתיים</div>
-          <h1 className="font-display text-[44px] sm:text-[60px] leading-[1.05] tracking-tight text-ink-900 mt-6">ההמלצה של העסק השכונתי, <span className="text-brand-600">בסריקה אחת.</span></h1>
-          <p className="text-ink-500 text-[18px] mt-6 leading-8 max-w-xl">גלופות QR ממותגות בבתי עסק מקומיים מחברות לקוחות לבעלי מקצוע שהעסק סומך עליהם – ישירות לוואטסאפ או לכרטיס ביקור דיגיטלי.</p>
-          <div className="flex flex-wrap gap-3 mt-9">
-            <Link to="/register" className="press inline-flex items-center gap-2 h-12 px-6 rounded-lg bg-ink-800 text-white font-medium hover:bg-ink-700 shadow-[0_1px_2px_rgb(0_0_0/.15)]">להצטרפות כבעל מקצוע <span aria-hidden="true">←</span></Link>
-            <Link to="/login" className="press inline-flex items-center h-12 px-6 rounded-lg bg-white border border-paper-300 text-ink-800 hover:border-ink-300">כניסה לאזור האישי</Link>
-          </div>
-          <dl className="flex flex-wrap gap-x-10 gap-y-4 mt-12 text-[13px] text-ink-500">
-            <div><dt>תשלום</dt><dd className="text-ink-900 font-medium text-[15px] mt-0.5">רק אחרי אישור בית העסק</dd></div>
-            <div><dt>חיוב חודשי</dt><dd className="text-ink-900 font-medium text-[15px] mt-0.5">מתחיל מההתקנה</dd></div>
-            <div><dt>תחומים ברשת</dt><dd className="text-ink-900 font-medium text-[15px] mt-0.5 num">{n.length || '—'}</dd></div>
-          </dl>
-        </div>
-        <div className="relative max-w-sm w-full mx-auto lg:me-0 rise">
-          <div aria-hidden="true" className="absolute -inset-8 rounded-[40px] bg-gradient-to-b from-brand-100/70 to-transparent blur-2xl" />
-          <div className="relative"><PlaqueBoard hostName="מכולת השכונה" icon={n[0]?.icon} name={n[0]?.name ?? 'משפטים'} neighbours={n.slice(1, 6)} /></div>
-        </div>
-      </section>
-      <section className="border-y border-paper-200 bg-white">
-        <div className="max-w-6xl mx-auto px-5 py-16 grid sm:grid-cols-3 gap-10">
-          {[
-            ['01', 'לבעלי מקצוע', 'נוכחות קבועה במקום שהשכנים כבר סומכים עליו. משלמים רק אחרי שבית העסק אישר, והחיוב החודשי מתחיל רק מההתקנה.'],
-            ['02', 'לבתי עסק מארחים', 'ממליצים על אנשי מקצוע שאתם מכירים, מאשרים כל מצטרף ומקבלים תשלום חודשי על כל מנוי פעיל.'],
-            ['03', 'ללקוחות', 'סורקים את הקוד על הלוח ומגיעים ישר לבעל המקצוע – בלי חיפושים, בלי פרסומות.'],
-          ].map(([k, t, x]) => <div key={t}><div className="font-display text-brand-600 text-[15px] num">{k}</div><h2 className="font-semibold text-[18px] mt-2 tracking-tight">{t}</h2><p className="text-ink-500 mt-2.5 leading-7 text-[15px]">{x}</p></div>)}
-        </div>
-      </section>
-      <section className="max-w-6xl mx-auto px-5 py-16">
-        <h2 className="font-display text-[30px] tracking-tight mb-7">תחומים ברשת</h2>
-        <div className="flex flex-wrap gap-2">{n.map((c) => <span key={c.id} className="inline-flex items-center gap-2 bg-white border border-paper-200 rounded-lg ps-2 pe-3.5 py-1.5 text-[14px] text-ink-700 shadow-card"><IconSvg svg={c.icon} className="size-5 text-ink-500" />{c.name}</span>)}</div>
-      </section>
-      <footer className="border-t border-paper-200 py-8 text-center text-[13px] text-ink-400">© Trust Match · <Link to="/sandbox/inbox" className="underline underline-offset-2 hover:text-ink-800">תיבת הודעות (סביבת בדיקה)</Link></footer>
-    </div>
-  );
-}
+// ───── Home: marketing landing page lives in Landing.tsx ─────
+export { Home } from './Landing';
 
 // ───── OTP login (advertisers & hosts) ─────
 export function Login() {

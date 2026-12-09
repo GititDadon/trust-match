@@ -9,17 +9,17 @@ import { iconSvg as iconSvgFallback } from '../ai/icons.js';
 const esc = (s: unknown) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
 
 const BASE_CSS = `
-*{box-sizing:border-box}html,body{margin:0}body{font-family:'IBM Plex Sans Hebrew','Segoe UI',Arial,sans-serif;background:#f8f7f4;color:#18181b;-webkit-font-smoothing:antialiased}
+*{box-sizing:border-box}html,body{margin:0}body{font-family:'Inter','Heebo','Segoe UI',Arial,sans-serif;background:#f7f8fc;color:#172039;-webkit-font-smoothing:antialiased}
 a{color:inherit}.wrap{max-width:460px;margin:0 auto;min-height:100vh;background:#fff;box-shadow:0 0 40px rgba(15,35,64,.08)}
-.brand{font-size:12px;color:#64748b;text-align:center;padding:18px 0 28px}.brand b{color:#8a6326}`;
+.brand{font-size:12px;color:#64748b;text-align:center;padding:18px 0 28px}.brand b{color:#5749e7}`;
 
 export function neutralPage(title: string, body: string, status = 200) {
   return {
     status,
     html: `<!doctype html><html lang="he" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex">
 <title>${esc(title)} · ${esc(config.brandName)}</title><style>${fontFace()}${BASE_CSS}
-.n{padding:64px 28px;text-align:center}.n .logo{width:64px;height:64px;border-radius:16px;background:#18181b;color:#fff;display:inline-flex;align-items:center;justify-content:center;font-size:28px;margin-bottom:20px}
-.n h1{font-size:22px;margin:0 0 10px}.n p{color:#475569;line-height:1.7;margin:0 0 24px}.btn{display:inline-block;background:#18181b;color:#fff;text-decoration:none;padding:14px 22px;border-radius:14px;font-weight:700}</style></head>
+.n{padding:64px 28px;text-align:center}.n .logo{width:64px;height:64px;border-radius:16px;background:linear-gradient(135deg,#6a5df0,#483acb);color:#fff;display:inline-flex;align-items:center;justify-content:center;font-size:28px;margin-bottom:20px}
+.n h1{font-size:22px;margin:0 0 10px}.n p{color:#475569;line-height:1.7;margin:0 0 24px}.btn{display:inline-block;background:#5749e7;color:#fff;text-decoration:none;padding:14px 22px;border-radius:14px;font-weight:700}</style></head>
 <body><main class="wrap"><div class="n"><div class="logo" aria-hidden="true">◆</div><h1>${esc(title)}</h1><p>${body}</p><a class="btn" href="/">לאתר ${esc(config.brandName)}</a></div>
 <div class="brand">◆ חלק מרשת ההמלצות · <b>${esc(config.brandName)}</b></div></main></body></html>`,
   };
@@ -32,11 +32,11 @@ export function fallbackPage() {
 // Three card templates (chosen by the advertiser). They differ in layout, typography and rhythm, not only colour:
 //  CLASSIC – centred identity card floating over a navy band (consulting, offices).
 //  BOLD    – full-bleed colour band with the identity beside the logo, tile grids and a fixed call bar (field trades).
-//  WARM    – cream paper, wood-grain header, serif display type, open sections with ornaments (personal / boutique).
+//  WARM    – cream paper, wood-grain header, rounded display type, open sections with ornaments (personal / boutique).
 const TEMPLATES = {
-  CLASSIC: { hero: '#18181b', glow: 'rgba(196,154,82,.22)', accent: '#8a6326', accentDeep: '#6d4d1d', tint: '#f5ebd8', ink: '#18181b', display: "'IBM Plex Sans Hebrew',system-ui,sans-serif", page: '#f8f7f4' },
-  BOLD: { hero: '#1e3a8a', glow: 'rgba(125,211,252,.30)', accent: '#1d4ed8', accentDeep: '#1e3a8a', tint: '#eef4ff', ink: '#0b1f4d', display: "'IBM Plex Sans Hebrew',system-ui,sans-serif", page: '#f4f6fb' },
-  WARM: { hero: '#6b4423', glow: 'rgba(251,191,36,.22)', accent: '#8b5a2b', accentDeep: '#5c3a1c', tint: '#f6ecdd', ink: '#2b1a0e', display: "'Frank Ruhl Libre','IBM Plex Sans Hebrew',Georgia,serif", page: '#faf5ec' },
+  CLASSIC: { hero: 'radial-gradient(130% 120% at 100% 0%,#6a5df0 0%,#3a2fa4 42%,#172039 100%)', glow: 'rgba(106,93,240,.35)', accent: '#5749e7', accentDeep: '#483acb', tint: '#eeecff', ink: '#172039', display: "'Inter','Heebo',system-ui,sans-serif", page: '#f7f8fc' },
+  BOLD: { hero: '#1e3a8a', glow: 'rgba(125,211,252,.30)', accent: '#1d4ed8', accentDeep: '#1e3a8a', tint: '#eef4ff', ink: '#0b1f4d', display: "'Inter','Heebo',system-ui,sans-serif", page: '#f4f6fb' },
+  WARM: { hero: '#6b4423', glow: 'rgba(251,191,36,.22)', accent: '#8b5a2b', accentDeep: '#5c3a1c', tint: '#f6ecdd', ink: '#2b1a0e', display: "'Inter','Heebo',system-ui,sans-serif", page: '#faf5ec' },
 } as const;
 
 /** Layout rules per template, layered over the shared base styles (same markup, same links and tracking). */
@@ -77,8 +77,14 @@ section.blk:before{content:"◆";position:absolute;top:-9px;left:50%;transform:t
 .acts{margin:22px 26px 0}.act{border-radius:999px;border-color:#e4d5bb;background:transparent}
 .foot b{color:${t.accentDeep}}`;
   return `
-.hero{background:${t.hero}}.cta{box-shadow:none}.call{background:${t.accent}}.wa{background:#15803d}
-.id{border-top:3px solid ${t.accent}}`;
+.hero{background:${t.hero};padding-bottom:136px}.hero:after{opacity:.6}
+.id{border-radius:24px;box-shadow:0 24px 60px -24px rgba(23,32,57,.35),0 0 0 1px rgba(23,32,57,.06)}
+.av{border-radius:28px;box-shadow:0 16px 36px -10px rgba(87,73,231,.45),0 0 0 5px #fff}
+h1{font-weight:700;letter-spacing:-.025em}.who{color:#64748b}.role{font-weight:600}
+.cta{border-radius:16px}.call{background:linear-gradient(160deg,#6a5df0,${t.accentDeep});box-shadow:0 12px 26px -12px rgba(87,73,231,.8)}.wa{background:linear-gradient(160deg,#16a34a,#0f7a3a)}
+section.blk{border-radius:20px;box-shadow:0 1px 2px rgba(23,32,57,.04),0 0 0 1px rgba(23,32,57,.06)}.blk h2{color:#64748b;font-weight:600}
+.chips li{border-radius:10px;background:${t.tint};color:#2b2479}.ri{border-radius:12px}
+.act{border-radius:16px;border-color:#e6e9f2}.foot b{color:${t.accent}}`;
 }
 
 export interface CardRenderInput {
@@ -114,32 +120,16 @@ const hostOf = (u: string) => { try { return new URL(u).hostname.replace(/^www\.
 
 // IBM Plex Sans Hebrew is bundled with the web app; the card page reuses those files (no third-party font request).
 let fontCss: string | null = null;
-let serifCss: string | null = null;
-/** Frank Ruhl Libre (display serif of the WARM template), served from the web app's bundled font files. */
-function serifFace() {
-  if (serifCss !== null) return serifCss;
-  serifCss = '';
-  try {
-    const dir = path.join(path.resolve(config.webDistDir), 'assets');
-    const f = fs.readdirSync(dir).find((x) => /^frank-ruhl-libre-hebrew-wght-normal-.*\.woff2$/.test(x));
-    const l = fs.readdirSync(dir).find((x) => /^frank-ruhl-libre-latin-wght-normal-.*\.woff2$/.test(x));
-    if (f) serifCss += `@font-face{font-family:'Frank Ruhl Libre';font-style:normal;font-display:swap;font-weight:300 900;src:url(/assets/${f}) format('woff2');unicode-range:U+0307-0308,U+0590-05FF,U+200C-2010,U+20AA,U+25CC,U+FB1D-FB4F}`;
-    if (l) serifCss += `@font-face{font-family:'Frank Ruhl Libre';font-style:normal;font-display:swap;font-weight:300 900;src:url(/assets/${l}) format('woff2');unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+2000-206F,U+20AC,U+2122,U+2212,U+2215}`;
-  } catch { /* fonts are optional */ }
-  return serifCss;
-}
 function fontFace() {
+  // Heebo (Hebrew) + Inter (Latin), the same self-hosted variable fonts as the web app, read from its build.
   if (fontCss !== null) return fontCss;
   fontCss = '';
   try {
-    const dir = path.join(path.resolve(config.webDistDir), 'assets');
-    const files = fs.readdirSync(dir);
-    for (const w of [400, 500, 600, 700]) {
-      const f = files.find((x) => new RegExp(`^ibm-plex-sans-hebrew-hebrew-${w}-normal-.*\\.woff2$`).test(x));
-      const l = files.find((x) => new RegExp(`^ibm-plex-sans-hebrew-latin-${w}-normal-.*\\.woff2$`).test(x));
-      if (f) fontCss += `@font-face{font-family:'IBM Plex Sans Hebrew';font-style:normal;font-display:swap;font-weight:${w};src:url(/assets/${f}) format('woff2');unicode-range:U+0307-0308,U+0590-05FF,U+200C-2010,U+20AA,U+25CC,U+FB1D-FB4F}`;
-      if (l) fontCss += `@font-face{font-family:'IBM Plex Sans Hebrew';font-style:normal;font-display:swap;font-weight:${w};src:url(/assets/${l}) format('woff2');unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+2000-206F,U+20AC,U+2122,U+2212,U+2215}`;
-    }
+    const files = fs.readdirSync(path.join(path.resolve(config.webDistDir), 'assets'));
+    const he = files.find((x) => /^heebo-hebrew-wght-normal-.*\.woff2$/.test(x));
+    const la = files.find((x) => /^inter-latin-wght-normal-.*\.woff2$/.test(x));
+    if (he) fontCss += `@font-face{font-family:'Heebo';font-style:normal;font-display:swap;font-weight:100 900;src:url(/assets/${he}) format('woff2');unicode-range:U+0307-0308,U+0590-05FF,U+200C-2010,U+20AA,U+25CC,U+FB1D-FB4F}`;
+    if (la) fontCss += `@font-face{font-family:'Inter';font-style:normal;font-display:swap;font-weight:100 900;src:url(/assets/${la}) format('woff2');unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+2000-206F,U+20AC,U+2122,U+2212,U+2215}`;
   } catch { /* fonts are optional */ }
   return fontCss;
 }
@@ -186,10 +176,10 @@ export function cardPage(c: CardRenderInput) {
 <meta property="og:type" content="profile"><meta property="og:title" content="${esc(title)}"><meta property="og:description" content="${esc(desc || role || 'כרטיס ביקור דיגיטלי')}"><meta property="og:url" content="${esc(url)}">
 ${c.imageUrl && !c.preview ? `<meta property="og:image" content="${esc(config.publicBaseUrl + c.imageUrl)}">` : ''}<meta name="twitter:card" content="summary">
 ${c.preview ? '<meta name="robots" content="noindex"><meta name="referrer" content="no-referrer">' : ''}<link rel="canonical" href="${esc(url)}">
-<style>${fontFace()}${c.template === 'WARM' ? serifFace() : ''}
+<style>${fontFace()}
 *{box-sizing:border-box}html,body{margin:0}
-body{font-family:'IBM Plex Sans Hebrew',system-ui,-apple-system,'Segoe UI',Arial,sans-serif;color:${t.ink};background:#eef0f3;-webkit-font-smoothing:antialiased;line-height:1.5}
-@media(min-width:560px){body{background:radial-gradient(1200px 600px at 50% -10%,${t.glow},transparent),#e9ecf1;padding:32px 0}}
+body{font-family:'Inter','Heebo',system-ui,-apple-system,'Segoe UI',Arial,sans-serif;color:${t.ink};background:#eef0f6;-webkit-font-smoothing:antialiased;line-height:1.5}
+@media(min-width:560px){body{background:radial-gradient(1200px 600px at 50% -10%,${t.glow},transparent),#eceef6;padding:32px 0}}
 a{color:inherit;text-decoration:none}a:focus-visible,button:focus-visible{outline:3px solid ${t.accent};outline-offset:3px;border-radius:14px}
 .ltr{direction:ltr;unicode-bidi:isolate}
 .wrap{max-width:480px;margin:0 auto;background:#fbfbfa;min-height:100dvh;position:relative;overflow:hidden}
@@ -199,7 +189,7 @@ a{color:inherit;text-decoration:none}a:focus-visible,button:focus-visible{outlin
 .hero:before{content:"";position:absolute;inset:0;background:radial-gradient(420px 220px at 85% 0%,${t.glow},transparent 70%),radial-gradient(300px 200px at 0% 100%,rgba(255,255,255,.08),transparent 70%);z-index:-1}
 .hero:after{content:"";position:absolute;inset:0;background-image:linear-gradient(rgba(255,255,255,.04) 1px,transparent 1px),linear-gradient(90deg,rgba(255,255,255,.04) 1px,transparent 1px);background-size:22px 22px;mask-image:linear-gradient(#000,transparent);z-index:-1}
 .bar{display:flex;align-items:center;justify-content:space-between;font-size:12px;letter-spacing:.02em;opacity:.9}
-.bar .mk{display:flex;align-items:center;gap:8px}.bar .dot{width:8px;height:8px;border-radius:2px;background:#d6b26e;transform:rotate(45deg)}
+.bar .mk{display:flex;align-items:center;gap:8px}.bar .dot{width:8px;height:8px;border-radius:50%;background:#b7f0e6;box-shadow:0 0 0 3px rgba(183,240,230,.25)}
 .ib{display:inline-grid;place-items:center;width:40px;height:40px;border-radius:14px;background:rgba(255,255,255,.12);border:1px solid rgba(255,255,255,.18);color:#fff;cursor:pointer;backdrop-filter:blur(6px)}
 .id{margin:-70px 20px 0;background:#fff;border-radius:28px;padding:0 22px 22px;text-align:center;box-shadow:0 18px 50px -18px rgba(15,35,64,.28),0 0 0 1px rgba(15,35,64,.05);position:relative}
 .av{display:inline-grid;place-items:center;width:112px;height:112px;border-radius:30px;object-fit:cover;background:#fff;margin-top:-56px;box-shadow:0 12px 30px -8px rgba(15,35,64,.35),0 0 0 5px #fff;color:${t.accent}}
@@ -219,10 +209,12 @@ section.blk{margin:14px 20px 0;background:#fff;border-radius:24px;padding:20px 2
 .ri{display:grid;place-items:center;width:42px;height:42px;border-radius:14px;background:${t.tint};color:${t.accentDeep};flex:none}
 .rt{display:grid;min-width:0}.rt small{font-size:12px;color:#64748b}.rt b{font-weight:600;font-size:15px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .acts{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:16px 20px 0}
-.act{display:flex;align-items:center;justify-content:center;gap:8px;height:52px;border-radius:18px;border:1px solid #e2e8f0;background:#fff;font:600 15px 'IBM Plex Sans Hebrew',system-ui,sans-serif;color:${t.ink};cursor:pointer}
+.act{display:flex;align-items:center;justify-content:center;gap:8px;height:52px;border-radius:18px;border:1px solid #e2e8f0;background:#fff;font:600 15px 'Inter','Heebo',system-ui,sans-serif;color:${t.ink};cursor:pointer}
 .foot{text-align:center;font-size:12px;color:#5b6b80;padding:22px 0 calc(28px + env(safe-area-inset-bottom))}.foot b{color:${t.accent}}
-.toast{position:fixed;left:50%;bottom:24px;transform:translate(-50%,20px);background:#0f172a;color:#fff;padding:10px 18px;border-radius:999px;font-size:14px;opacity:0;transition:all .2s;pointer-events:none}.toast.on{opacity:1;transform:translate(-50%,0)}
-@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+.toast{position:fixed;left:50%;bottom:24px;transform:translate(-50%,20px);background:#172039;color:#fff;padding:10px 18px;border-radius:999px;font-size:14px;opacity:0;transition:all .2s;pointer-events:none}.toast.on{opacity:1;transform:translate(-50%,0)}
+@keyframes up{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:none}}
+.id,section.blk,.acts{animation:up .6s cubic-bezier(.16,1,.3,1) both}section.blk{animation-delay:.08s}section.blk+section.blk{animation-delay:.14s}.acts{animation-delay:.2s}
+@media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
 ${templateCss(c.template in TEMPLATES ? c.template : 'CLASSIC', primary.length)}
 </style></head>
 <body class="t-${String(c.template).toLowerCase()}"><main class="wrap">${config.demoMode ? '<div class="note" role="note">סביבת הדגמה – עסק ופרטי קשר בדויים</div>' : ''}${c.preview ? '<div class="note" role="note">תצוגה מקדימה פרטית – הכרטיס עדיין אינו ציבורי</div>' : ''}

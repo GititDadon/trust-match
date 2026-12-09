@@ -21,7 +21,7 @@ export function QrGlyph({ className }: { className?: string }) {
   return (
     <svg viewBox="0 0 9 9" className={className} shapeRendering="crispEdges">
       <rect width="9" height="9" fill="#fff" />
-      {cells.map((c, i) => c ? <rect key={i} x={i % 9} y={Math.floor(i / 9)} width="1" height="1" fill="#18181b" /> : null)}
+      {cells.map((c, i) => c ? <rect key={i} x={i % 9} y={Math.floor(i / 9)} width="1" height="1" fill="#172039" /> : null)}
     </svg>
   );
 }
@@ -46,13 +46,13 @@ export function PlaqueBoard({ hostName, icon, name, neighbours = [] }: { hostNam
 
 export type CardTemplate = 'CLASSIC' | 'BOLD' | 'WARM';
 export const TEMPLATES: { key: CardTemplate; name: string; desc: string }[] = [
-  { key: 'CLASSIC', name: 'קלאסי', desc: 'כרטיס מרכזי על פס כהה ונגיעות פליז – לייעוץ ולמשרדים' },
+  { key: 'CLASSIC', name: 'קלאסי', desc: 'כרטיס מרכזי על פס כהה ונגיעות סגול – לייעוץ ולמשרדים' },
   { key: 'BOLD', name: 'בולט', desc: 'פס צבע מלא וסרגל חיוג קבוע – לבעלי מקצוע בשטח' },
   { key: 'WARM', name: 'חם', desc: 'נייר שמנת, עץ וכותרת מעוטרת – לשירות אישי' },
 ];
 // Same values as the server-rendered card (apps/api/src/views/pages.ts); the preview mirrors each layout.
 const tpl = {
-  CLASSIC: { hero: '#18181b', accent: '#8a6326', deep: '#6d4d1d', tint: '#f5ebd8', page: '#f8f7f4' },
+  CLASSIC: { hero: '#172039', accent: '#5749e7', deep: '#483acb', tint: '#eeecff', page: '#f7f8fc' },
   BOLD: { hero: '#1e3a8a', accent: '#1d4ed8', deep: '#1e3a8a', tint: '#eef4ff', page: '#f4f6fb' },
   WARM: { hero: '#6b4423', accent: '#8b5a2b', deep: '#5c3a1c', tint: '#f6ecdd', page: '#faf5ec' },
 };

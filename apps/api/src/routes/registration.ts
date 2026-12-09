@@ -49,6 +49,8 @@ export async function processImage(buf: Buffer, mime: string, crop?: { x: number
 }
 
 regRouter.get('/catalog', ah(async (_req, res) => res.json(await publicCatalog())));
+// Public plan comparison for the landing page: exactly what the signup's plan screen shows (signup-visible, active plans).
+regRouter.get('/plans', ah(async (_req, res) => res.json(await reg.signupPlans())));
 
 regRouter.post('/start', ah(async (_req, res) => {
   // direct registration without a join code (generic page): no host association

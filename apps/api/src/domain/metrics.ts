@@ -107,8 +107,33 @@ export async function ceoDashboard(kind = 'month', from?: string, to?: string) {
   const catNames = await prisma.category.findMany({ where: { id: { in: topCatsRaw.map((c) => c.categoryId) } } });
   const topCategories = topCatsRaw.map((c) => ({ categoryId: c.categoryId, name: catNames.find((x) => x.id === c.categoryId)?.name, count: c._count }));
 
+  // Period-over-period trend: the same flow metrics over the equivalent previous window (e.g. month-to-date vs the same
+  // days last month). Only measured values; a metric with no previous activity has no % change (null), never a guess.
+  const shift: Record<string, [number, dayjs.ManipulateType]> = { today: [1, 'day'], week: [1, 'week'], quarter: [3, 'month'], year: [1, 'year'] };
+  const [n, unit] = shift[kind] ?? (kind === 'custom' ? [r.to.getTime() - r.from.getTime() + 1, 'millisecond'] : [1, 'month']);
+  const prev = { gte: dayjs.utc(r.from).subtract(n, unit).toDate(), lte: dayjs.utc(r.to).subtract(n, unit).toDate() };
+  const flow = async (w: { gte: Date; lte: Date }) => {
+    const [rev, refund, joiners, cancels, hosts, scans, visits, clicks] = await Promise.all([
+      sum({ kind: { in: ['MONTHLY', 'JOIN_FEE'] }, status: { in: ['SUCCEEDED', 'PARTIALLY_REFUNDED', 'REFUNDED'] }, settledAt: w }),
+      prisma.refund.aggregate({ _sum: { amount: true }, where: { status: 'EXECUTED', executedAt: w } }),
+      prisma.subscriptionEvent.count({ where: { toStatus: 'PENDING_INSTALLATION', at: w } }),
+      prisma.subscriptionEvent.count({ where: { toStatus: 'CANCELLED', at: w } }),
+      prisma.host.count({ where: { activatedAt: w } }),
+      prisma.scanEvent.count({ where: { at: w, isBot: false, isDuplicate: false, type: { in: ['REDIRECT_WHATSAPP', 'REDIRECT_CARD', 'OVERRIDE'] } } }),
+      prisma.cardVisit.count({ where: { at: w, isBot: false, isDuplicate: false } }),
+      prisma.contactClick.count({ where: { at: w, isBot: false } }),
+    ]);
+    return { revenue: rev - (refund._sum.amount ?? 0), newJoiners: joiners, cancellations: cancels, newHosts: hosts, scans, visits, clicks };
+  };
+  const [cur, before] = await Promise.all([flow(inRange), flow(prev)]);
+  const trend = Object.fromEntries(Object.keys(cur).map((k) => {
+    const a = cur[k as keyof typeof cur]; const b = before[k as keyof typeof before];
+    return [k, { current: a, previous: b, change: b ? (a - b) / b : null }];
+  }));
+
   return {
-    range: { kind, from: r.from, to: r.to },
+    range: { kind, from: r.from, to: r.to, previousFrom: prev.gte, previousTo: prev.lte },
+    trend,
     finance: {
       subscriptionRevenue, joinRevenue: joinCollected, totalRevenue, commissionsPayable: commissionsPayable._sum.amount ?? 0, companyShare,
       expenses: exp, operatingProfit: companyShare - exp, mrr, forecast, expected, collected: monthlyCollected,

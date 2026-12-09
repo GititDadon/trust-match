@@ -10,7 +10,9 @@ import { date, dateTime, ils, num, PAYMENT, PAYMENT_KIND, PHYSICAL } from '../..
 import { Badge, Button, Card, Checkbox, ErrorBoundary, ErrorBox, Field, IconSvg, Input, Loading, Logo, Modal, Notice, SandboxRibbon, Section, Select, Stat, StatusBadge, Table, Textarea, cx, useToast } from '../../ui/kit';
 import { type CardData, type CardTemplate } from '../../ui/brand';
 import { CardEditor } from '../../ui/CardEditor';
-import { CardLinkPanel } from '../../ui/CardShare';
+import { CardLinkPanel, copyText } from '../../ui/CardShare';
+import { CountUp, useReducedMotion } from '../../ui/motion';
+import { BarChart3, CalendarDays, Check, ChevronLeft, Copy, CreditCard, ExternalLink, Eye, Home, IdCard, Lock, LogOut, MapPin, MessageCircle, MoreHorizontal, Pencil, ScanLine, Share2, type LucideIcon } from 'lucide-react';
 import { C, ChartTip, type Series } from '../../ui/charts';
 
 type NavItem = { to: string; label: string; icon: ReactNode };
@@ -18,106 +20,199 @@ function PortalShell({ nav, mobileNav, children, subtitle, tone = 'navy' }: { na
   const { me, logout } = useAuth();
   const sandbox = useIsSandbox();
   const loc = useLocation();
+  const initials = (me?.name ?? '').split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]).join('');
   return (
     <div className="min-h-dvh bg-paper-100 pb-24 md:pb-0">
       {sandbox && <SandboxRibbon />}
       <a href="#main" className="sr-only focus:not-sr-only focus:absolute focus:top-2 focus:right-2 bg-white text-ink-800 px-3 py-2 rounded-lg z-50">דילוג לתוכן</a>
-      <header className="sticky top-0 z-30 bg-paper-100/85 backdrop-blur-md border-b border-paper-200">
+      <header className="sticky top-0 z-30 bg-paper-100/80 backdrop-blur-xl border-b border-ink-800/[.06]">
         <div className="max-w-5xl mx-auto px-4 sm:px-6 h-14 md:h-16 flex items-center justify-between gap-4">
           <div className="flex items-center gap-3 min-w-0"><Logo />{subtitle && <span className={cx('text-[12px] border-s ps-3 truncate', tone === 'wood' ? 'text-wood-600 border-wood-400/40' : 'text-ink-500 border-paper-300')}>{subtitle}</span>}</div>
-          <nav className="hidden md:flex gap-0.5" aria-label="ניווט ראשי">
-            {nav.map((n) => <NavLink key={n.to} to={n.to} end className={({ isActive }) => cx('press px-3 h-9 inline-flex items-center rounded-md text-[14px]', isActive ? 'bg-white text-ink-900 font-medium shadow-card ring-1 ring-paper-200' : 'text-ink-500 hover:text-ink-900 hover:bg-ink-100/70')}>{n.label}</NavLink>)}
+          <nav className="hidden md:flex gap-0.5 rounded-xl bg-white/70 border border-paper-200 p-1" aria-label="ניווט ראשי">
+            {nav.map((n) => <NavLink key={n.to} to={n.to} end className={({ isActive }) => cx('press px-3 h-8 inline-flex items-center gap-1.5 rounded-lg text-[13.5px] transition-colors', isActive ? 'bg-brand-600 text-white font-medium shadow-sm' : 'text-ink-500 hover:text-ink-900 hover:bg-ink-100/70')}>{n.label}</NavLink>)}
           </nav>
-          <div className="flex items-center gap-3 text-[13px]"><span className="text-ink-500 hidden sm:inline">{me?.name}</span><button onClick={logout} className="press h-8 px-3 rounded-md border border-paper-300 bg-white text-ink-700 hover:border-ink-300">יציאה</button></div>
+          <div className="flex items-center gap-2 text-[13px]">
+            <span className="size-8 rounded-full bg-gradient-to-br from-brand-500 to-brand-700 text-white text-[11px] font-semibold grid place-items-center" aria-hidden="true">{initials}</span>
+            <span className="text-ink-500 hidden sm:inline">{me?.name}</span>
+            <button onClick={logout} className="press inline-flex h-8 px-2.5 md:px-3 items-center gap-1.5 rounded-lg border border-paper-200 bg-white text-ink-700 hover:border-ink-300"><LogOut className="size-3.5" aria-hidden="true" /><span className="sr-only md:not-sr-only">יציאה</span></button>
+          </div>
         </div>
       </header>
-      <main id="main" className="max-w-5xl mx-auto px-4 sm:px-5 py-5 sm:py-6 rise"><ErrorBoundary resetKey={loc.pathname}>{children}</ErrorBoundary></main>
-      {(mobileNav ?? nav).length > 1 && <nav aria-label="ניווט" className="md:hidden fixed bottom-0 inset-x-0 bg-white/95 backdrop-blur-md border-t border-paper-200 grid z-40 pb-safe" style={{ gridTemplateColumns: `repeat(${(mobileNav ?? nav).length}, 1fr)` }}>
-        {(mobileNav ?? nav).map((n) => (
-          <NavLink key={n.to} to={n.to} end className={({ isActive }) => cx('press flex flex-col items-center gap-1 pt-2 pb-1.5 min-h-14 text-[11px] font-medium', isActive ? 'text-ink-900' : 'text-ink-400')}>
-            {({ isActive }) => <><span className={cx('h-7 w-12 rounded-full grid place-items-center transition-colors', isActive && 'bg-ink-800 text-white')}>{n.icon}</span>{n.label}</>}
-          </NavLink>
-        ))}
+      <main id="main" className="max-w-5xl mx-auto px-4 sm:px-5 py-5 sm:py-7 page-in" key={loc.pathname}><ErrorBoundary resetKey={loc.pathname}>{children}</ErrorBoundary></main>
+      {(mobileNav ?? nav).length > 1 && <nav aria-label="ניווט" className="md:hidden fixed bottom-0 inset-x-0 z-40 px-3 pb-safe">
+        <div className="mb-2 grid rounded-2xl bg-white/90 backdrop-blur-xl border border-paper-200 shadow-[0_10px_30px_-10px_rgb(23_32_57/.25)] px-1" style={{ gridTemplateColumns: `repeat(${(mobileNav ?? nav).length}, 1fr)` }}>
+          {(mobileNav ?? nav).map((n) => (
+            <NavLink key={n.to} to={n.to} end className={({ isActive }) => cx('press flex flex-col items-center gap-0.5 pt-2 pb-1.5 min-h-[58px] text-[10.5px] font-medium transition-colors', isActive ? 'text-brand-700' : 'text-ink-400')}>
+              {({ isActive }) => <><span className={cx('h-7 w-11 rounded-full grid place-items-center transition-all duration-300', isActive ? 'bg-brand-100 text-brand-600 scale-100' : 'scale-95')}>{n.icon}</span>{n.label}</>}
+            </NavLink>
+          ))}
+        </div>
       </nav>}
     </div>
   );
 }
-const I = (d: string) => <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" className="size-5"><path d={d} /></svg>;
+const ni = (I: LucideIcon) => <I className="size-5" strokeWidth={1.8} aria-hidden="true" />;
 
 export function AdvertiserLayout() {
   const { me, loading } = useAuth();
   if (loading) return <Loading />;
   if (!me || me.kind !== 'ADVERTISER') return <Navigate to="/login" replace />;
-  const home = { to: '/me', label: 'ראשי', icon: I('M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z') };
-  const card = { to: '/me/card', label: 'הכרטיס שלי', icon: I('M3 5h18v14H3zM7 9h6M7 13h10') };
-  const tracking = { to: '/me/tracking', label: 'מעקב גלופה', icon: I('M12 21s-7-6.2-7-11a7 7 0 1 1 14 0c0 4.8-7 11-7 11zM12 12a2 2 0 1 0 0-4 2 2 0 0 0 0 4z') };
-  const stats = { to: '/me/stats', label: 'נתונים', icon: I('M4 20V10M10 20V4M16 20v-7M22 20H2') };
-  const sub = { to: '/me/subscription', label: 'מנוי', icon: I('M3 7h18v12H3zM3 11h18') };
-  const more = { to: '/me/more', label: 'עוד', icon: I('M5 12h.01M12 12h.01M19 12h.01') };
+  const home = { to: '/me', label: 'ראשי', icon: ni(Home) };
+  const card = { to: '/me/card', label: 'הכרטיס שלי', icon: ni(IdCard) };
+  const tracking = { to: '/me/tracking', label: 'מעקב גלופה', icon: ni(MapPin) };
+  const stats = { to: '/me/stats', label: 'נתונים', icon: ni(BarChart3) };
+  const sub = { to: '/me/subscription', label: 'מנוי', icon: ni(CreditCard) };
+  const more = { to: '/me/more', label: 'עוד', icon: ni(MoreHorizontal) };
   return <PortalShell nav={[home, card, tracking, stats, sub]} mobileNav={[home, card, stats, sub, more]}><Outlet /></PortalShell>;
+}
+
+function hello() {
+  const h = new Date().getHours();
+  return h < 5 ? 'לילה טוב' : h < 12 ? 'בוקר טוב' : h < 17 ? 'צהריים טובים' : h < 21 ? 'ערב טוב' : 'לילה טוב';
 }
 
 // ───── Advertiser home ─────
 export function MeHome() {
   const q = useQuery({ queryKey: ['me-home'], queryFn: () => api.get<any>('/api/me/home') });
-  if (q.isLoading) return <Loading />;
+  const tr = useQuery({ queryKey: ['me-tracking'], queryFn: () => api.get<any>('/api/me/tracking') });
+  const st = useQuery({ queryKey: ['me-stats', 'days=30'], queryFn: () => api.get<any>('/api/me/stats?days=30') });
+  const reduced = useReducedMotion();
+  const toast = useToast();
+  if (q.isLoading) return <MeHomeSkeleton />;
   if (q.error) return <ErrorBox error={q.error} />;
   const h = q.data;
   const s = h.subscription;
+  const t = tr.data;
+  const series = (st.data?.series ?? []) as { date: string; scans: number; visits?: number }[];
+  const steps = (t?.steps ?? []) as { key: string; label: string; date: string | null; done: boolean }[];
+  const doneCount = steps.filter((x) => x.done).length;
+  const current = steps.find((x) => !x.done);
+  const pctDone = steps.length ? Math.round((doneCount / steps.length) * 100) : 0;
+  const shareUrl = h.card ? `${h.card.url}${h.card.url.includes('?') ? '&' : '?'}src=share` : '';
+  const copy = async () => ((await copyText(shareUrl)) ? toast.ok('הקישור לכרטיס הועתק') : toast.err('לא ניתן להעתיק'));
   return (
-    <div className="grid gap-5">
-      <Card className="bg-ink-800 text-white border-0 relative overflow-hidden">
-        <div aria-hidden="true" className="absolute -left-10 -bottom-16 size-56 rounded-full bg-brand-400/25 blur-3xl" />
-        <div className="flex items-center gap-4 relative">
-          <div className="size-16 rounded-2xl bg-white/10 grid place-items-center overflow-hidden">{h.advertiser.imageUrl ? <img src={h.advertiser.imageUrl} className="size-full object-cover" alt="" /> : <IconSvg svg={h.advertiser.icon} className="size-9 text-white" />}</div>
+    <div className="grid gap-4 sm:gap-5 stagger">
+      {/* Greeting + subscription */}
+      <section className="relative overflow-hidden rounded-3xl bg-[radial-gradient(120%_120%_at_100%_0%,#6a5df0_0%,#3a2fa4_42%,#172039_100%)] text-white p-5 sm:p-7 shadow-[0_24px_50px_-24px_rgb(87_73_231/.6)]">
+        <div aria-hidden="true" className="absolute inset-0 opacity-[.12] [background-image:radial-gradient(rgb(255_255_255)_1px,transparent_1px)] [background-size:16px_16px]" />
+        <div className="relative flex items-center gap-4">
+          <div className="size-14 sm:size-16 rounded-2xl bg-white/12 ring-1 ring-white/20 grid place-items-center overflow-hidden shrink-0">{h.advertiser.imageUrl ? <img src={h.advertiser.imageUrl} className="size-full object-cover" alt="" /> : <IconSvg svg={h.advertiser.icon} className="size-8 text-white" />}</div>
           <div className="min-w-0">
-            <h1 className="font-display text-[24px] leading-tight truncate">שלום {h.advertiser.fullName} <span aria-hidden>👋</span></h1>
-            <div className="text-white/70 text-sm">{h.advertiser.category} · <span className="num">{h.advertiser.advCode}</span></div>
+            <div className="text-white/65 text-[13px]">{hello()}</div>
+            <h1 className="text-[22px] sm:text-[26px] font-semibold tracking-[-0.02em] leading-tight truncate">שלום {h.advertiser.fullName}</h1>
+            <div className="text-white/65 text-[13px] truncate">{h.advertiser.category} · <span className="num">{h.advertiser.advCode}</span></div>
           </div>
         </div>
-        {s && <div className="flex flex-wrap gap-2 mt-4 relative"><Badge tone="teal" className="!bg-white/10 !text-white !ring-white/20">מסלול {s.plan.name}</Badge><Badge className="!bg-white/10 !text-white !ring-white/20">{s.statusLabel}</Badge>{s.hostName && <Badge className="!bg-white/10 !text-white !ring-white/20">אצל {s.hostName}</Badge>}</div>}
-      </Card>
-      {s?.status === 'PAST_DUE' && <Notice tone="red" title="החיוב האחרון לא עבר">יש לעדכן את אמצעי התשלום כדי להמשיך לקבל פניות. <a href="/me/subscription" className="underline font-medium">לעדכון</a></Notice>}
-      {s?.status === 'PENDING_INSTALLATION' && <Notice tone="blue" title="הגלופה בדרך">נעדכן אותך כשהגלופה תותקן. אפשר לעקוב ב<a href="/me/tracking" className="underline">מעקב הגלופה</a>.</Notice>}
-      <div className="grid grid-cols-3 gap-3">
-        <Stat label="סריקות החודש" value={h.metrics ? num(h.metrics.scans) : '—'} />
-        <Stat label="כניסות לכרטיס" value={h.metrics?.visits !== undefined ? num(h.metrics.visits) : '—'} sub={s?.plan.features.stats_visits ? undefined : 'במסלול פלוס'} />
-        <Stat label="פניות" value={h.metrics?.clicks !== undefined ? num(h.metrics.clicks) : '—'} sub={s?.plan.features.stats_clicks ? undefined : 'במסלול פלוס'} />
-      </div>
-      {h.metrics?.updatedAt && <div className="text-xs text-ink-400 -mt-3">עודכן לאחרונה {date(h.metrics.updatedAt)}</div>}
-      {h.card && (
-        <Section title="כרטיס הביקור שלך" subtitle={h.card.status === 'ACTIVE' ? 'פעיל ומוצג ללקוחות' : 'יפורסם לאחר התקנת הגלופה'}>
-          <div className="flex flex-wrap gap-2">
-            <a href={`/c/${h.card.slug}`} target="_blank" className="inline-flex items-center h-10 px-4 rounded-xl bg-ink-800 text-white text-sm">צפייה בכרטיס</a>
-            <ShareButton url={h.card.url} />
-            <a href="/me/card" className="inline-flex items-center h-10 px-4 rounded-xl border border-paper-300 text-sm">עריכה</a>
-          </div>
-        </Section>
-      )}
-      {h.plaque ? (
-        <Section title="הגלופה שלך" actions={<a href="/me/tracking" className="text-sm text-brand-700 hover:underline">מעקב מלא</a>}>
-          <div className="flex items-center gap-4">
-            <div className="plaque-wood rounded-xl p-1.5 shrink-0" aria-hidden><div className="size-12 rounded-lg bg-gradient-to-br from-white to-paper-200 grid place-items-center text-ink-700"><IconSvg svg={h.advertiser.icon} className="size-6" /></div></div>
-            <div className="grid grid-cols-2 sm:grid-cols-3 gap-x-6 gap-y-1 text-sm flex-1">
-              <div><div className="text-ink-400 text-xs">מזהה גלופה</div><div className="num font-medium">{h.plaque.code}</div></div>
-              <div><div className="text-ink-400 text-xs">מצב</div><div className="font-medium">{PHYSICAL[h.plaque.physicalStatus] ?? h.plaque.physicalStatus}</div></div>
-              <div><div className="text-ink-400 text-xs">{h.plaque.installedAt ? 'הותקנה' : 'הפניה'}</div><div className="font-medium">{h.plaque.installedAt ? date(h.plaque.installedAt) : <Badge tone={h.plaque.routeStatus === 'ACTIVE' ? 'green' : 'amber'}>{h.plaque.routeStatus === 'ACTIVE' ? 'פעילה' : 'בהכנה'}</Badge>}</div></div>
+        {s && (
+          <div className="relative mt-5 rounded-2xl bg-white/[.08] ring-1 ring-white/15 backdrop-blur p-3.5 sm:p-4 grid grid-cols-[1fr_auto] items-center gap-3">
+            <div className="min-w-0">
+              <div className="text-[12px] text-white/60">המנוי שלך</div>
+              <div className="font-semibold text-[16px] mt-0.5">מסלול {s.plan.name}</div>
+              <div className="text-[12.5px] text-white/70 mt-0.5 truncate">{s.hostName ? <>מוצג אצל <b className="font-medium text-white">{s.hostName}</b></> : 'ממתין לשיוך בית עסק מארח'}</div>
+            </div>
+            <div className="flex flex-col items-end gap-2">
+              <span className={cx('inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[12px] font-medium', s.status === 'ACTIVE' ? 'bg-success-600/90 text-white' : s.status === 'PAST_DUE' ? 'bg-danger-600 text-white' : 'bg-white/15 text-white')}><span className="size-1.5 rounded-full bg-current" aria-hidden="true" />{s.statusLabel}</span>
+              <Link to="/me/subscription" className="text-[12.5px] text-white/80 hover:text-white inline-flex items-center gap-0.5">פרטי המנוי<ChevronLeft className="size-3.5" aria-hidden="true" /></Link>
             </div>
           </div>
-        </Section>
-      ) : s && <Section title="הגלופה שלך"><div className="text-sm text-ink-400">הגלופה תוקצה לאחר אישור ההרשמה. <a href="/me/tracking" className="text-brand-700 underline">למעקב</a></div></Section>}
+        )}
+      </section>
+
+      {s?.status === 'PAST_DUE' && <Notice tone="red" title="החיוב האחרון לא עבר">יש לעדכן את אמצעי התשלום כדי להמשיך לקבל פניות. <a href="/me/subscription" className="underline font-medium">לעדכון</a></Notice>}
+
+      {/* Activity */}
+      <section className="rounded-3xl bg-white border border-paper-200 shadow-card p-4 sm:p-5" aria-labelledby="act-h">
+        <div className="flex items-center justify-between"><h2 id="act-h" className="font-semibold text-[15px]">הפעילות שלך החודש</h2><Link to="/me/stats" className="text-[13px] text-brand-700 inline-flex items-center gap-0.5">כל הנתונים<ChevronLeft className="size-3.5" aria-hidden="true" /></Link></div>
+        <div className="grid grid-cols-3 gap-2 mt-3">
+          {([[ScanLine, 'סריקות', h.metrics?.scans, true], [Eye, 'כניסות לכרטיס', h.metrics?.visits, !!s?.plan.features.stats_visits], [MessageCircle, 'פניות', h.metrics?.clicks, !!s?.plan.features.stats_clicks]] as [LucideIcon, string, number | undefined, boolean][]).map(([Ic, l, v, on]) => (
+            <div key={l} className="rounded-2xl bg-paper-100 p-3">
+              <Ic className="size-4 text-brand-600" aria-hidden="true" />
+              <div className="text-[22px] sm:text-[26px] font-semibold tracking-[-0.02em] num text-ink-900 mt-1.5 leading-none">{on && v !== undefined ? <CountUp value={v} format={num} /> : '—'}</div>
+              <div className="text-[11.5px] sm:text-[12.5px] text-ink-500 mt-1">{l}{!on && <span className="block text-[10.5px] text-brand-700">במסלול פלוס</span>}</div>
+            </div>
+          ))}
+        </div>
+        {series.length > 1 && (
+          <div className="h-32 mt-3 -mx-1" dir="ltr" aria-hidden="true">
+            <ResponsiveContainer>
+              <AreaChart data={series} margin={{ top: 6, right: 4, left: 4, bottom: 0 }}>
+                <defs><linearGradient id="me-g" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stopColor={C.s1} stopOpacity={0.25} /><stop offset="1" stopColor={C.s1} stopOpacity={0} /></linearGradient></defs>
+                <XAxis dataKey="date" hide /><YAxis hide allowDecimals={false} />
+                <Tooltip cursor={{ stroke: '#c4cad8', strokeDasharray: '3 3' }} content={<ChartTip series={[{ key: 'scans', name: 'סריקות', color: C.s1, fmt: num, kind: 'line' }]} />} />
+                <Area type="monotone" dataKey="scans" stroke={C.s1} strokeWidth={2} fill="url(#me-g)" isAnimationActive={!reduced} animationDuration={900} />
+              </AreaChart>
+            </ResponsiveContainer>
+          </div>
+        )}
+        {series.length > 1 && <div className="text-[11.5px] text-ink-400 mt-1">סריקות ב-30 הימים האחרונים</div>}
+        {h.metrics?.updatedAt && <div className="text-[11.5px] text-ink-400 mt-1">עודכן לאחרונה {date(h.metrics.updatedAt)}</div>}
+      </section>
+
+      {/* Plaque tracking */}
+      <section className="rounded-3xl bg-white border border-paper-200 shadow-card p-4 sm:p-5" aria-labelledby="pl-h">
+        <div className="flex items-center justify-between gap-3">
+          <h2 id="pl-h" className="font-semibold text-[15px]">הגלופה שלך</h2>
+          <Link to="/me/tracking" className="text-[13px] text-brand-700 inline-flex items-center gap-0.5">מעקב מלא<ChevronLeft className="size-3.5" aria-hidden="true" /></Link>
+        </div>
+        {h.plaque ? (
+          <div className="flex items-center gap-3 mt-3">
+            <div className="plaque-wood rounded-xl p-1.5 shrink-0" aria-hidden="true"><div className="size-11 rounded-lg plaque-metal grid place-items-center text-ink-700"><IconSvg svg={h.advertiser.icon} className="size-6" /></div></div>
+            <div className="grid grid-cols-2 gap-x-5 gap-y-0.5 text-[13.5px] flex-1 min-w-0">
+              <div><div className="text-ink-400 text-[11.5px]">מזהה גלופה</div><div className="num font-medium truncate">{h.plaque.code}</div></div>
+              <div><div className="text-ink-400 text-[11.5px]">מצב</div><div className="font-medium truncate">{PHYSICAL[h.plaque.physicalStatus] ?? h.plaque.physicalStatus}</div></div>
+            </div>
+          </div>
+        ) : s && <p className="text-[13.5px] text-ink-500 mt-2">הגלופה תוקצה לאחר אישור ההרשמה.</p>}
+        {steps.length > 0 && (
+          <div className="mt-4">
+            <div className="flex items-center justify-between text-[12.5px]"><span className="text-ink-600 font-medium">{current ? current.label : 'הגלופה פעילה'}</span><span className="text-ink-400 num">{doneCount}/{steps.length}</span></div>
+            <div className="mt-2 h-2 rounded-full bg-ink-100 overflow-hidden" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={pctDone} aria-label="התקדמות הכנת הגלופה והתקנתה"><div className="h-full rounded-full bg-gradient-to-l from-brand-500 to-brand-700 grow-x origin-right" style={{ width: `${pctDone}%` }} /></div>
+            <ol className="relative mt-3 flex gap-1 overflow-x-auto pb-1 -mx-1 px-1" aria-label="שלבי הגלופה">
+              {steps.map((x) => (
+                <li key={x.key} className={cx('shrink-0 inline-flex items-center gap-1.5 rounded-full px-2.5 h-7 text-[11.5px] border', x.done ? 'bg-brand-100/60 border-brand-200 text-brand-800' : x === current ? 'bg-white border-warning-600/40 text-warning-700' : 'bg-white border-paper-200 text-ink-400')}>
+                  {x.done ? <Check className="size-3.5" strokeWidth={2.5} aria-hidden="true" /> : x === current ? <span className="size-1.5 rounded-full bg-warning-600 animate-pulse" aria-hidden="true" /> : <span className="size-1.5 rounded-full bg-ink-300" aria-hidden="true" />}
+                  {x.label}<span className="sr-only">{x.done ? ' – הושלם' : x === current ? ' – בתהליך' : ' – טרם'}</span>
+                </li>
+              ))}
+            </ol>
+            {t?.delayed && <p className="text-[12.5px] text-warning-700 mt-2">ההתקנה מתעכבת. צוות התפעול יעדכן מועד חדש בהקדם.</p>}
+            {!t?.delayed && current && (t?.expectedInstallDate || t?.nextBatch) && <p className="text-[12.5px] text-ink-500 mt-2 inline-flex items-center gap-1.5"><CalendarDays className="size-3.5" aria-hidden="true" />מועד התקנה משוער: {t.expectedInstallDate ? date(t.expectedInstallDate) : `סבב ${date(t.nextBatch)}`}</p>}
+          </div>
+        )}
+      </section>
+
+      {/* Business card quick access */}
+      {h.card && (
+        <section className="rounded-3xl bg-white border border-paper-200 shadow-card p-4 sm:p-5" aria-labelledby="card-h">
+          <div className="flex items-center gap-3">
+            <span className="size-11 rounded-2xl bg-brand-100 text-brand-600 grid place-items-center shrink-0"><IdCard className="size-5" aria-hidden="true" /></span>
+            <div className="min-w-0 flex-1"><h2 id="card-h" className="font-semibold text-[15px]">כרטיס הביקור שלך</h2><div className="text-[12.5px] text-ink-500 truncate">{h.card.status === 'ACTIVE' ? 'פעיל ומוצג ללקוחות' : 'יפורסם לאחר התקנת הגלופה'}</div></div>
+            <Badge dot tone={h.card.status === 'ACTIVE' ? 'green' : 'amber'}>{h.card.status === 'ACTIVE' ? 'פעיל' : 'טיוטה'}</Badge>
+          </div>
+          {h.card.status === 'ACTIVE' && <div className="mt-3 flex items-center gap-2 rounded-xl bg-paper-100 border border-paper-200 ps-3 pe-1 h-10"><bdi className="ltr text-[12.5px] text-ink-600 truncate flex-1 text-left">{h.card.url.replace(/^https?:\/\//, '')}</bdi><button type="button" onClick={copy} className="press h-8 px-2.5 rounded-lg bg-white border border-paper-200 text-[12.5px] inline-flex items-center gap-1 hover:border-brand-300 hover:text-brand-700"><Copy className="size-3.5" aria-hidden="true" />העתקה</button></div>}
+          <div className="grid grid-cols-3 gap-2 mt-3">
+            <a href={`/c/${h.card.slug}${h.card.status === 'ACTIVE' ? '' : '?preview=1'}`} target="_blank" rel="noopener" className="press h-11 rounded-xl bg-brand-600 text-white text-[13.5px] font-medium inline-flex items-center justify-center gap-1.5 hover:bg-brand-700"><ExternalLink className="size-4" aria-hidden="true" />צפייה בכרטיס</a>
+            {h.card.status === 'ACTIVE' ? <ShareButton url={h.card.url} /> : <span className="h-11 rounded-xl border border-paper-200 text-[13.5px] text-ink-300 inline-flex items-center justify-center gap-1.5" aria-disabled="true"><Lock className="size-4" aria-hidden="true" />שיתוף</span>}
+            <Link to="/me/card" className="press h-11 rounded-xl border border-paper-200 bg-white text-[13.5px] inline-flex items-center justify-center gap-1.5 hover:border-brand-300 hover:text-brand-700"><Pencil className="size-4" aria-hidden="true" />עריכה</Link>
+          </div>
+        </section>
+      )}
       <p className="text-xs text-ink-400">סריקות ולחיצות אינן מעידות על עסקאות שנסגרו.</p>
       <SupportBox />
     </div>
   );
 }
+
+function MeHomeSkeleton() {
+  return <div className="grid gap-4" aria-busy="true" aria-label="טוען"><div className="skeleton h-44 rounded-3xl" /><div className="skeleton h-48 rounded-3xl" /><div className="skeleton h-40 rounded-3xl" /></div>;
+}
 function ShareButton({ url }: { url: string }) {
   const toast = useToast();
-  return <Button variant="secondary" onClick={async () => {
+  return <button type="button" className="press h-11 rounded-xl border border-paper-200 bg-white text-[13.5px] inline-flex items-center justify-center gap-1.5 hover:border-brand-300 hover:text-brand-700" onClick={async () => {
     const shareUrl = `${url}${url.includes('?') ? '&' : '?'}src=share`;
     if (navigator.share) await navigator.share({ url: shareUrl }).catch(() => undefined);
-    else { await navigator.clipboard.writeText(shareUrl); toast.ok('הקישור הועתק'); }
-  }}>שיתוף</Button>;
+    else if (await copyText(shareUrl)) toast.ok('הקישור הועתק'); else toast.err('לא ניתן להעתיק');
+  }}><Share2 className="size-4" aria-hidden="true" />שיתוף</button>;
 }
 
 function SupportBox({ endpoint = '/api/me/support' }: { endpoint?: string }) {
@@ -311,7 +406,7 @@ export function MeStats() {
               <CartesianGrid stroke={C.grid} vertical={false} />
               <XAxis dataKey="date" tick={{ fontSize: 11, fill: C.axis }} tickLine={false} axisLine={false} minTickGap={20} />
               <YAxis allowDecimals={false} tick={{ fontSize: 11, fill: C.axis }} tickLine={false} axisLine={false} width={28} />
-              <Tooltip cursor={{ stroke: '#a3a3ac', strokeDasharray: '3 3' }} content={<ChartTip series={meSeries} />} />
+              <Tooltip cursor={{ stroke: '#c4cad8', strokeDasharray: '3 3' }} content={<ChartTip series={meSeries} />} />
               <Area type="monotone" dataKey="scans" name="סריקות" stroke={C.s1} strokeWidth={2} fill={C.s1} fillOpacity={0.08} activeDot={{ r: 4.5, stroke: '#fff', strokeWidth: 2 }} />
               {s.series[0]?.visits !== undefined && <Area type="monotone" dataKey="visits" name="כניסות" stroke={C.s2} strokeWidth={2} fill="transparent" activeDot={{ r: 4.5, stroke: '#fff', strokeWidth: 2 }} />}
             </AreaChart>
@@ -434,7 +529,7 @@ export function HostPortal() {
   const d = q.data;
   const money = (v: number | 'UPDATING') => (v === 'UPDATING' ? <span className="text-base text-ink-400">מתעדכן…</span> : ils(v));
   return (
-    <PortalShell tone="wood" subtitle="אזור אישי · צפייה בלבד" nav={[{ to: '/host', label: 'ראשי', icon: I('M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z') }]}>
+    <PortalShell tone="wood" subtitle="אזור אישי · צפייה בלבד" nav={[{ to: '/host', label: 'ראשי', icon: ni(Home) }]}>
       {q.isLoading ? <Loading /> : q.error ? <ErrorBox error={q.error} /> : (
         <div className="grid gap-5">
           <Card className="bg-wood-600 text-white border-0 relative overflow-hidden">

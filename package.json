@@ -10,7 +10,9 @@
     "typecheck": "pnpm -r typecheck",
     "db:migrate": "pnpm --filter api prisma:migrate",
     "db:seed": "pnpm --filter api seed",
-    "e2e": "bash scripts/e2e.sh"
+    "e2e": "bash scripts/e2e.sh",
+    "demo": "docker compose up --build -d && echo \"Trust Match demo: http://localhost:${PORT:-4000}\"",
+    "demo:stop": "docker compose down"
   },
   "devDependencies": {
     "@axe-core/playwright": "^4.14.1",

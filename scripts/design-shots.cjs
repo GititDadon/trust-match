@@ -50,10 +50,16 @@ async function staffLogin(ctx) {
 
 (async () => {
   const browser = await chromium.launch();
-  const mk = () => browser.newContext({ locale: 'he-IL', deviceScaleFactor: 1 });
-  const ctx = { anon: await mk(), adv: await mk(), host: await mk(), staff: await mk() };
-  await otpLogin(ctx.adv, ADV);
-  await otpLogin(ctx.host, HOST);
+  const mk = (storageState) => browser.newContext({ locale: 'he-IL', deviceScaleFactor: Number(process.env.DSF ?? 1), storageState });
+  // Reuse saved OTP sessions between runs (OTP requests are capped per phone per hour).
+  const saved = (k) => { const f = path.join(require('os').tmpdir(), `design-shots-${k}.json`); return fs.existsSync(f) ? f : undefined; };
+  const otpCtx = async (k, phone, kind) => {
+    let c = await mk(saved(k));
+    const me = await (await c.request.get(BASE + '/api/auth/me')).json().catch(() => ({}));
+    if ((me?.user?.kind ?? me?.kind) !== kind) { await c.close(); c = await mk(); await otpLogin(c, phone); await c.storageState({ path: path.join(require('os').tmpdir(), `design-shots-${k}.json`) }); }
+    return c;
+  };
+  const ctx = { anon: await mk(), adv: await otpCtx('adv', ADV, 'ADVERTISER'), host: await otpCtx('host', HOST, 'HOST'), staff: await mk() };
   await staffLogin(ctx.staff);
 
   // Lookups for detail pages and the public card.
@@ -105,9 +111,14 @@ async function staffLogin(ctx) {
     for (const w of WIDTHS) {
       await page.setViewportSize({ width: w, height: w < 768 ? 844 : w < 1440 ? 1024 : 1000 });
       await page.goto(BASE + url, { waitUntil: 'networkidle' });
-      await page.waitForTimeout(700);
+      // Scroll through once so scroll-reveal sections and count-up numbers settle before the full-page capture.
+      await page.evaluate(async () => { for (let y = 0; y < document.body.scrollHeight; y += 500) { window.scrollTo(0, y); await new Promise((r) => setTimeout(r, 60)); } window.scrollTo(0, 0); });
+      await page.waitForTimeout(1200);
       const sw = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
-      if (sw > 1) overflow.push(`${name}@${w}: +${sw}px`);
+      if (sw > 1) {
+        const who = await page.evaluate(() => [...document.querySelectorAll('body *')].filter((e) => { const r = e.getBoundingClientRect(); return r.width && (r.right > innerWidth + 1 || r.left < -1); }).slice(-3).map((e) => `${e.tagName.toLowerCase()}.${String(e.className).slice(0, 60)}`).join(' | '));
+        overflow.push(`${name}@${w}: +${sw}px  (${who})`);
+      }
       const dir = path.join(OUT, String(w)); fs.mkdirSync(dir, { recursive: true });
       await page.screenshot({ path: path.join(dir, `${name}.png`), fullPage: true });
     }

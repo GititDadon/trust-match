@@ -3,7 +3,7 @@ import { cx } from './kit';
 
 // Chart roles (DESIGN_SYSTEM.md §6): categorical order series-1..3, validated against the white surface; the
 // "expected" bars are a reference, drawn in a recessive tint. Text never wears a series colour.
-export const C = { s1: 'var(--color-series-1)', s2: 'var(--color-series-2)', s3: 'var(--color-series-3)', ref: 'var(--color-series-ref)', grid: '#ebe9e3', axis: '#66666f' };
+export const C = { s1: 'var(--color-series-1)', s2: 'var(--color-series-2)', s3: 'var(--color-series-3)', ref: 'var(--color-series-ref)', grid: '#e6e9f2', axis: '#64748b' };
 export type Series = { key: string; name: string; color: string; fmt: (v: number) => string; kind: 'bar' | 'line' | 'ref' };
 
 /** Value-led tooltip: every series at the hovered month, keyed with a short stroke of its colour. */

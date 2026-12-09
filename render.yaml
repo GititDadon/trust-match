@@ -1,0 +1,36 @@
+# Optional free staging on Render (launched by the client from their own Render account – nothing is deployed for you).
+# Web service: Render "free" instance, Docker image from this repo, auto-deploys every push to main.
+# Database: NOT a Render free Postgres (those are deleted after 30 days). Use a free Neon project and paste its
+# connection string into DATABASE_URL when Render asks. Full steps, limits and costs: docs/PREVIEW.md.
+services:
+  - type: web
+    name: trust-match-staging
+    runtime: docker
+    plan: free
+    branch: main
+    autoDeploy: true
+    healthCheckPath: /healthz
+    envVars:
+      - key: DATABASE_URL          # Neon connection string (postgresql://…?sslmode=require)
+        sync: false
+      - key: DEMO_PASSWORD         # password gate for the whole site (any user name). Required for a shared URL.
+        sync: false
+      - key: SESSION_SECRET
+        generateValue: true
+      - key: FIELD_ENCRYPTION_KEY
+        generateValue: true
+      - key: IP_HASH_SALT
+        generateValue: true
+      - key: PAYMENT_WEBHOOK_SECRET
+        generateValue: true
+      # Demo/sandbox mode: simulated payments, messages and documents only. Never connect real providers here.
+      - key: NODE_ENV
+        value: development
+      - key: DEMO_MODE
+        value: "true"
+      - key: SANDBOX_INBOX
+        value: "true"
+      - key: COOKIE_SECURE
+        value: "true"
+      - key: TRUST_PROXY
+        value: "1"
