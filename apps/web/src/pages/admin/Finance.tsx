@@ -79,7 +79,7 @@ function Payments() {
               { key: 'kind', label: 'סוג', render: (r: any) => <span>{PAYMENT_KIND[r.kind] ?? r.kind}{r.periodKey && r.periodKey !== 'JOIN' && <span className="text-xs text-navy-400 num"> · {r.periodKey}</span>}</span> },
               { key: 'amount', label: 'סכום', render: (r: any) => <span className="num font-medium">{ils(r.amount, 2)}</span> },
               { key: 'status', label: 'סטטוס', render: (r: any) => <StatusBadge map={PAYMENT} value={r.status} /> },
-              { key: 'doc', label: 'מסמך', render: (r: any) => r.documents.length ? r.documents.map((d: any) => <a key={d.id} href={`/api/admin/documents/${d.id}`} target="_blank" rel="noreferrer" onClick={(e) => e.stopPropagation()} className="text-teal-700 underline num text-xs me-2">{d.number}</a>) : <span className="text-navy-300">—</span> },
+              { key: 'doc', label: 'מסמך', render: (r: any) => r.documents.length ? r.documents.map((d: any) => <a key={d.id} href={`/api/admin/documents/${d.id}`} target="_blank" rel="noreferrer" onClick={(e) => e.stopPropagation()} className="text-teal-700 underline num text-xs me-2">{d.number}</a>) : <span className="text-navy-400">—</span> },
             ]} />
             <Pager total={q.data.total} page={Number(f.page)} size={q.data.pageSize} onPage={(p) => { const n = new URLSearchParams(sp); n.set('page', String(p)); setSp(n); }} />
           </>

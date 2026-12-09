@@ -135,7 +135,7 @@ export function HostDetail() {
           <div className="font-semibold mb-3">תנאי הפעלה</div>
           <div className="grid sm:grid-cols-3 gap-3 text-sm">
             {[['הסכם מארח חתום', checklist.agreementSigned], ['גלופת הצטרפות מותקנת', checklist.joinPlaqueInstalled], ['פרטי בנק (נדרש לפני תשלום ראשון)', checklist.bankDetails]].map(([l, ok]) => (
-              <div key={l as string} className="flex items-center gap-2"><span className={ok ? 'text-emerald-600' : 'text-navy-300'}>{ok ? '✓' : '○'}</span>{l}</div>
+              <div key={l as string} className="flex items-center gap-2"><span className={ok ? 'text-emerald-700' : 'text-navy-400'}>{ok ? '✓' : '○'}</span>{l}</div>
             ))}
           </div>
           <div className="flex flex-wrap gap-2 mt-4">

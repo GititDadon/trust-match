@@ -21,7 +21,7 @@ export default function Dashboard() {
   return (
     <div className="grid gap-6">
       <PageHeader title="לוח בקרה" subtitle={`${date(d.range.from)} – ${date(d.range.to)}`} actions={
-        <Select value={range} onChange={(e) => setRange(e.target.value)} className="w-40 h-10">
+        <Select aria-label="טווח זמן" value={range} onChange={(e) => setRange(e.target.value)} className="w-40 h-10">
           <option value="today">היום</option><option value="week">השבוע</option><option value="month">החודש</option><option value="prev_month">חודש קודם</option><option value="quarter">רבעון</option><option value="year">שנה</option>
         </Select>
       } />
@@ -101,9 +101,9 @@ export default function Dashboard() {
         </Section>
         <Card>
           <div className="font-semibold mb-3">מארחים מובילים</div>
-          {d.charts.topHosts.map((h: any, i: number) => <Link key={h.hostId} to={`/admin/hosts/${h.hostId}`} className="flex justify-between py-1.5 text-sm hover:text-teal-700"><span><span className="text-navy-300 num me-2">{i + 1}</span>{h.name}</span><span className="num font-medium">{h.count}</span></Link>)}
+          {d.charts.topHosts.map((h: any, i: number) => <Link key={h.hostId} to={`/admin/hosts/${h.hostId}`} className="flex justify-between py-1.5 text-sm hover:text-teal-700"><span><span className="text-navy-400 num me-2">{i + 1}</span>{h.name}</span><span className="num font-medium">{h.count}</span></Link>)}
           <div className="font-semibold mb-3 mt-5">תחומים מובילים</div>
-          {d.charts.topCategories.map((c: any, i: number) => <div key={c.categoryId} className="flex justify-between py-1.5 text-sm"><span><span className="text-navy-300 num me-2">{i + 1}</span>{c.name}</span><span className="num font-medium">{c.count}</span></div>)}
+          {d.charts.topCategories.map((c: any, i: number) => <div key={c.categoryId} className="flex justify-between py-1.5 text-sm"><span><span className="text-navy-400 num me-2">{i + 1}</span>{c.name}</span><span className="num font-medium">{c.count}</span></div>)}
         </Card>
       </div>
       {d.definitionsStatus === 'PROPOSED' && <Notice tone="sand">הגדרות המדדים מוצעות וממתינות לאישור החברה ורואה החשבון (החלטה פתוחה). הנתונים מחושבים מנתוני אמת בלבד.</Notice>}

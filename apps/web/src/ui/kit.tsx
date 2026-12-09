@@ -1,6 +1,6 @@
 // Design system primitives — navy / teal / sand palette from the spec mockups (premium, calm, RTL-first).
 import { clsx } from 'clsx';
-import { Fragment, createContext, useCallback, useContext, useEffect, useRef, useState, type ButtonHTMLAttributes, type InputHTMLAttributes, type ReactNode, type SelectHTMLAttributes, type TextareaHTMLAttributes } from 'react';
+import { Children, Fragment, createContext, useCallback, useContext, useEffect, useRef, useState, type ButtonHTMLAttributes, type InputHTMLAttributes, type ReactNode, type SelectHTMLAttributes, type TextareaHTMLAttributes } from 'react';
 import { Link } from 'react-router-dom';
 import type { Tone } from '../lib/format';
 import { ApiError } from '../lib/api';
@@ -78,12 +78,18 @@ export function Field({ label, hint, error, children, required, className }: { l
     </label>
   );
 }
-const inputCls = 'rounded-xl border border-sand-300 bg-white px-3.5 h-11 text-[15px] text-navy-800 placeholder:text-navy-300 focus:border-teal-500 focus:ring-4 focus:ring-teal-500/10 outline-none transition disabled:bg-sand-100';
+const inputCls = 'rounded-xl border border-sand-300 bg-white px-3.5 h-11 text-[15px] text-navy-800 placeholder:text-navy-400 focus:border-teal-500 focus:ring-4 focus:ring-teal-500/10 outline-none transition disabled:bg-sand-100';
 // Full width unless the caller sets an explicit width (w-40 etc.) — avoids w-full overriding it in the cascade.
 const widthCls = (c?: string) => (/(^|\s)w-/.test(c ?? '') ? '' : 'w-full');
 export const Input = ({ className, ...p }: InputHTMLAttributes<HTMLInputElement>) => <input {...p} className={cx(inputCls, widthCls(className), className)} />;
 export const Textarea = ({ className, ...p }: TextareaHTMLAttributes<HTMLTextAreaElement>) => <textarea {...p} className={cx(inputCls, widthCls(className), 'h-auto py-2.5 min-h-24', className)} />;
-export const Select = ({ className, children, ...p }: SelectHTMLAttributes<HTMLSelectElement>) => <select {...p} className={cx(inputCls, widthCls(className), 'pe-8', className)}>{children}</select>;
+/** Filter selects without a visible label get an accessible name from their "all …" option (as a title, so a
+ *  wrapping <Field> label still takes precedence for screen readers). */
+export const Select = ({ className, children, ...p }: SelectHTMLAttributes<HTMLSelectElement>) => {
+  const first = Children.toArray(children)[0] as { props?: { value?: unknown; children?: unknown } } | undefined;
+  const auto = !p['aria-label'] && !p.title && first?.props?.value === '' && typeof first.props.children === 'string' ? first.props.children : undefined;
+  return <select title={auto} {...p} className={cx(inputCls, widthCls(className), 'pe-8', className)}>{children}</select>;
+};
 export function Checkbox({ checked, onChange, children }: { checked: boolean; onChange: (v: boolean) => void; children: ReactNode }) {
   return (
     <label className="flex items-start gap-2.5 cursor-pointer select-none">
@@ -101,7 +107,7 @@ export function Stat({ label, value, sub, tone, icon }: { label: string; value: 
         {icon && <div className="text-teal-600 opacity-80">{icon}</div>}
       </div>
       <div className="mt-2 text-2xl font-semibold tracking-tight num text-navy-800 text-right">{value}</div>
-      {sub && <div className={cx('mt-1 text-xs', tone === 'up' ? 'text-emerald-600' : tone === 'down' ? 'text-red-600' : 'text-navy-400')}>{sub}</div>}
+      {sub && <div className={cx('mt-1 text-xs', tone === 'up' ? 'text-emerald-700' : tone === 'down' ? 'text-red-600' : 'text-navy-400')}>{sub}</div>}
     </Card>
   );
 }
@@ -109,7 +115,7 @@ export function Stat({ label, value, sub, tone, icon }: { label: string; value: 
 export function Empty({ title, children, icon }: { title: string; children?: ReactNode; icon?: ReactNode }) {
   return (
     <div className="text-center py-12 px-4">
-      <div className="mx-auto mb-3 size-12 rounded-2xl bg-sand-100 grid place-items-center text-navy-300">{icon ?? <svg viewBox="0 0 24 24" className="size-6" fill="none" stroke="currentColor" strokeWidth="1.8"><path d="M4 7h16M4 12h10M4 17h7" strokeLinecap="round" /></svg>}</div>
+      <div className="mx-auto mb-3 size-12 rounded-2xl bg-sand-100 grid place-items-center text-navy-400">{icon ?? <svg viewBox="0 0 24 24" className="size-6" fill="none" stroke="currentColor" strokeWidth="1.8"><path d="M4 7h16M4 12h10M4 17h7" strokeLinecap="round" /></svg>}</div>
       <div className="font-medium text-navy-700">{title}</div>
       {children && <div className="text-sm text-navy-400 mt-1">{children}</div>}
     </div>
@@ -256,7 +262,7 @@ export function Tabs<K extends string>({ tabs, value, onChange }: { tabs: { key:
     <div className="flex gap-1 border-b border-sand-200 overflow-x-auto">
       {tabs.map((t) => (
         <button key={t.key} onClick={() => onChange(t.key)} className={cx('px-3.5 py-2.5 text-sm whitespace-nowrap border-b-2 -mb-px transition', value === t.key ? 'border-teal-600 text-navy-800 font-medium' : 'border-transparent text-navy-400 hover:text-navy-700')}>
-          {t.label}{t.count !== undefined && <span className="ms-1.5 text-xs text-navy-300"><span className="num">{t.count}</span></span>}
+          {t.label}{t.count !== undefined && <span className="ms-1.5 text-xs text-navy-400"><span className="num">{t.count}</span></span>}
         </button>
       ))}
     </div>

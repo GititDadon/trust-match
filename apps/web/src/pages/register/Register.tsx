@@ -263,7 +263,7 @@ function AiProgress() {
     <Card className="mt-6" aria-live="polite">
       <ol className="grid gap-2.5">
         {steps.map((s, k) => (
-          <li key={s} className={cx('flex items-center gap-3 text-sm', k > i && 'text-navy-300')}>
+          <li key={s} className={cx('flex items-center gap-3 text-sm', k > i && 'text-navy-400')}>
             <span className={cx('size-5 rounded-full grid place-items-center text-[10px]', k < i ? 'bg-teal-600 text-white' : k === i ? 'border-2 border-teal-600 border-t-transparent animate-spin' : 'bg-sand-200')}>{k < i ? '✓' : ''}</span>{s}
           </li>
         ))}
@@ -334,7 +334,7 @@ function Verify({ d, token, set, go }: P) {
       <Title sub={<>שלחנו קוד בן 6 ספרות למספר <span className="num font-medium">{d.details.phone?.replace('+972', '0')}</span></>}>אימות מספר הטלפון</Title>
       <OtpInput value={code} onChange={setCode} autoFocus onComplete={(c) => !verify.isPending && verify.mutate(c)} />
       <div className="flex items-center justify-between mt-4 text-sm">
-        <button className="text-teal-700 disabled:text-navy-300" disabled={wait > 0 || send.isPending} onClick={() => send.mutate()}>{wait > 0 ? `שליחה חוזרת בעוד ${wait} שניות` : 'שליחת קוד חדש'}</button>
+        <button className="text-teal-700 disabled:text-navy-400" disabled={wait > 0 || send.isPending} onClick={() => send.mutate()}>{wait > 0 ? `שליחה חוזרת בעוד ${wait} שניות` : 'שליחת קוד חדש'}</button>
         <button className="text-navy-400" onClick={() => go('details')}>שינוי מספר</button>
       </div>
       {sandbox && <Notice tone="amber" className="mt-5" title="סביבת בדיקה">הודעות אינן נשלחות באמת. את הקוד אפשר לראות ב<a className="underline font-medium" href={`/sandbox/inbox?phone=${encodeURIComponent(d.details.phone ?? '')}`} target="_blank">תיבת ההודעות של סביבת הבדיקה</a>.</Notice>}
@@ -407,7 +407,7 @@ function Questionnaire({ d, token, next, back }: P) {
       <div className="grid gap-4">
         {q.data?.map((qq) => (
           <Card key={qq.key}>
-            <div className="font-medium mb-3">{qq.title}{qq.optional && <span className="text-xs text-navy-300 ms-2">רשות</span>}</div>
+            <div className="font-medium mb-3">{qq.title}{qq.optional && <span className="text-xs text-navy-400 ms-2">רשות</span>}</div>
             {qq.type === 'links' ? (
               <div className="grid gap-2">
                 {[['website', 'אתר'], ['facebook', 'פייסבוק'], ['instagram', 'אינסטגרם'], ['linkedin', 'לינקדאין']].map(([k, l]) => (

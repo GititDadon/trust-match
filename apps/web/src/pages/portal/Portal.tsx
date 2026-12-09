@@ -21,11 +21,11 @@ function PortalShell({ nav, mobileNav, children, subtitle, tone = 'navy' }: { na
       <a href="#main" className="sr-only focus:not-sr-only focus:absolute focus:top-2 focus:right-2 bg-white text-navy-800 px-3 py-2 rounded-lg z-50">דילוג לתוכן</a>
       <header className={cx('text-white', tone === 'wood' ? 'bg-wood-600' : 'bg-navy-800')}>
         <div className="max-w-5xl mx-auto px-5 py-4 flex items-center justify-between gap-4">
-          <div className="flex items-center gap-3 min-w-0"><Logo light />{subtitle && <span className="text-xs text-white/75 border-s border-white/25 ps-3 truncate">{subtitle}</span>}</div>
+          <div className="flex items-center gap-3 min-w-0"><Logo light />{subtitle && <span className="text-xs text-white/90 border-s border-white/30 ps-3 truncate">{subtitle}</span>}</div>
           <nav className="hidden md:flex gap-1" aria-label="ניווט ראשי">
             {nav.map((n) => <NavLink key={n.to} to={n.to} end className={({ isActive }) => cx('px-3 py-2 rounded-lg text-sm', isActive ? 'bg-white/15 text-white' : 'text-white/70 hover:text-white')}>{n.label}</NavLink>)}
           </nav>
-          <div className="flex items-center gap-3 text-sm"><span className="text-white/70 hidden sm:inline">{me?.name}</span><button onClick={logout} className="text-white/70 hover:text-white">יציאה</button></div>
+          <div className="flex items-center gap-3 text-sm"><span className="text-white/90 hidden sm:inline">{me?.name}</span><button onClick={logout} className="text-white/90 hover:text-white underline-offset-4 hover:underline">יציאה</button></div>
         </div>
       </header>
       <main id="main" className="max-w-5xl mx-auto px-4 sm:px-5 py-6 rise">{children}</main>
@@ -136,7 +136,7 @@ function SupportBox({ endpoint = '/api/me/support' }: { endpoint?: string }) {
 export function MeMore() {
   const { logout } = useAuth();
   const Item = ({ href, title, sub }: { href: string; title: string; sub: string }) => (
-    <a href={href} className="flex items-center justify-between py-3.5 border-b border-sand-100 last:border-0"><div><div className="font-medium">{title}</div><div className="text-xs text-navy-400">{sub}</div></div><span aria-hidden className="text-navy-300">‹</span></a>
+    <a href={href} className="flex items-center justify-between py-3.5 border-b border-sand-100 last:border-0"><div><div className="font-medium">{title}</div><div className="text-xs text-navy-400">{sub}</div></div><span aria-hidden className="text-navy-400">‹</span></a>
   );
   return (
     <div className="grid gap-5 max-w-xl">
@@ -452,7 +452,7 @@ export function HostPortal() {
         <div className="grid gap-5">
           <Card className="bg-wood-600 text-white border-0 relative overflow-hidden">
             <div className="absolute -left-12 -top-12 size-48 rounded-full bg-gold-400/20 blur-2xl" />
-            <div className="relative"><div className="text-white/70 text-sm">שלום,</div><h1 className="text-2xl font-semibold">{d.businessName}</h1><div className="text-white/70 text-sm mt-1">כאן אפשר לראות את מצב הגלופות וההכנסות שלך. האזור לצפייה בלבד.</div></div>
+            <div className="relative"><div className="text-white/90 text-sm">שלום,</div><h1 className="text-2xl font-semibold">{d.businessName}</h1><div className="text-white/90 text-sm mt-1">כאן אפשר לראות את מצב הגלופות וההכנסות שלך. האזור לצפייה בלבד.</div></div>
           </Card>
           <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
             <Stat label="גלופות פעילות" value={num(d.activeSubscriptions)} />
@@ -469,7 +469,7 @@ export function HostPortal() {
             </Section>
           </div>
           <p className="text-xs text-navy-400">ההכנסה מחושבת מחיובים שנגבו בפועל. פרטי המפרסמים והמחירים אינם מוצגים באזור זה.</p>
-          <Card className="text-sm text-navy-500">שירות לקוחות: <a className="num text-teal-700" href={`tel:${d.support.phone}`}>{d.support.phone}</a> · {d.support.hours}</Card>
+          <Card className="text-sm text-navy-500">שירות לקוחות: <a className="num text-teal-700 underline" href={`tel:${d.support.phone}`}>{d.support.phone}</a> · {d.support.hours}</Card>
           <SupportBox endpoint="/api/host/support" />
         </div>
       )}

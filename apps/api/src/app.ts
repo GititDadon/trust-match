@@ -59,7 +59,7 @@ export function createApp() {
 
   app.get('/healthz', ah(async (_req, res) => {
     await prisma.$queryRaw`SELECT 1`;
-    res.json({ ok: true, env: config.nodeEnv, sandbox: providerStatus().some((p) => p.mode === 'SANDBOX'), providers: Object.fromEntries(providerStatus().map((p) => [p.kind, `${p.adapter}${p.mode === 'SANDBOX' ? ' (sandbox)' : ''}`])) });
+    res.json({ ok: true, env: config.nodeEnv, sandbox: providerStatus().some((p) => p.mode === 'SANDBOX'), providers: Object.fromEntries(providerStatus().map((p) => [p.kind, p.mode === 'SANDBOX' && p.adapter !== 'sandbox' ? `${p.adapter} (sandbox)` : p.adapter])) });
   }));
 
   // Public surface (QR, cards, files, webhooks need raw bodies) is mounted before the JSON parser.

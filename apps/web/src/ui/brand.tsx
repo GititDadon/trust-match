@@ -93,7 +93,7 @@ export function CardPreview({ data, template, icon, imageUrl, hostName, compact 
         {!!data.serviceAreas?.length && <div className="text-xs text-navy-400 mt-3">אזורי שירות: {data.serviceAreas.join(' · ')}</div>}
         <div className="grid gap-2 mt-5">
           {actions.map((a) => (
-            <div key={a.label} className={cx('h-11 rounded-xl grid place-items-center text-sm font-medium', a.primary ? 'bg-[#25d366] text-white' : 'bg-sand-100 text-navy-700')}>{a.label}</div>
+            <div key={a.label} className={cx('h-11 rounded-xl grid place-items-center text-sm font-medium', a.primary ? 'bg-[#15803d] text-white' : 'bg-sand-100 text-navy-700')}>{a.label}</div>
           ))}
           <div className="h-10 rounded-xl grid place-items-center text-sm text-navy-500 border border-sand-200">שמירת איש קשר · שיתוף</div>
         </div>

@@ -35,7 +35,7 @@ export function AdvertisersList() {
         {q.isLoading ? <Loading /> : q.error ? <ErrorBox error={q.error} /> : (
           <>
             <Table rows={q.data.rows} onRow={(r: any) => nav(`/admin/advertisers/${r.id}`)} cols={[
-              { key: 'sel', label: '', className: 'w-8', render: (r: any) => <input type="checkbox" className="accent-teal-600" checked={sel.includes(r.id)} onClick={(e) => e.stopPropagation()} onChange={(e) => setSel(e.target.checked ? [...sel, r.id] : sel.filter((x) => x !== r.id))} /> },
+              { key: 'sel', label: '', className: 'w-8', render: (r: any) => <input type="checkbox" aria-label="בחירת שורה" className="accent-teal-600" checked={sel.includes(r.id)} onClick={(e) => e.stopPropagation()} onChange={(e) => setSel(e.target.checked ? [...sel, r.id] : sel.filter((x) => x !== r.id))} /> },
               { key: 'name', label: 'מפרסם', render: (r: any) => <div><div className="font-medium">{r.fullName}</div><div className="text-xs text-navy-400">{r.businessName}</div></div> },
               { key: 'category', label: 'תחום' },
               { key: 'host', label: 'מארח', render: (r: any) => r.host ?? '—' },
@@ -126,7 +126,7 @@ export function AdvertiserDetail() {
           )}
           {tracking && (
             <Section title="מעקב גלופה">
-              <div className="grid gap-2">{tracking.steps.map((st: any) => <div key={st.key} className="flex justify-between text-sm"><span className={st.done ? '' : 'text-navy-300'}>{st.done ? '✓ ' : '○ '}{st.label}</span><span className="text-navy-400">{date(st.date)}</span></div>)}</div>
+              <div className="grid gap-2">{tracking.steps.map((st: any) => <div key={st.key} className="flex justify-between text-sm"><span className={st.done ? '' : 'text-navy-400'}>{st.done ? '✓ ' : '○ '}{st.label}</span><span className="text-navy-400">{date(st.date)}</span></div>)}</div>
             </Section>
           )}
           {home?.card && <Section title="קישורים"><KV items={[['כרטיס', <a className="text-teal-700 underline ltr" href={`/c/${home.card.slug}`} target="_blank">/c/{home.card.slug}</a>], ['QR', home.card.plaqueUrl ? <span className="ltr text-xs">{home.card.plaqueUrl}</span> : '—']]} /></Section>}
@@ -199,7 +199,7 @@ function SubscriptionModals({ modal, close, s, advertiserId, payment }: { modal:
     <>
       <Modal open={modal === 'plan'} onClose={close} title="שינוי מסלול / מחיר" footer={footer('שמירה', () => api.post(`/api/admin/subscriptions/${s.id}/plan`, { planId: f.planId, price: f.price ? Math.round(Number(f.price) * 100) : undefined }))}>
         <div className="grid gap-3">
-          <Field label="מסלול"><Select value={f.planId ?? ''} onChange={u('planId')}><option value="">בחירה…</option>{plans.data?.filter((p) => p.monthlyPrice !== null && p.id !== s.planId).map((p) => <option key={p.id} value={p.id}>{p.name} · {ils(p.monthlyPrice)}</option>)}</Select></Field>
+          <Field label="מסלול"><Select value={f.planId ?? ''} onChange={u('planId')} aria-label="בחירה…"><option value="">בחירה…</option>{plans.data?.filter((p) => p.monthlyPrice !== null && p.id !== s.planId).map((p) => <option key={p.id} value={p.id}>{p.name} · {ils(p.monthlyPrice)}</option>)}</Select></Field>
           <Field label="מחיר מיוחד (₪, רשות)" hint="ריק = מחיר המסלול"><Input type="number" value={f.price ?? ''} onChange={u('price')} /></Field>
           <Notice tone="sand">השינוי חל מהחיוב הבא ונרשם ביומן. הודעה תישלח ללקוח.</Notice>
         </div>
@@ -217,7 +217,7 @@ function SubscriptionModals({ modal, close, s, advertiserId, payment }: { modal:
         </div>
       </Modal>
       <Modal open={modal === 'transfer'} onClose={close} title="העברה למארח אחר" footer={footer('העברה', () => api.post(`/api/admin/subscriptions/${s.id}/transfer`, { hostId: f.hostId }))}>
-        <Field label="מארח חדש"><Select value={f.hostId ?? ''} onChange={u('hostId')}><option value="">בחירה…</option>{hosts.data?.rows.filter((h: any) => h.id !== s.hostId).map((h: any) => <option key={h.id} value={h.id}>{h.businessName} · {h.city}</option>)}</Select></Field>
+        <Field label="מארח חדש"><Select value={f.hostId ?? ''} onChange={u('hostId')} aria-label="בחירה…"><option value="">בחירה…</option>{hosts.data?.rows.filter((h: any) => h.id !== s.hostId).map((h: any) => <option key={h.id} value={h.id}>{h.businessName} · {h.city}</option>)}</Select></Field>
         <Notice tone="sand" className="mt-3">תיפתח משימת איסוף אצל המארח הנוכחי והתקנה אצל החדש. העמלות יעברו לפי תאריך ההעברה.</Notice>
       </Modal>
       <Modal open={modal === 'benefit'} onClose={close} title="הטבה למנוי" footer={<>{footer('שמירה', () => api.post(`/api/admin/subscriptions/${s.id}/benefit`, { benefit: { description: f.description, price: f.price ? Math.round(Number(f.price) * 100) : undefined } }))}<Button variant="ghost" onClick={() => run.mutate(() => api.post(`/api/admin/subscriptions/${s.id}/benefit`, { benefit: null }), { onSuccess: () => done() })}>הסרת הטבה</Button></>}>
@@ -230,7 +230,7 @@ function SubscriptionModals({ modal, close, s, advertiserId, payment }: { modal:
         <div className="grid gap-3"><Field label="מספר חדש"><Input value={f.phone ?? ''} onChange={u('phone')} className="ltr text-right" /></Field><Checkbox checked={f.wa !== false} onChange={(v) => setF({ ...f, wa: v })}>לעדכן גם וואטסאפ (יעד הסריקות)</Checkbox><Notice tone="amber">יש לוודא את זהות הלקוח לפני שינוי. הפעולה נרשמת ביומן.</Notice></div>
       </Modal>
       <Modal open={modal === 'msg'} onClose={close} title="הודעה למפרסם" footer={footer('שליחה', () => api.post('/api/admin/messages/send', { to: 'ADVERTISER', id: advertiserId, body: f.body, channel: f.channel || undefined }), 'ההודעה נשלחה')}>
-        <div className="grid gap-3"><Field label="ערוץ"><Select value={f.channel ?? ''} onChange={u('channel')}><option value="">וואטסאפ (ברירת מחדל)</option><option value="SMS">SMS</option><option value="EMAIL">דוא״ל</option></Select></Field><Field label="תוכן"><Textarea value={f.body ?? ''} onChange={u('body')} rows={5} /></Field></div>
+        <div className="grid gap-3"><Field label="ערוץ"><Select value={f.channel ?? ''} onChange={u('channel')} aria-label="וואטסאפ (ברירת מחדל)"><option value="">וואטסאפ (ברירת מחדל)</option><option value="SMS">SMS</option><option value="EMAIL">דוא״ל</option></Select></Field><Field label="תוכן"><Textarea value={f.body ?? ''} onChange={u('body')} rows={5} /></Field></div>
       </Modal>
     </>
   );

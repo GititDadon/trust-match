@@ -116,7 +116,7 @@ export function CategoryDetail() {
                 <button key={i.id} disabled={!can('catalog.write')} onClick={() => post(`icon/${i.version}/current`)} className={cx('rounded-2xl border-2 p-3 bg-white text-center', i.isCurrent ? 'border-teal-600' : 'border-sand-200 hover:border-navy-200')}>
                   <IconSvg svg={i.svg} className="size-12 text-navy-700 mx-auto" />
                   <div className="text-xs mt-2 num">v{i.version} · {i.source}</div>
-                  {i.checks && <div className={cx('text-[10px] mt-1', i.checks.passed ? 'text-emerald-600' : 'text-red-600')}>{i.checks.passed ? 'עובר בדיקות' : 'לא עומד בכללים'}</div>}
+                  {i.checks && <div className={cx('text-[10px] mt-1', i.checks.passed ? 'text-emerald-700' : 'text-red-600')}>{i.checks.passed ? 'עובר בדיקות' : 'לא עומד בכללים'}</div>}
                 </button>
               ))}
             </div>

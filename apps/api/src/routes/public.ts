@@ -139,6 +139,7 @@ publicRouter.post('/webhooks/payments/:provider', express.text({ type: '*/*', li
 
 // ───── Sandbox hosted payment page API (simulates the provider's hosted fields) ─────
 publicRouter.get('/api/sandbox/session/:session', ah(async (req, res) => {
+  if (!payments().isSandbox) throw notFound(); // a real provider uses its own hosted page; test cards never work there
   const s = verifyPayload<{ p: string; d?: string; r: string; mode?: string }>(req.params.session!);
   if (!s) throw badRequest('הקישור לתשלום פג תוקף');
   const p = await prisma.payment.findUnique({ where: { id: s.p } });
@@ -147,6 +148,7 @@ publicRouter.get('/api/sandbox/session/:session', ah(async (req, res) => {
 }));
 
 publicRouter.post('/api/sandbox/pay/:session', apiLimiter, express.json(), ah(async (req, res) => {
+  if (!payments().isSandbox) throw notFound(); // a real provider uses its own hosted page; test cards never work there
   const s = verifyPayload<{ p: string; d?: string; r: string; mode?: string }>(req.params.session!);
   if (!s) throw badRequest('הקישור לתשלום פג תוקף');
   const b = parse(z.object({ number: z.string().max(30), expiry: z.string().max(5), cvc: z.string().max(4) }), req.body);

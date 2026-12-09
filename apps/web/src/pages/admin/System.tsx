@@ -236,7 +236,7 @@ export function Users() {
         {tab === 'users' ? (
           <Table rows={d.users} cols={[
             { key: 'name', label: 'שם', render: (u: any) => <div><div className="font-medium">{u.name}{u.id === me?.id && <span className="text-xs text-navy-400"> (את/ה)</span>}</div><div className="text-xs text-navy-400 ltr text-right">{u.email}</div></div> },
-            { key: 'role', label: 'תפקיד', render: (u: any) => <Select value={u.role ?? ''} className="h-9 w-44 text-sm" onChange={(e) => upd.mutate({ id: u.id, roleKey: e.target.value })}>{d.roles.map((r: any) => <option key={r.key} value={r.key}>{r.name}</option>)}</Select> },
+            { key: 'role', label: 'תפקיד', render: (u: any) => <Select aria-label={`תפקיד של ${u.name}`} value={u.role ?? ''} className="h-9 w-44 text-sm" onChange={(e) => upd.mutate({ id: u.id, roleKey: e.target.value })}>{d.roles.map((r: any) => <option key={r.key} value={r.key}>{r.name}</option>)}</Select> },
             { key: '2fa', label: '2FA', render: (u: any) => u.totpEnabled ? <Badge tone="green">פעיל</Badge> : <Badge tone="amber">לא הוגדר</Badge> },
             { key: 'status', label: 'סטטוס', render: (u: any) => u.status === 'ACTIVE' ? <Badge tone="green">פעיל</Badge> : <Badge tone="red">חסום</Badge> },
             { key: 'last', label: 'כניסה אחרונה', render: (u: any) => <span className="num text-xs">{dateTime(u.lastLoginAt)}</span> },

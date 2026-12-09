@@ -1,0 +1,37 @@
+# Continuous integration: type checks, API integration tests and Playwright E2E (incl. accessibility) against
+# a throw-away Postgres. Manual trigger only for now, so no GitHub Actions minutes are used without the
+# client's approval; to run on every push add `push:` and `pull_request:` under `on:`.
+name: CI
+on:
+  workflow_dispatch:
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    services:
+      postgres:
+        image: postgres:16
+        env: { POSTGRES_USER: tm, POSTGRES_PASSWORD: tm, POSTGRES_DB: trustmatch }
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U tm" --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      DATABASE_URL: postgresql://tm:tm@localhost:5432/trustmatch
+      CI: 'true'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: pnpm }
+      - run: sudo apt-get update && sudo apt-get install -y postgresql-client
+      - run: psql "$DATABASE_URL" -c "CREATE DATABASE trustmatch_test"
+      - run: bash scripts/preview-setup.sh
+      - run: pnpm -r typecheck
+      - run: pnpm --filter api test
+        env: { DATABASE_URL: postgresql://tm:tm@localhost:5432/trustmatch_test }
+      - run: pnpm exec playwright install --with-deps chromium
+      - run: bash scripts/e2e.sh
+      - run: bash scripts/backup-restore-test.sh
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: e2e-report, path: e2e-results/report, retention-days: 7 }

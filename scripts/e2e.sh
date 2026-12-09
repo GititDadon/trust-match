@@ -13,7 +13,7 @@ psql "$ADMIN_URL" -qc "DROP DATABASE IF EXISTS ${E2E_DB} WITH (FORCE)" -c "CREAT
 cd "$ROOT/apps/api"
 pnpm exec prisma migrate deploy >/dev/null
 SEED_DEMO=true pnpm exec tsx prisma/seed.ts >/dev/null
-[ -f "$ROOT/apps/web/dist/index.html" ] || pnpm --filter web build >/dev/null
+if [ ! -f "$ROOT/apps/web/dist/index.html" ] || [ -n "$(find "$ROOT/apps/web/src" -newer "$ROOT/apps/web/dist/index.html" -print -quit)" ]; then pnpm --filter web build >/dev/null; fi
 
 export NODE_ENV=development DEMO_MODE=true SANDBOX_INBOX=true RUN_JOBS=false PORT PUBLIC_BASE_URL="http://localhost:${PORT}"
 pnpm exec tsx src/server.ts > /tmp/trustmatch-e2e.log 2>&1 &

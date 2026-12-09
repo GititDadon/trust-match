@@ -172,7 +172,7 @@ export function Inventory() {
           { key: 'inStock', label: 'במלאי', render: (r: any) => <span className="num">{r.inStock}</span> },
           { key: 'inProduction', label: 'בייצור', render: (r: any) => <span className="num">{r.inProduction}</span> },
           { key: 'demand', label: 'ביקוש', render: (r: any) => <span className="num">{r.demand}</span> },
-          { key: 'gap', label: 'פער', render: (r: any) => r.gap < 0 ? <Badge tone="red">{-r.gap} חסרות</Badge> : <span className="text-navy-300 num">+{r.gap}</span> },
+          { key: 'gap', label: 'פער', render: (r: any) => r.gap < 0 ? <Badge tone="red">{-r.gap} חסרות</Badge> : <span className="text-navy-400 num">+{r.gap}</span> },
           { key: 'order', label: 'להזמנה', render: (r: any) => can('plaques.write') && r.productionApproved && <Input type="number" min={0} className="h-8 w-20" value={order[r.categoryId] ?? ''} placeholder={r.gap < 0 ? String(-r.gap) : '0'} onChange={(e) => setOrder({ ...order, [r.categoryId]: Number(e.target.value) })} /> },
         ]} />
       </Section>
@@ -227,7 +227,7 @@ export function Installations() {
             {can('installations.write') && <Button size="sm" variant="secondary" disabled={open > 0} onClick={() => post(`batches/${b.id}/close`)}>סגירת סבב</Button>}
           </>}>
             <Table dense rows={b.tasks} empty="אין משימות בסבב" cols={[
-              { key: 'sel', label: '', className: 'w-8', render: (t: any) => ['PLANNED', 'ASSIGNED'].includes(t.status) && <input type="checkbox" className="accent-teal-600" checked={sel.includes(t.id)} onChange={(e) => setSel(e.target.checked ? [...sel, t.id] : sel.filter((x) => x !== t.id))} /> },
+              { key: 'sel', label: '', className: 'w-8', render: (t: any) => ['PLANNED', 'ASSIGNED'].includes(t.status) && <input type="checkbox" aria-label="בחירת שורה" className="accent-teal-600" checked={sel.includes(t.id)} onChange={(e) => setSel(e.target.checked ? [...sel, t.id] : sel.filter((x) => x !== t.id))} /> },
               { key: 'host', label: 'מארח', render: (t: any) => <div><Link className="font-medium hover:text-teal-700" to={`/admin/hosts/${t.hostId}`}>{t.host.businessName}</Link><div className="text-xs text-navy-400">{t.host.address}, {t.host.city}</div></div> },
               { key: 'kind', label: 'סוג', render: (t: any) => TASK_KIND[t.kind] },
               { key: 'plaque', label: 'גלופה', render: (t: any) => <Link className="num underline text-xs" to={`/admin/plaques/${t.plaqueId}`}>{t.plaque.code}</Link> },
