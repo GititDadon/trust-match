@@ -146,6 +146,7 @@ export function MeMore() {
         <Item href="/me/tracking" title="מעקב גלופה" sub="שלבי הייצור וההתקנה" />
         <Item href="/me/subscription" title="מנוי ותשלומים" sub="מסלול, אמצעי תשלום ומסמכים" />
         <Item href="/me/card" title="הכרטיס שלי" sub="עריכה ושיתוף" />
+        <Item href="/api/me/privacy-export" title="הורדת המידע שלי" sub="כל מה שנשמר עליך במערכת (קובץ JSON)" />
       </Card>
       <SupportBox />
       <Button variant="secondary" onClick={logout}>יציאה מהחשבון</Button>

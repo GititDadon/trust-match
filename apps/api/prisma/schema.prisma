@@ -402,6 +402,8 @@ model Advertiser {
   address       String?
   contactConsent Boolean         @default(false)
   notes         String?
+  /// Set when personal details were anonymised after an approved privacy request (records are kept, identity removed).
+  anonymizedAt  DateTime?
   createdAt     DateTime         @default(now())
   updatedAt     DateTime         @updatedAt
   user          User?

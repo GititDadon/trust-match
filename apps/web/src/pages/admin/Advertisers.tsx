@@ -160,7 +160,20 @@ export function AdvertiserDetail() {
       {tab === 'messages' && (
         <Card><Table rows={notifications} cols={[{ key: 'createdAt', label: 'זמן', render: (r: any) => dateTime(r.createdAt) }, { key: 'channel', label: 'ערוץ', render: (r: any) => <Badge>{r.channel}</Badge> }, { key: 'templateKey', label: 'תבנית' }, { key: 'body', label: 'תוכן', render: (r: any) => <span className="line-clamp-2 text-xs">{r.templateKey === 'otp_code' ? '••••••' : r.body}</span> }, { key: 'status', label: 'סטטוס', render: (r: any) => <Badge tone={r.status === 'FAILED' ? 'red' : 'gray'}>{r.status}</Badge> }]} /></Card>
       )}
-      {tab === 'history' && <History type="Advertiser" id={id!} />}
+      {tab === 'history' && <>
+        <History type="Advertiser" id={id!} />
+        {can('advertisers.write') && (
+          <Card className="mt-4">
+            <div className="text-sm font-semibold">פרטיות</div>
+            <p className="text-sm text-navy-500 mt-1 leading-6">עיון: הורדת כל המידע שנשמר על המפרסם. מחיקה: הסרת הפרטים האישיים לאחר סיום המנוי, רק באישור עובד נוסף. רשומות כספיות ומסמכי מס נשמרים כנדרש בחוק.</p>
+            <div className="flex flex-wrap gap-2 mt-3">
+              <a className="h-10 px-4 rounded-xl border border-sand-300 bg-white text-sm font-medium inline-flex items-center hover:bg-sand-50" href={`/api/admin/advertisers/${id}/privacy-export`} download>הורדת המידע (JSON)</a>
+              {!a.anonymizedAt && <Button variant="ghost" onClick={() => reason.ask({ title: 'בקשת מחיקת פרטים אישיים', label: 'סיבה / מקור הבקשה', confirm: 'שליחה לאישור', danger: true, run: (r) => api.post(`/api/admin/advertisers/${id}/privacy-erase`, { reason: r }).then(() => toast.ok('הבקשה נשלחה לאישור עובד נוסף (תור האישורים)')) })}>בקשת מחיקת פרטים</Button>}
+              {a.anonymizedAt && <Badge tone="gray">הפרטים הוסרו ב-{date(a.anonymizedAt)}</Badge>}
+            </div>
+          </Card>
+        )}
+      </>}
       {s && <SubscriptionModals modal={modal} close={() => setModal(null)} s={s} advertiserId={id!} payment={refundPayment} />}
       {reason.dialog}
     </div>

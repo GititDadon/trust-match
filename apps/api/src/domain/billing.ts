@@ -200,6 +200,13 @@ export async function processWebhookRow(id: string): Promise<{ processed: true }
   try {
     const evt = row.payload as unknown as WebhookEvt;
     const p = await prisma.payment.findUnique({ where: { idempotencyKey: evt.data.key.replace(/:r\d+$/, '') } });
+    if (evt.type === 'payment_method.expiring') {
+      // Spec slide 78: a card that is about to expire (when the provider reports it) → reminder with an update link.
+      const s = await prisma.subscription.findFirst({ where: { paymentToken: evt.data.key, status: { in: ['ACTIVE', 'PAST_DUE', 'PENDING_INSTALLATION'] } }, include: { advertiser: true } });
+      if (s) await notify('card_expiring', await recipientForAdvertiser(s.advertiserId), { name: s.advertiser.fullName, link: paymentUpdateLink(s.id), body: `שלום ${s.advertiser.fullName}, אמצעי התשלום שלך עומד לפוג. לעדכון מאובטח: ${paymentUpdateLink(s.id)}` }, { dedupeKey: `card-expiring-${s.id}-${new Date().toISOString().slice(0, 7)}` });
+      await prisma.webhookEvent.updateMany({ where: { id, processedAt: null }, data: { processedAt: new Date(), error: s ? null : 'no subscription for this payment method' } });
+      return { processed: true };
+    }
     if (evt.type === 'charge.succeeded' || evt.type === 'charge.failed') {
       if (!p) {
         await prisma.webhookEvent.update({ where: { id }, data: { error: 'payment not found yet – will retry' } });

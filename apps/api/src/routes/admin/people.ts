@@ -302,6 +302,17 @@ adminPeople.post('/advertisers/:id/phone', requirePerm('advertisers.write'), ah(
   const b = parse(z.object({ phone: z.string(), whatsappToo: z.boolean().default(true) }), req.body);
   res.json(await changePhone(req.params.id!, b.phone, actorFromReq(req), { whatsappToo: b.whatsappToo }));
 }));
+// Privacy requests (spec slide 82): export what we hold; erasure only after a second person's approval.
+adminPeople.get('/advertisers/:id/privacy-export', requirePerm('advertisers.write'), ah(async (req, res) => {
+  const { exportAdvertiserData } = await import('../../domain/privacy.js');
+  res.setHeader('Content-Disposition', `attachment; filename="privacy-${req.params.id}.json"`);
+  res.json(await exportAdvertiserData(req.params.id!, actorFromReq(req)));
+}));
+adminPeople.post('/advertisers/:id/privacy-erase', requirePerm('advertisers.write'), ah(async (req, res) => {
+  const b = parse(z.object({ reason: z.string().trim().min(5).max(500) }), req.body);
+  const { requestErasure } = await import('../../domain/privacy.js');
+  res.json(await requestErasure(req.params.id!, b.reason, actorFromReq(req)));
+}));
 adminPeople.put('/advertisers/:id/card', requirePerm('advertisers.write'), ah(async (req, res) => {
   const b = parse(z.object({ data: cardDataSchema, template: z.enum(['CLASSIC', 'BOLD', 'WARM']).optional() }), req.body);
   res.json(await updateCard(req.params.id!, b.data, b.template, actorFromReq(req), 'ADMIN'));

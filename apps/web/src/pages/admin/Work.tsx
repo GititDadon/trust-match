@@ -19,7 +19,7 @@ const SEV: Record<string, any> = { INFO: 'blue', WARNING: 'amber', CRITICAL: 're
 const TASK_TYPES: Record<string, string> = { SUPPORT: 'שירות', CANCELLATION_REQUEST: 'בקשת ביטול', DESIGN: 'עיצוב', MESSAGE_FAILURE: 'כשל הודעה', COLLECTION: 'איסוף', REPAIR: 'תיקון', OPS: 'תפעול' };
 const APPROVAL_TYPES: Record<string, string> = {
   DESIGN_TO_PRODUCTION: 'עיצוב לייצור', PAYOUT: 'תשלום למארח', REFUND: 'החזר כספי', COMMISSION_CHANGE: 'שינוי עמלה', INSTALL_FINAL: 'אישור התקנה סופי',
-  PLAN_PRICE_EXISTING: 'מחיר למנויים קיימים', HOST_APPROVAL_OVERRIDE: 'עקיפת אישור מארח', HOST_TERMINATE_BALANCE: 'סיום מארח עם יתרה', PRODUCTION_ORDER: 'הזמנת ייצור', BANK_REVEAL: 'חשיפת פרטי בנק',
+  PLAN_PRICE_EXISTING: 'מחיר למנויים קיימים', HOST_APPROVAL_OVERRIDE: 'עקיפת אישור מארח', HOST_TERMINATE_BALANCE: 'סיום מארח עם יתרה', PRODUCTION_ORDER: 'הזמנת ייצור', BANK_REVEAL: 'חשיפת פרטי בנק', PRIVACY_ERASE: 'מחיקת פרטים אישיים',
 };
 const APPROVAL_STATUS: Record<string, any> = { PENDING: ['ממתין', 'amber'], APPROVED: ['אושר', 'blue'], EXECUTED: ['בוצע', 'green'], REJECTED: ['נדחה', 'gray'], FAILED: ['נכשל בביצוע', 'red'] };
 

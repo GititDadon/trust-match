@@ -62,6 +62,13 @@ meRouter.get('/card', ah(async (req, res) => {
   });
 }));
 
+// Privacy: the advertiser downloads everything the system holds about them (spec slide 82).
+meRouter.get('/privacy-export', ah(async (req, res) => {
+  const { exportAdvertiserData } = await import('../domain/privacy.js');
+  res.setHeader('Content-Disposition', 'attachment; filename="my-data.json"');
+  res.json(await exportAdvertiserData(adv(req), actorFromReq(req)));
+}));
+
 meRouter.put('/card', ah(async (req, res) => {
   const s = await currentSubscription(adv(req));
   if (!((s?.plan.features ?? {}) as Record<string, boolean>).edit_card) throw forbidden('עריכת כרטיס זמינה במסלול PLUS');

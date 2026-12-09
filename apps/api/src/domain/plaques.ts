@@ -11,6 +11,7 @@ import { notifyRouteChange } from './routing.js';
 import { raiseAlert, createTask } from './alerts.js';
 import { requestApproval, registerApprovalExecutor } from './approvals.js';
 import { nextAnchor } from '../lib/calendar.js';
+import { notify } from './notifications.js';
 
 export const plaqueUrl = (code: string) => `${config.publicBaseUrl}/q/${code}`;
 export const joinUrl = (joinCode: string) => `${config.publicBaseUrl}/j/${joinCode}`;
@@ -308,6 +309,17 @@ export async function markProductionDelayed(orderId: string, newDate: Date, acto
   const o = await prisma.productionOrder.update({ where: { id: orderId }, data: { status: 'DELAYED', expectedAt: newDate } });
   await audit(prisma, actor, 'ProductionOrder', orderId, 'production.delayed', { after: { expectedAt: newDate } });
   await raiseAlert({ type: 'PRODUCTION_DELAY', severity: 'WARNING', title: `עיכוב בייצור – ${o.number}`, entityType: 'ProductionOrder', entityId: orderId, dedupeKey: `po-delay-${orderId}-${newDate.toISOString().slice(0, 10)}` });
+  // Spec slide 78 (production delay): new date → next installation round → message to each waiting advertiser.
+  const fromPlaques = (await prisma.plaque.findMany({ where: { productionOrderId: orderId }, select: { categoryId: true }, distinct: ['categoryId'] })).map((x) => x.categoryId);
+  let fromItems: string[] = [];
+  try { fromItems = Object.keys(JSON.parse(o.notes ?? '{}') as Record<string, number>); } catch { /* free-text notes */ }
+  const cats = [...new Set([...fromPlaques, ...fromItems])].filter((x): x is string => !!x);
+  const waiting = cats.length ? await prisma.subscription.findMany({ where: { status: 'PENDING_INSTALLATION', assignments: { none: { endedAt: null } }, advertiser: { categoryId: { in: cats } } }, include: { advertiser: true } }) : [];
+  const round = nextAnchor(new Date(newDate.getTime() + 86400_000));
+  for (const s of waiting) {
+    await prisma.subscription.update({ where: { id: s.id }, data: { expectedInstallDate: round } });
+    await notify('production_delayed', { type: 'ADVERTISER', id: s.advertiserId, phone: s.advertiser.whatsapp }, { name: s.advertiser.fullName, date: round.toLocaleDateString('he-IL'), body: `שלום ${s.advertiser.fullName}, ייצור הגלופה שלך מתעכב. מועד ההתקנה המשוער החדש: ${round.toLocaleDateString('he-IL')}. נעדכן אם יהיה שינוי נוסף.` }, { dedupeKey: `po-delay-${orderId}-${s.id}-${round.toISOString().slice(0, 10)}` });
+  }
   return o;
 }
 

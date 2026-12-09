@@ -16,6 +16,7 @@ export const APPROVAL_PERMISSION: Record<string, PermissionKey> = {
   HOST_TERMINATE_BALANCE: 'terms.approve',
   PRODUCTION_ORDER: 'production.approve',
   SUBSCRIPTION_TERMS: 'terms.approve',
+  PRIVACY_ERASE: 'users.manage',
 };
 
 type Executor = (tx: Tx, payload: any, actor: Actor, approvalId: string) => Promise<void>;

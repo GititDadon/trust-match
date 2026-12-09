@@ -13,6 +13,7 @@ import { AppError } from './lib/errors.js';
 import { loadSession, csrfGuard, requireKind } from './auth/session.js';
 import { publicRouter } from './routes/public.js';
 import { routeCacheStats } from './domain/routing.js';
+import './domain/privacy.js'; // registers the PRIVACY_ERASE approval executor
 import { authRouter } from './routes/auth.js';
 import { regRouter, approvalRouter } from './routes/registration.js';
 import { meRouter, hostRouter } from './routes/portal.js';
