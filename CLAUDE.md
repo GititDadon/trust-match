@@ -21,6 +21,9 @@ pnpm -r typecheck
 pnpm --filter web build
 pnpm --filter web dev            # Vite על :5173 עם proxy ל-API
 BASE=http://localhost:4000 node scripts/ui-smoke.cjs
+pnpm e2e                         # Playwright E2E + נגישות, על מסד trustmatch_e2e ופורט 4100
+bash scripts/load-qr.sh          # בדיקת עומס QR
+bash scripts/backup-restore-test.sh  # תרגיל גיבוי ושחזור
 ```
 
 ## מבנה

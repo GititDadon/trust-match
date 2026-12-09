@@ -26,3 +26,18 @@ NODE_ENV=production node dist/server.js
 
 ## ניטור
 `/healthz` לבדיקת זמינות; לוגים ב-JSON (pino); התראות מערכת נוצרות בתור ההתראות (QR health check יומי, התאמה יומית מול סליקה).
+
+## משתני סביבה נוספים
+| משתנה | תפקיד |
+|---|---|
+| `TRUST_PROXY` | מספר ה-proxies לפני השרת (ברירת מחדל 1), לזיהוי IP נכון בהגבלת קצב |
+| `LIVE_PROVIDERS_APPROVED` | חייב להיות `true` כדי שספק אמיתי כלשהו יופעל. ללא אישור הלקוח, לא להגדיר |
+| `PAYMENT_PROVIDER`, `DOCUMENTS_PROVIDER`, `WHATSAPP_PROVIDER`, `SMS_PROVIDER`, `EMAIL_PROVIDER`, `AI_PROVIDER` | בחירת מתאם לכל ספק (ברירת מחדל `sandbox`). השרת מסרב לעלות אם ספק חי מוגדר בלי אישור או בלי כל המפתחות שלו |
+
+מצב הספקים מוצג ב-`/healthz` ובמסך "ספקים חיצוניים" בניהול (שמות משתנים בלבד, לעולם לא ערכים).
+
+## גיבוי ושחזור
+- `bash scripts/backup.sh` – pg_dump מוצפן (AES-256, PBKDF2) + קובץ SHA-256. דורש `BACKUP_PASSPHRASE`.
+- `bash scripts/restore.sh <file> <new_db>` – משחזר למסד **חדש בלבד**, לא דורס מסד קיים.
+- `bash scripts/backup-restore-test.sh` – תרגיל מלא: גיבוי, שחזור למסד נפרד, הרמת האפליקציה מולו והשוואת נתונים.
+תזמון יומי ו-PITR ייקבעו עם בחירת האירוח (#20).

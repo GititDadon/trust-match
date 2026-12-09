@@ -38,3 +38,6 @@ bash scripts/preview-setup.sh   # התקנה, .env עם סודות אקראיי�
 bash scripts/preview-start.sh   # http://localhost:4000
 ```
 איפוס נתוני הדמו: מחיקת מסד `trustmatch`, יצירה מחדש והרצת `preview-setup.sh` שוב.
+
+## ריפוי עצמי
+`scripts/preview-start.sh` מטפל לבד בכל ההכנות: מתקין תלויות אם חסרות או שה-lockfile השתנה, יוצר `.env` מהתבנית, מריץ `prisma generate`, ממתין למסד (ומפעיל אותו מקומית אם צריך), מחיל מיגרציות, זורע נתוני דמו רק במסד ריק, ובונה את הממשק מחדש אם הקוד חדש מה-build. השרת רץ תחת מפקח שמפעיל אותו מחדש אם הוא נופל (לוג: `/tmp/trustmatch.log`), והסקריפט מסתיים רק אחרי ש-`/healthz` עונה.

@@ -121,6 +121,7 @@ function Nav({ back, children }: { back?: () => void; children: ReactNode }) {
 
 // 1 ─ Landing
 function Landing({ d, next }: P) {
+  const cat = useQuery({ queryKey: ['catalog'], queryFn: () => api.get<{ id: string; name: string; icon: string }[]>('/api/register/catalog'), staleTime: 300_000 });
   return (
     <div>
       <div className="rounded-3xl bg-navy-800 text-white p-6 sm:p-8 relative overflow-hidden">
@@ -134,7 +135,10 @@ function Landing({ d, next }: P) {
           <span className="rounded-full bg-white/10 ring-1 ring-white/15 px-3 py-1">ללא התחייבות עד אישור המארח</span>
         </div>
       </div>
-      <div className="mt-6"><PlaqueBoard hostName={d.host?.name} name="המקצוע שלך" /></div>
+      <div className="mt-6 relative">
+        <PlaqueBoard hostName={d.host?.name} name="המקצוע שלך" neighbours={(cat.data ?? []).slice(0, 5)} />
+        <span className="absolute top-2 left-2 rounded-full bg-white/90 text-navy-700 text-[11px] font-medium px-2.5 py-1">הדמיה</span>
+      </div>
       <div className="grid sm:grid-cols-3 gap-3 mt-6">
         {[['פניות מלקוחות שכבר סומכים', 'ההמלצה מגיעה מבית עסק שהלקוחות מכירים.'], ['בלי אפליקציה ובלי הרשמה', 'הלקוח סורק ומגיע אליך ישירות.'], ['נתונים באזור האישי', 'סריקות, כניסות ולחיצות בכל רגע.']].map(([t, x]) => (
           <div key={t} className="rounded-2xl bg-white border border-sand-200 p-4"><div className="font-medium text-sm">{t}</div><div className="text-xs text-navy-500 mt-1 leading-5">{x}</div></div>

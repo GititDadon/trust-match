@@ -20,6 +20,7 @@
 | [docs/PREVIEW.md](docs/PREVIEW.md) | סביבת Preview וחשבונות דמו |
 | [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) | פריסה, גיבוי ושחזור (לאחר אישור) |
 | [docs/PROGRESS.md](docs/PROGRESS.md) | יומן התקדמות |
+| [docs/AUDIT.md](docs/AUDIT.md) | ביקורת מול האפיון, אבטחה, עומס QR, גיבוי ושחזור, נגישות |
 
 ## טכנולוגיה
 Node 22 · Express · PostgreSQL 16 · Prisma · React 19 · Vite · Tailwind v4 · TanStack Query · pnpm monorepo.
