@@ -12,6 +12,8 @@
 ## תיעוד
 | מסמך | תוכן |
 |---|---|
+| [CLIENT_HANDOVER.md](CLIENT_HANDOVER.md) | **מסמך מסירה ללקוח**: סקירה, בדיקות קבלה, החלטות, ספקים ועלויות, מעבר ל-Production |
+| [docs/USER_GUIDE.md](docs/USER_GUIDE.md) | מדריך משתמש לכל סוג משתמש וחשבונות ההדגמה |
 | [docs/REQUIREMENTS.md](docs/REQUIREMENTS.md) | מיפוי כל דרישה לעמוד מקור, מימוש, בדיקה וסטטוס |
 | [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | ארכיטקטורה והחלטות טכניות |
 | [docs/OPEN_DECISIONS.md](docs/OPEN_DECISIONS.md) | 24 החלטות פתוחות ואיך כל אחת מיוצגת במערכת |

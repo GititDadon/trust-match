@@ -14,9 +14,15 @@ const DEMO = 'נתוני דמו';
 
 export async function seedDemoData() {
   if (await prisma.host.findFirst({ where: { notes: DEMO } })) {
-    console.log('demo data already present — skipping');
-    return;
+    console.log('demo data already present — skipping base stage');
+  } else {
+    await seedDemoBase();
   }
+  const { seedDemoExtended } = await import('./seed-demo-extended.js');
+  await seedDemoExtended();
+}
+
+async function seedDemoBase() {
   const admin = await staffActor(`admin@${DEMO_DOMAIN}`);
   const installer = await staffActor(`installer@${DEMO_DOMAIN}`);
 

@@ -84,7 +84,7 @@ li{border:1px solid #e2e8f0;border-radius:999px;padding:6px 12px;font-size:13px;
 .area{color:#64748b;font-size:13px;text-align:center;padding:6px 24px}.sec{display:grid;grid-template-columns:1fr 1fr;gap:10px;padding:14px 24px}
 .sec a,.sec button{font:600 14px Heebo,Arial;border:1px solid #cbd5e1;background:#fff;border-radius:12px;padding:12px;color:#0f2340;text-decoration:none;text-align:center;cursor:pointer}
 .pv{background:#fff3cd;color:#7a5b00;text-align:center;font-size:13px;padding:8px}</style></head>
-<body><main class="wrap">${c.preview ? '<div class="pv">תצוגה מקדימה – הכרטיס עדיין אינו ציבורי</div>' : ''}
+<body><main class="wrap">${config.demoMode ? '<div class="pv" role="note">סביבת הדגמה – עסק ופרטי קשר בדויים</div>' : ''}${c.preview ? '<div class="pv">תצוגה מקדימה – הכרטיס עדיין אינו ציבורי</div>' : ''}
 <div class="hd">כרטיס ביקור דיגיטלי</div>
 <section class="top">${img}<h1>${esc(d.fullName)}</h1>${d.businessName ? `<div class="biz">${esc(d.businessName)}</div>` : ''}
 ${d.title ? `<div class="ttl">${esc(d.title)}</div>` : ''}${d.description ? `<p class="desc">${esc(d.description)}</p>` : ''}${services ? `<ul>${services}</ul>` : ''}</section>

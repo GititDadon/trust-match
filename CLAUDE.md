@@ -24,6 +24,7 @@ BASE=http://localhost:4000 node scripts/ui-smoke.cjs
 pnpm e2e                         # Playwright E2E + נגישות, על מסד trustmatch_e2e ופורט 4100
 bash scripts/load-qr.sh          # בדיקת עומס QR
 bash scripts/backup-restore-test.sh  # תרגיל גיבוי ושחזור
+bash scripts/preview-update.sh   # עדכון ה-Preview מ-GitHub בלי למחוק נתונים (צילום מסד קודם)
 ```
 
 ## מבנה
