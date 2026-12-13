@@ -73,15 +73,15 @@ function HeroVisual({ cats }: { cats: Cat[] }) {
 
 const STEPS: [LucideIcon, string, string][] = [
   [Handshake, 'בית העסק ממליץ', 'מכולת, מספרה או בית קפה שכונתי מאשרים את בעלי המקצוע שהם סומכים עליהם.'],
-  [Wrench, 'הגלופה מותקנת', 'גלופת עץ ומתכת עם קוד QR ייחודי מותקנת על לוח ההמלצות בבית העסק.'],
+  [Wrench, 'הגלופה מותקנת', 'גלופה ממותגת עם קוד QR ייחודי מותקנת על לוח ההמלצות בבית העסק.'],
   [ScanLine, 'הלקוח סורק', 'השכנים סורקים את הקוד בטלפון – בלי אפליקציה ובלי חיפושים.'],
   [MessageCircle, 'פנייה ישירה', 'הסריקה מובילה לוואטסאפ של בעל המקצוע או לכרטיס הביקור הדיגיטלי שלו.'],
 ];
 
 const AUDIENCES: [LucideIcon, string, string, string[]][] = [
   [BadgeCheck, 'לבעלי מקצוע', 'נוכחות קבועה במקום שהשכנים כבר סומכים עליו.', ['משלמים רק אחרי שבית העסק אישר', 'החיוב החודשי מתחיל מההתקנה', 'כרטיס ביקור דיגיטלי במסלול פלוס', 'נתוני סריקות ופניות באזור האישי']],
-  [Store, 'לבתי עסק מארחים', 'ממליצים על אנשי מקצוע שאתם מכירים, ומרוויחים מזה.', ['אישור או דחייה של כל מצטרף', 'תשלום חודשי על כל מנוי פעיל', 'לוח המלצות מעוצב בבית העסק', 'אזור אישי עם סטטוס ותשלומים']],
-  [Users, 'ללקוחות בשכונה', 'בעל מקצוע מומלץ, במרחק סריקה אחת.', ['המלצה של עסק מוכר מהשכונה', 'וואטסאפ או כרטיס ביקור בלחיצה', 'בלי פרסומות ובלי הרשמה', 'שמירת איש קשר לטלפון']],
+  [Store, 'לבתי עסק מארחים', 'ממליצים על אנשי מקצוע שאתם מכירים, ומקבלים עמלה לפי ההסכם.', ['אישור או דחייה של כל מצטרף', 'עמלה על תשלומים שנגבו בפועל', 'לוח המלצות מעוצב בבית העסק', 'אזור אישי עם סטטוס ותשלומים']],
+  [Users, 'ללקוחות בשכונה', 'בעל מקצוע מומלץ, במרחק סריקה אחת.', ['המלצה של עסק מוכר מהשכונה', 'וואטסאפ או כרטיס ביקור בלחיצה', 'בלי אפליקציה ובלי הרשמה', 'שמירת איש קשר לטלפון']],
 ];
 
 const FAQ: [string, string][] = [
@@ -185,7 +185,7 @@ export function Home() {
       {/* Proof strip */}
       <section className="border-y border-paper-200 bg-white">
         <div className="max-w-6xl mx-auto px-5 py-8 grid grid-cols-2 md:grid-cols-4 gap-6 text-center">
-          {([[QrCode, n.length ? `${n.length}` : '—', 'תחומי מקצוע ברשת'], [ShieldCheck, '100%', 'מצטרפים באישור בית העסק'], [CreditCard, '0 ₪', 'עד שבית העסק מאשר'], [IdCard, 'QR + כרטיס', 'וואטסאפ או כרטיס דיגיטלי']] as [LucideIcon, string, string][]).map(([I, v, l], i) => (
+          {([[QrCode, n.length ? `${n.length}` : '—', 'תחומי מקצוע ברשת'], [ShieldCheck, 'אישור', 'של בית העסק לכל מצטרף'], [CreditCard, '0 ₪', 'עד שבית העסק מאשר'], [IdCard, 'QR + כרטיס', 'כרטיס דיגיטלי במסלול פלוס']] as [LucideIcon, string, string][]).map(([I, v, l], i) => (
             <Reveal key={l} delay={i * 70}><I className="size-5 mx-auto text-brand-600" aria-hidden="true" /><div className="text-[22px] font-semibold tracking-tight text-ink-900 mt-2 num">{v}</div><div className="text-[13px] text-ink-500 mt-0.5">{l}</div></Reveal>
           ))}
         </div>
@@ -212,7 +212,7 @@ export function Home() {
       {/* Benefits */}
       <section id="benefits" className="bg-white border-y border-paper-200 scroll-mt-16">
         <div className="max-w-6xl mx-auto px-5 py-20 sm:py-28">
-          <SectionHead eyebrow="יתרונות" title="כולם מרוויחים מהמלצה טובה" text="בעלי המקצוע, בתי העסק המארחים והלקוחות – כל צד מקבל בדיוק את מה שהוא צריך." />
+          <SectionHead eyebrow="יתרונות" title="מה כל צד מקבל" text="בעלי המקצוע, בתי העסק המארחים והלקוחות בשכונה." />
           <div className="grid md:grid-cols-3 gap-5 mt-14">
             {AUDIENCES.map(([I, t, sub, pts], i) => (
               <Reveal key={t} delay={i * 110} className="rounded-3xl border border-paper-200 bg-paper-50 p-7 hover:border-brand-200 hover:bg-white transition-colors duration-300">
@@ -227,7 +227,7 @@ export function Home() {
             <div className="absolute -top-24 -start-24 size-72 rounded-full bg-brand-600/40 blur-3xl" aria-hidden="true" />
             <div className="relative flex gap-4 items-start">
               <span className="size-11 rounded-xl bg-white/10 grid place-items-center shrink-0"><TrendingUp className="size-5 text-brand-200" aria-hidden="true" /></span>
-              <div><h3 className="font-semibold text-[19px]">נתונים אמיתיים, לא הערכות</h3><p className="text-white/65 mt-1.5 leading-7 text-[15px] max-w-xl">כל סריקה, כניסה לכרטיס ופנייה נמדדות ומוצגות באזור האישי – כדי שתדעו בדיוק מה ההמלצה מביאה לכם.</p></div>
+              <div><h3 className="font-semibold text-[19px]">נתוני פעילות שקופים</h3><p className="text-white/65 mt-1.5 leading-7 text-[15px] max-w-xl">סריקות, כניסות לכרטיס ולחיצות על כפתורי הקשר נספרות ומוצגות באזור האישי. הן מראות פעילות, לא עסקאות שנסגרו.</p></div>
             </div>
             <PrimaryCta className="relative">התחילו עכשיו</PrimaryCta>
           </Reveal>
@@ -261,7 +261,7 @@ export function Home() {
         <Reveal className="relative overflow-hidden rounded-[32px] bg-[radial-gradient(120%_120%_at_100%_0%,#6a5df0_0%,#3a2fa4_40%,#172039_100%)] text-white px-6 py-14 sm:px-14 sm:py-16 text-center">
           <div className="absolute inset-0 opacity-[.12] [background-image:radial-gradient(rgb(255_255_255)_1px,transparent_1px)] [background-size:18px_18px]" aria-hidden="true" />
           <h2 className="relative text-[30px] sm:text-[42px] font-semibold tracking-[-0.03em] leading-tight">הצטרפו לרשת ההמלצות של השכונה</h2>
-          <p className="relative text-white/70 mt-4 text-[16.5px] max-w-xl mx-auto leading-8">ההרשמה לוקחת כמה דקות. תשלום רק אחרי שבית העסק המארח מאשר.</p>
+          <p className="relative text-white/70 mt-4 text-[16.5px] max-w-xl mx-auto leading-8">ההרשמה נעשית אונליין מהנייד. תשלום רק אחרי שבית העסק המארח מאשר.</p>
           <div className="relative flex flex-wrap gap-3 justify-center mt-8">
             <Link to="/register" className="press group inline-flex items-center gap-2 h-12 px-6 rounded-xl bg-white text-ink-900 font-medium hover:bg-brand-50 shadow-lift">להצטרפות<ArrowLeft className="size-4 transition-transform group-hover:-translate-x-0.5" aria-hidden="true" /></Link>
             <Link to="/login" className="press inline-flex items-center h-12 px-6 rounded-xl bg-white/10 ring-1 ring-white/25 text-white hover:bg-white/15">כניסה לאזור האישי</Link>
