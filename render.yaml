@@ -1,5 +1,6 @@
 # Optional free staging on Render (launched by the client from their own Render account – nothing is deployed for you).
-# Web service: Render "free" instance, Docker image from this repo, auto-deploys every push to main.
+# Web service: Render "free" instance, Docker image from this repo, auto-deploys every push to the branch you pick when
+# creating the Blueprint (claude/tech-redesign until the merge to main is approved; main afterwards).
 # Database: NOT a Render free Postgres (those are deleted after 30 days). Use a free Neon project and paste its
 # connection string into DATABASE_URL when Render asks. Full steps, limits and costs: docs/PREVIEW.md.
 services:
@@ -7,13 +8,12 @@ services:
     name: trust-match-staging
     runtime: docker
     plan: free
-    branch: main
     autoDeploy: true
     healthCheckPath: /healthz
     envVars:
       - key: DATABASE_URL          # Neon connection string (postgresql://…?sslmode=require)
         sync: false
-      - key: DEMO_PASSWORD         # password gate for the whole site (any user name). Required for a shared URL.
+      - key: DEMO_PASSWORD         # password gate for the whole site (any user name), at least 12 characters. The service refuses to start without it.
         sync: false
       - key: SESSION_SECRET
         generateValue: true

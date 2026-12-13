@@ -222,4 +222,27 @@ describe('optional staging password gate (DEMO_PASSWORD)', () => {
       (config as { demoPassword: string }).demoPassword = prev;
     }
   });
+
+  it('locks out repeated wrong passwords per address, marks pages noindex, and keeps /healthz open', async () => {
+    const prev = config.demoPassword;
+    const prevMax = config.gateMaxFailures;
+    (config as { demoPassword: string }).demoPassword = 'staging-pass';
+    (config as { gateMaxFailures: number }).gateMaxFailures = 3;
+    try {
+      const a = createApp();
+      const ok = await request(a).get('/api/auth/me').auth('x', 'staging-pass');
+      expect(ok.status).not.toBe(401);
+      expect(ok.headers['x-robots-tag']).toMatch(/noindex/);
+      // A request without credentials is the browser's first try: it does not count as a wrong password.
+      for (let i = 0; i < 5; i++) expect((await request(a).get('/')).status).toBe(401);
+      for (let i = 0; i < 3; i++) expect((await request(a).get('/').auth('x', `wrong-${i}`)).status).toBe(401);
+      const locked = await request(a).get('/').auth('x', 'staging-pass');
+      expect(locked.status).toBe(429);
+      expect(Number(locked.headers['retry-after'])).toBeGreaterThan(0);
+      expect((await request(a).get('/healthz')).status).toBe(200);
+    } finally {
+      (config as { demoPassword: string }).demoPassword = prev;
+      (config as { gateMaxFailures: number }).gateMaxFailures = prevMax;
+    }
+  });
 });

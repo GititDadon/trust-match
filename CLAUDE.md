@@ -32,4 +32,4 @@ bash scripts/preview-update.sh   # עדכון ה-Preview מ-GitHub בלי למח
 ```
 
 ## מבנה
-ראו `docs/ARCHITECTURE.md`. עיצוב: `DESIGN_SYSTEM.md` (טוקנים, רכיבים, גרפים, תבניות כרטיס). שינוי סכמה: `pnpm exec prisma migrate dev --name <name>` ב-`apps/api`.
+ראו `docs/ARCHITECTURE.md`. Codespaces: מכולה אחת (`.devcontainer/Dockerfile`, Node 22 + PostgreSQL 16, בלי Compose), נבדקת ב-`.github/workflows/devcontainer.yml`. עיצוב: `DESIGN_SYSTEM.md` (טוקנים, רכיבים, גרפים, תבניות כרטיס). שינוי סכמה: `pnpm exec prisma migrate dev --name <name>` ב-`apps/api`.

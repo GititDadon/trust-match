@@ -1,16 +1,20 @@
 {
+  // Trust Match preview in GitHub Codespaces: one container (Node 22 + pnpm + PostgreSQL 16), no Docker Compose.
+  // Create → everything installs, the demo data loads and the app opens on port 4000 by itself. No terminal needed.
   "name": "Trust Match – Preview (Sandbox)",
-  "dockerComposeFile": "docker-compose.yml",
-  "service": "app",
+  "build": { "dockerfile": "Dockerfile", "context": "." },
   "workspaceFolder": "/workspaces/trust-match",
-  "shutdownAction": "stopCompose",
+  "remoteUser": "vscode",
   "hostRequirements": { "cpus": 2, "memory": "4gb" },
-  "postCreateCommand": "bash scripts/preview-setup.sh",
-  "postStartCommand": "bash scripts/preview-start.sh",
+  // The editor opens only after setup has finished, so the browser is never sent to a port that is not up yet.
+  "waitFor": "postCreateCommand",
+  "postCreateCommand": "trustmatch-db-start && bash scripts/preview-setup.sh",
+  "postStartCommand": "trustmatch-db-start && bash scripts/preview-start.sh",
   "forwardPorts": [4000],
   "portsAttributes": {
     "4000": { "label": "Trust Match", "onAutoForward": "openBrowser" }
   },
+  "otherPortsAttributes": { "onAutoForward": "silent" },
   "customizations": {
     "vscode": { "extensions": ["Prisma.prisma", "bradlc.vscode-tailwindcss"] },
     "codespaces": { "openFiles": ["docs/PREVIEW.md"] }

@@ -15,6 +15,24 @@ LOG=/tmp/trustmatch.log
 PIDFILE=/tmp/trustmatch-supervisor.pid
 say() { printf '%s\n' "$*"; }
 
+# 0. In Codespaces, bring the checkout up to date with its branch on GitHub (a codespace never pulls by itself, so an
+#    old codespace would otherwise keep showing the commit it was created from). Only a fast-forward of a clean
+#    checkout: local changes are never touched, and anything else is just reported.
+if [ -n "${CODESPACES:-}" ] && [ "${PREVIEW_AUTO_UPDATE:-1}" = 1 ] && git rev-parse --abbrev-ref '@{u}' >/dev/null 2>&1; then
+  if [ -z "$(git status --porcelain --untracked-files=no)" ]; then
+    BEFORE=$(git rev-parse HEAD)
+    if git fetch --quiet 2>/dev/null && git merge --ff-only --quiet '@{u}' 2>/dev/null; then
+      say "• code: $(git rev-parse --abbrev-ref HEAD) @ $(git rev-parse --short HEAD)"
+      # This script may itself have changed: run the updated copy from the top.
+      [ "$(git rev-parse HEAD)" != "$BEFORE" ] && PREVIEW_AUTO_UPDATE=0 exec bash "$0" "$@"
+    else
+      say "• could not fast-forward to the latest commit; showing $(git rev-parse --short HEAD)"
+    fi
+  else
+    say "• local changes present: not updating the code (showing $(git rev-parse --short HEAD))"
+  fi
+fi
+
 # 1. one-time setup if anything essential is missing
 if [ ! -d node_modules ] || [ ! -f apps/api/.env ]; then
   say "• first run: installing and configuring (one time)…"

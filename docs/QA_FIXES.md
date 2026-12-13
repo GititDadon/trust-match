@@ -20,11 +20,23 @@
 
 ---
 
-## 01 · Codespaces עלה במצב שחזור (Recovery 1302)
-- **אבחון (בלי הנחת סיבה):** בדקתי את `devcontainer.json` ואת `.devcontainer/docker-compose.yml`, את התצורה הממוזגת שה-CLI של devcontainers מייצר, ואת `preview-setup/start`. בסביבה נקייה ומבודדת (devcontainers CLI 0.92, Docker 29, Compose v5) הקונטיינר `app` נוצר בהצלחה; עצירה והפעלה, וגם שינוי בקובץ ה-Compose, שמרו על אותו קונטיינר. **לא שוחזר** "The expected container does not exist".
-- **מה לא ניתן היה לבדוק כאן:** יומן היצירה (`creation.log`) של ה-Codespace הקיים, ובנייה מחדש שלו (אסורה בלי אישור נפרד). השערות שנותרו פתוחות ודורשות את היומן: תמונת הבסיס `javascript-node:1-22-bookworm` היא תג נע; מצב Docker של ה-Codespace אחרי עצירה ארוכה; שינוי תצורה בין עצירה להפעלה.
-- **מה כן תוקן:** `preview-update.sh` מעדכן את הענף שנמצא ב-checkout (ולא `main` כברירת מחדל) ומסרב לעדכן ענף אחר; `preview-start.sh` עוצר רק את קבוצת התהליכים שהוא עצמו הפעיל ומסרב לפורט שתפוס ע"י שרת אחר.
-- **צעד הבא שדורש אותך:** לפתוח Codespace **חדש** מהקישור בענף (לא לבנות מחדש את הקיים), ואם יחזור Recovery – לשלוח את `creation.log` (Codespaces → View creation log).
+## 01 · Codespaces עלה במצב שחזור (Recovery 1302) – עודכן 13.12.2026
+- **מה ראתה בעלת המוצר (Codespace `ubiquitous-xylophone-…`):** Alpine Linux בלי node, npm, psql, apt-get ו-Docker, פורט 4000 סגור, Prisma P1001, ו-checkout על `94034ec`.
+- **שורש:**
+  1. **מכולת שחזור.** התצורה הקודמת הייתה Docker Compose עם שתי מכולות (`app` על `javascript-node:1-22-bookworm` ו-`db` על `postgres:16`). ביומן שבדוח הביקורת: יציאה 1 וקוד 1302, כלומר מכולת `app` הצפויה לא נמצאה. כשבניית מכולת הפיתוח נכשלת, GitHub פותח מכולת חירום מינימלית (Alpine) במקום הסביבה שהוגדרה. לכן אין בה Node, PostgreSQL או Docker, ושום התקנה ידנית לא תחבר אותה למסד: שירות `db` פשוט לא קיים שם.
+  2. **Commit ישן.** `94034ec` הוא ה-Commit שבו נוסף קישור ה-Codespaces. Codespace לא מושך קוד לבד ונשאר על ה-Commit שממנו נוצר. הקישור הכיל `?quickstart=1`, שמציע לחזור ל-Codespace קיים לפני יצירת חדש, ולכן נפתח שוב אותו Codespace שבור.
+  - מה לא ניתן היה לראות מכאן: `creation.log` של ה-Codespace עצמו. ל-API של Codespaces אין לי גישה מהסביבה הזו (HTTP 403), ולכן הסיבה המדויקת לכך שמכולת `app` לא נוצרה ב-GitHub לא הוכחה. התיקון מוריד את כל השכבה הזו במקום לנחש איזה חלק בה נכשל.
+- **תיקון קבוע:**
+  - `.devcontainer/Dockerfile`: מכולה **אחת** – Ubuntu 24.04, ‏Node 22 (מהתמונה הרשמית), pnpm דרך corepack, ‏PostgreSQL 16 מהמאגר של Ubuntu. בלי Compose ובלי מכולה שנייה.
+  - `.devcontainer/db-start.sh`: מפעיל את PostgreSQL ויוצר את המשתמש והמסדים אם חסרים, בלי למחוק דבר. המסד ב-`/workspaces/.trustmatch-pgdata`, שנשמר גם ב-Rebuild.
+  - `devcontainer.json`: ‏`waitFor: postCreateCommand` (העורך נפתח רק כשהכול מוכן), פורט 4000 נפתח בדפדפן לבד.
+  - `preview-setup.sh`: בלי שאלות אינטראקטיביות, נכשל בבירור אם אין מסד, ונתוני דמו רק למסד ריק.
+  - `preview-start.sh`: ב-Codespaces מעדכן את הקוד לגרסה האחרונה של הענף בכל הפעלה (קדימה בלבד, רק בלי שינויים מקומיים), ומריץ את עצמו מחדש אחרי עדכון.
+  - קישור חדש בלי `quickstart` ב-`docs/PREVIEW.md` וב-`README.md`, והסבר על Codespace ישן.
+  - `.github/workflows/devcontainer.yml`: בונה את אותה מכולה ב-GitHub Actions עם ה-CLI הרשמי, ובודק מסד, נתוני דמו, פורט 4000, טעינה בדפדפן, ועצירה והפעלה עם שמירת נתונים.
+- **שני באגים שהבדיקה תפסה לפני שהגיעו ל-Codespaces:** ‏`sudo -u postgres` דורש סיסמה למשתמש `vscode` (מותר לו sudo רק כ-root), ובדיקת `PG_VERSION` מבחוץ לא רואה תיקייה פרטית של postgres ולכן ניסתה ליצור מסד מחדש בכל הפעלה (initdb סירב, לא נמחק דבר). שניהם תוקנו.
+- **אימות:** ראו `docs/qa-evidence/01-codespaces.txt`.
+- **ה-Codespace הקיים:** לא נמחק ולא נבנה מחדש. כדי לראות את התיקון יש ליצור Codespace חדש מהקישור.
 
 ## 02 · כרטיס קיים "נעלם" מהגלריה
 - **שורש:** הגלריה ביקשה `pageSize=500` (התקרה של השרת) וסיננה, חיפשה, ספרה וקיבצה בדפדפן. מעל 500 כרטיסים, כרטיס ישן יותר לא נטען ולכן לא נמצא; גם הספירות והתחומים חושבו רק על 500. בנוסף מפתח המטמון של הגלריה היה שונה מזה של הרשימה, ולכן עריכה לא רעננה אותה.

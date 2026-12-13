@@ -57,6 +57,7 @@ export const config = {
   // Requests per minute per signed-in session on the authenticated APIs (admin, portal, host, installer).
   // Optional password gate for a shared staging/preview URL (HTTP Basic, any user name). Empty = no gate.
   demoPassword: process.env.DEMO_PASSWORD ?? '',
+  gateMaxFailures: Number(process.env.GATE_MAX_FAILURES ?? 20),
   apiRateLimit: Number(process.env.API_RATE_LIMIT ?? 600),
   runJobs: (process.env.RUN_JOBS ?? 'true') === 'true',
   cookieSecure: (process.env.COOKIE_SECURE ?? (isProd ? 'true' : 'false')) === 'true',

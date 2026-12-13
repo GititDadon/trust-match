@@ -7,7 +7,7 @@
 הספקים החיצוניים (סליקה, מסמכים, WhatsApp, AI) פועלים במצב **Sandbox** עד שתתקבל החלטה עסקית – ראו `docs/OPEN_DECISIONS.md`.
 
 ## צפייה מהירה
-פתחו Codespace על הריפו (Code → Codespaces → Create) – הכול מותקן ועולה לבד. פרטים וחשבונות דמו: [`docs/PREVIEW.md`](docs/PREVIEW.md).
+[יצירת Codespace חדש על ענף הבדיקה](https://codespaces.new/GititDadon/trust-match/tree/claude/tech-redesign) – הכול מותקן ועולה לבד, בלי טרמינל. פרטים וחשבונות דמו: [`docs/PREVIEW.md`](docs/PREVIEW.md).
 
 ## תיעוד
 | מסמך | תוכן |

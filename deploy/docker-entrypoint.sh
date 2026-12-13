@@ -3,6 +3,10 @@
 # then run the server. Existing data is never reset or reseeded.
 set -euo pipefail
 : "${DATABASE_URL:?DATABASE_URL is required}"
+# A hosted staging (Render, or REQUIRE_DEMO_PASSWORD=true) never starts without the site password: fail closed.
+if [ -n "${RENDER:-}" ] || [ "${REQUIRE_DEMO_PASSWORD:-}" = true ]; then
+  DP="${DEMO_PASSWORD:-}"; [ "${#DP}" -ge 12 ] || { echo "DEMO_PASSWORD (at least 12 characters) is required for a hosted staging; not starting"; exit 1; }
+fi
 gen() { node -e "console.log(require('crypto').randomBytes(32).toString('base64'))"; }
 # Secrets: use the provided ones; otherwise create them once and keep them on the data volume.
 mkdir -p /data

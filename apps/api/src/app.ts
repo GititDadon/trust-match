@@ -70,11 +70,29 @@ export function createApp() {
   // Optional staging gate: the whole site (except the health check) asks for DEMO_PASSWORD. Not a user login.
   if (config.demoPassword) {
     const want = crypto.createHash('sha256').update(config.demoPassword).digest();
+    // Wrong passwords are limited per client address (GATE_MAX_FAILURES per 15 minutes), so the gate cannot be guessed.
+    const failures = new Map<string, { n: number; until: number }>();
+    const WINDOW = 15 * 60_000;
     app.use((req, res, next) => {
       if (req.path === '/healthz') return next();
+      res.setHeader('X-Robots-Tag', 'noindex, nofollow');
+      const key = req.ip ?? 'unknown';
+      const now = Date.now();
+      const f = failures.get(key);
+      if (f && f.until < now) failures.delete(key);
       const m = /^Basic (.+)$/.exec(req.headers.authorization ?? '');
       const pass = m ? Buffer.from(m[1]!, 'base64').toString('utf8').split(':').slice(1).join(':') : '';
+      if ((failures.get(key)?.n ?? 0) >= config.gateMaxFailures) {
+        res.setHeader('Retry-After', String(Math.ceil(((failures.get(key)?.until ?? now) - now) / 1000)));
+        return res.status(429).type('text').send('Trust Match staging – too many attempts, try again later');
+      }
       if (crypto.timingSafeEqual(crypto.createHash('sha256').update(pass).digest(), want)) return next();
+      if (m) {
+        const cur = failures.get(key) ?? { n: 0, until: now + WINDOW };
+        cur.n += 1;
+        failures.set(key, cur);
+        if (failures.size > 10_000) failures.clear(); // bounded memory under a flood of addresses
+      }
       res.setHeader('WWW-Authenticate', 'Basic realm="Trust Match staging", charset="UTF-8"');
       res.status(401).type('text').send('Trust Match staging – password required');
     });

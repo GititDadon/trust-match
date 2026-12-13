@@ -1,0 +1,36 @@
+# 01 – Codespaces devcontainer verification (13.12.2026)
+Tool: @devcontainers/cli 0.92.0 (the CLI Codespaces uses), Docker 29, fresh copy of the branch.
+Verify-only additions (not in the repo): sandbox proxy CA + https apt sources, host network for the proxy, workspace chowned to uid 1000.
+
+## up (fresh)
+[2026-12-13T12:10:50.126Z] @devcontainers/cli 0.92.0. Node.js v22.23.5. linux 6.18.44-fc-v1607 x64.
+[2026-12-13T12:10:53.637Z] • creating the local database cluster (one time)…
+[2026-12-13T12:10:54.670Z] ✓ PostgreSQL 16 running on localhost:5432 (data: /workspaces/.trustmatch-pgdata)
+[2026-12-13T12:10:57.302Z] ✓ created apps/api/.env with random secrets
+[2026-12-13T12:11:09.110Z] ✓ 2725 modules transformed.
+[2026-12-13T12:11:09.665Z] ✓ built in 4.84s
+[2026-12-13T12:11:14.860Z] ✓ reference data
+[2026-12-13T12:11:26.425Z] ✓ extended demo data: 3 hosts, 10 advertisers, billing history, payouts
+✓ demo data. Staff logins: admin|ops|installer|service|finance@demo.trustmatch.test / Demo-Preview-2026
+[2026-12-13T12:11:31.471Z] ✓ preview ready — run: bash scripts/preview-start.sh
+[2026-12-13T12:11:31.760Z] ✓ PostgreSQL 16 running on localhost:5432 (data: /workspaces/.trustmatch-pgdata)
+[2026-12-13T12:11:35.852Z] ✓ Trust Match preview: http://localhost:4000  (log: /tmp/trustmatch.log, auto-restart on crash)
+{"outcome":"success","containerId":"d67c3971ec376511e2dfbcab3a546a2e0c66534567e70df634d064cd806ad0b7","remoteUser":"vscode","remoteWorkspaceFolder":"/workspaces/trust-match","ociAuthDiagnostics":{"aut
+
+## after docker stop + up
+[2026-12-13T12:12:11.904Z] ✓ PostgreSQL 16 running on localhost:5432 (data: /workspaces/.trustmatch-pgdata)
+[2026-12-13T12:12:16.137Z] ✓ Trust Match preview: http://localhost:4000  (log: /tmp/trustmatch.log, auto-restart on crash)
+{"outcome":"success","containerId":"d67c3971ec376511e2dfbcab3a546a2e0c66534567e70df634d064cd806ad0b7","remoteUser":"vscode","remoteWorkspaceFolder":"/workspaces/trust-match","ociAuthDiagnostics":{"aut
+users before=26 after=26; /healthz 200
+
+## in-container checks
+node v22.24.0 · PostgreSQL 16.16 · pg_isready: accepting connections · users=26 · tables=60 · cards=9
+LISTEN 127.0.0.1:5432 (Postgres private) · LISTEN 0.0.0.0:4000 (app)
+
+## browser (Playwright Chromium)
+/ → title 'Trust Match · רשת ההמלצות של העסקים השכונתיים', content rendered, 0 page errors
+/staff → admin login + demo 2FA → /admin dashboard with demo data (01-codespace-admin.png)
+
+## auto-update in Codespaces (CODESPACES=true, branch behind upstream by 1)
+before=997592b [behind 1] → '• code: master @ 666430e' → server up, / 200
+with local changes: '• local changes present: not updating the code'

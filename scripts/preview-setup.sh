@@ -4,7 +4,8 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
-corepack enable >/dev/null 2>&1 || npm i -g pnpm@10
+export CI=true COREPACK_ENABLE_DOWNLOAD_PROMPT=0   # never wait for an answer: Codespaces setup runs without a terminal
+command -v pnpm >/dev/null || corepack enable >/dev/null 2>&1 || sudo corepack enable >/dev/null 2>&1 || npm i -g pnpm@10
 pnpm install --frozen-lockfile
 
 ENV_FILE=apps/api/.env
@@ -27,9 +28,10 @@ ENV
   echo "✓ created $ENV_FILE with random secrets"
 fi
 
-# wait for Postgres
+# wait for Postgres (fails loudly instead of continuing without a database)
 for i in $(seq 1 30); do
   node -e "require('net').connect(5432, process.env.PGHOST || (process.env.DATABASE_URL||'').match(/@([^:/]+)/)?.[1] || 'localhost').on('connect',()=>process.exit(0)).on('error',()=>process.exit(1))" && break
+  [ "$i" = 30 ] && { echo "✘ PostgreSQL is not reachable on port 5432"; exit 1; }
   sleep 2
 done
 
@@ -37,5 +39,7 @@ pnpm --filter web build
 cd apps/api
 pnpm exec prisma generate
 pnpm exec prisma migrate deploy
-SEED_DEMO=true pnpm exec tsx prisma/seed.ts
+# Demo data only into an empty database: running setup again never adds to or changes existing data.
+USERS=$(node -e "const {PrismaClient}=require('@prisma/client');const p=new PrismaClient();p.user.count().then(n=>{console.log(n);return p.\$disconnect()})")
+if [ "$USERS" = "0" ]; then SEED_DEMO=true pnpm exec tsx prisma/seed.ts; else echo "• database already has data ($USERS users): demo data not reloaded"; fi
 echo "✓ preview ready — run: bash scripts/preview-start.sh"
