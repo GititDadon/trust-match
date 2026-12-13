@@ -55,7 +55,7 @@ export async function chargePayment(paymentId: string, opts: { token?: string } 
   if (r.status === 'UNAVAILABLE') {
     // provider down: postpone without counting an attempt (spec p.60)
     await prisma.paymentAttempt.create({ data: { paymentId: p.id, result: 'PROVIDER_UNAVAILABLE', counted: false, error: r.reason } });
-    return prisma.payment.update({ where: { id: p.id }, data: { status: p.status === 'PENDING' || p.status === 'PROCESSING' ? 'PENDING' : p.status, nextRetryAt: new Date(Date.now() + 30 * 60_000) } });
+    return prisma.payment.update({ where: { id: p.id }, data: { status: p.status === 'PENDING' ? 'PENDING' : p.status, nextRetryAt: new Date(Date.now() + 30 * 60_000) } });
   }
   if (r.status === 'TIMEOUT') {
     await prisma.paymentAttempt.create({ data: { paymentId: p.id, result: 'TIMEOUT', counted: false } });
