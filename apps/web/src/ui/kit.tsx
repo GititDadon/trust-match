@@ -49,7 +49,7 @@ export function Section({ title, actions, children, className, subtitle }: { tit
   return (
     <Card className={className}>
       <div className="flex items-start justify-between gap-3 mb-4">
-        <div><h3 className="font-semibold text-[15px] text-ink-800 tracking-tight">{title}</h3>{subtitle && <p className="text-[13px] text-ink-400 mt-0.5">{subtitle}</p>}</div>
+        <div><h3 className="font-semibold text-[16px] text-ink-900 tracking-[-0.01em]">{title}</h3>{subtitle && <p className="text-[13.5px] text-ink-500 mt-1 leading-5">{subtitle}</p>}</div>
         {actions && <div className="flex gap-2 flex-wrap">{actions}</div>}
       </div>
       {children}
@@ -87,7 +87,7 @@ export function Field({ label, hint, error, children, required, className }: { l
     <label className={cx('block', className)}>
       {label && <span className="block text-[13px] font-medium text-ink-700 mb-1.5">{label}{required && <span className="text-red-500 ms-0.5">*</span>}</span>}
       {children}
-      {error ? <span className="block text-sm text-red-600 mt-1">{error}</span> : hint ? <span className="block text-xs text-ink-400 mt-1">{hint}</span> : null}
+      {error ? <span className="block text-sm text-red-600 mt-1">{error}</span> : hint ? <span className="block text-[12.5px] text-ink-500 mt-1">{hint}</span> : null}
     </label>
   );
 }
@@ -117,11 +117,11 @@ export function Stat({ label, value, sub, tone, icon, hint }: { label: string; v
     <Card pad={false} className="relative overflow-hidden h-full p-3.5 sm:p-5 transition-shadow hover:shadow-lift">
       {hint && <span className="sr-only">{hint}</span>}
       <div className="flex items-start justify-between">
-        <div className="text-[13px] sm:text-sm text-ink-500 leading-5">{label}</div>
+        <div className="text-[13px] sm:text-[14px] font-medium text-ink-600 leading-5">{label}</div>
         {icon && <div className="text-ink-400">{icon}</div>}
       </div>
-      <div className="mt-2 text-[24px] sm:text-[28px] leading-none font-semibold tracking-[-0.02em] num text-ink-900 text-right">{value}</div>
-      {sub && <div className={cx('mt-2 text-[12px]', tone === 'up' ? 'text-success-600' : tone === 'down' ? 'text-danger-600' : 'text-ink-400')}>{sub}</div>}
+      <div className="mt-2.5 text-[26px] sm:text-[30px] leading-none font-semibold tracking-[-0.02em] num text-ink-900 text-right">{value}</div>
+      {sub && <div className={cx('mt-2.5 text-[12.5px]', tone === 'up' ? 'text-success-600' : tone === 'down' ? 'text-danger-600' : 'text-ink-500')}>{sub}</div>}
     </Card>
   );
 }
@@ -368,7 +368,7 @@ export function Table<T extends { id?: string }>({ rows, cols, onRow, empty = '�
         <table className="w-full text-sm">
           {caption && <caption className="sr-only">{caption}</caption>}
           <thead className="sticky top-0 bg-paper-50/95 backdrop-blur z-[1]">
-            <tr className="text-ink-500 text-[12px] border-y border-paper-200">
+            <tr className="text-ink-500 text-[12.5px] border-y border-paper-200">
               {cols.map((c) => {
                 const dir = sort?.key === c.key ? sort.dir : null;
                 return (
@@ -455,7 +455,7 @@ export function Logo({ light, className }: { light?: boolean; className?: string
       <span className={cx('size-8 rounded-lg grid place-items-center shadow-[inset_0_1px_0_rgb(255_255_255/.15)]', light ? 'bg-white/10' : 'bg-gradient-to-br from-brand-500 to-brand-700')}>
         <svg viewBox="0 0 64 64" className="size-5" aria-hidden="true"><path d="M18 22h28M32 22v24" stroke="#fff" strokeWidth="7" strokeLinecap="round" /><circle cx="46" cy="44" r="5" fill="#b7f0e6" /></svg>
       </span>
-      <span className="ltr text-[16px] tracking-tight">Trust Match</span>
+      <span className="ltr text-[16px] tracking-tight whitespace-nowrap">Trust Match</span>
     </span>
   );
 }
@@ -465,8 +465,8 @@ export function PageHeader({ title, subtitle, actions, back }: { title: ReactNod
     <div className="flex flex-wrap items-end justify-between gap-3 mb-7">
       <div className="min-w-0">
         {back && <Link to={back} className="press inline-flex items-center gap-1 text-[13px] text-ink-400 hover:text-ink-800 mb-2"><span aria-hidden="true">→</span> חזרה</Link>}
-        <h1 className="text-[24px] sm:text-[28px] leading-tight font-semibold tracking-[-0.02em] text-ink-900">{title}</h1>
-        {subtitle && <p className="text-ink-400 mt-1.5 text-[14px]">{subtitle}</p>}
+        <h1 className="text-[26px] sm:text-[32px] leading-[1.15] font-semibold tracking-[-0.025em] text-ink-900">{title}</h1>
+        {subtitle && <p className="text-ink-500 mt-2 text-[15px] leading-6 max-w-2xl">{subtitle}</p>}
       </div>
       {actions && <div className="flex gap-2 flex-wrap">{actions}</div>}
     </div>
@@ -545,7 +545,7 @@ export function OtpInput({ value, onChange, length = 6, autoFocus, onComplete }:
           }}
           onPaste={(e) => { e.preventDefault(); setAt(0, e.clipboardData.getData('text')); }}
           onFocus={(e) => e.target.select()}
-          className="num w-11 h-13 sm:w-12 sm:h-14 text-center text-xl font-semibold rounded-lg border border-paper-300 bg-white focus:border-brand-600 focus:ring-4 focus:ring-brand-600/15 outline-none transition"
+          className={cx('num w-11 h-14 sm:w-[52px] sm:h-16 text-center text-[22px] font-semibold rounded-xl border bg-white focus:border-brand-600 focus:ring-4 focus:ring-brand-600/15 focus:-translate-y-0.5 outline-none transition duration-200 shadow-[0_1px_2px_rgb(23_32_57/.05)]', value[i] ? 'border-brand-300 text-ink-900 bg-[#fbfaff]' : 'border-paper-200')}
         />
       ))}
     </div>

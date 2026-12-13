@@ -10,6 +10,7 @@ import { Button, Card, Checkbox, ErrorBox, Field, IconSvg, Input, Loading, Logo,
 import { CropModal, type Crop } from '../../ui/Cropper';
 import { CardLinkPanel, CardSuccess } from '../../ui/CardShare';
 import { CardPreview, PlaqueBoard, TEMPLATES, TemplateThumb, type CardData, type CardTemplate } from '../../ui/brand';
+import { ArrowLeft, Check, CloudCheck, HeartHandshake, Hourglass, Plus, Search, Sparkles } from 'lucide-react';
 
 type Screen = 'landing' | 'category' | 'other' | 'details' | 'verify' | 'plan' | 'mockup' | 'questionnaire' | 'image' | 'card' | 'cardDone' | 'summary';
 interface Draft {
@@ -104,12 +105,13 @@ function Progress({ step, screen, plus }: { step: [number, number]; screen?: str
     <div className="max-w-xl lg:max-w-none mx-auto px-5 pb-3 lg:hidden">
       <div className="flex items-center justify-between text-[12px] text-ink-500 mb-2">
         <span className="num">שלב {step[0]} מתוך {step[1]}</span>
+        <span className="inline-flex items-center gap-1 text-success-700"><CloudCheck className="size-3.5" aria-hidden="true" />ההתקדמות נשמרת</span>
       </div>
       <ol className="grid gap-1.5" style={{ gridTemplateColumns: `repeat(${stages.length}, minmax(0,1fr))` }} aria-label="התקדמות ההרשמה">
         {stages.map((st, i) => (
           <li key={st} aria-current={i === at ? 'step' : undefined}>
-            <div className="h-1 rounded-full bg-ink-100 overflow-hidden"><div className="h-full bg-ink-800 rounded-full transition-all duration-500" style={{ width: i < at ? '100%' : i === at ? '50%' : '0%' }} /></div>
-            <div className={cx('text-[11px] mt-1.5', i <= at ? 'text-ink-800 font-medium' : 'text-ink-400')}>{i < at && <span aria-hidden="true">✓ </span>}{st}</div>
+            <div className="h-1.5 rounded-full bg-ink-100 overflow-hidden"><div className="h-full rounded-full bg-gradient-to-l from-brand-500 to-brand-700 transition-[width] duration-700 ease-[var(--ease-out)]" style={{ width: i < at ? '100%' : i === at ? `${Math.max(12, Math.round(((step[0] - 1) / Math.max(1, step[1] - 1)) * 100))}%` : '0%' }} /></div>
+            <div className={cx('text-[11.5px] mt-1.5 transition-colors', i < at ? 'text-brand-700 font-medium' : i === at ? 'text-ink-900 font-semibold' : 'text-ink-400')}>{i < at && <span aria-hidden="true">✓ </span>}{st}</div>
           </li>
         ))}
       </ol>
@@ -121,13 +123,14 @@ function Journey({ step, screen, plus, host }: { step: [number, number]; screen?
   const { stages, at } = stageInfo(screen, plus);
   return (
     <aside className="hidden lg:block sticky top-24 self-start">
-      <div className="rounded-xl bg-white border border-paper-200 shadow-card p-6">
-        <div className="text-[12px] text-ink-400 num">שלב {step[0]} מתוך {step[1]}</div>
+      <div className="rounded-2xl bg-white border border-paper-200 shadow-card p-6">
+        <div className="flex items-center justify-between text-[12.5px] text-ink-500"><span className="num">שלב {step[0]} מתוך {step[1]}</span><span className="num font-semibold text-brand-700">{Math.round(((step[0] - 1) / Math.max(1, step[1] - 1)) * 100)}%</span></div>
+        <div className="mt-2 h-1.5 rounded-full bg-ink-100 overflow-hidden"><div className="h-full rounded-full bg-gradient-to-l from-brand-500 to-brand-700 transition-[width] duration-700 ease-[var(--ease-out)]" style={{ width: `${Math.max(4, Math.round(((step[0] - 1) / Math.max(1, step[1] - 1)) * 100))}%` }} /></div>
         <ol className="mt-4 grid gap-0" aria-label="התקדמות ההרשמה">
           {stages.map((st, i) => (
             <li key={st} aria-current={i === at ? 'step' : undefined} className="relative flex items-center gap-3 pb-5 last:pb-0">
-              {i < stages.length - 1 && <span aria-hidden="true" className={cx('absolute start-[11px] top-6 bottom-0 w-px', i < at ? 'bg-ink-800' : 'bg-paper-300')} />}
-              <span aria-hidden="true" className={cx('relative size-6 rounded-full grid place-items-center text-[11px] font-semibold transition-colors', i < at ? 'bg-ink-800 text-white' : i === at ? 'bg-white text-ink-900 ring-2 ring-ink-800' : 'bg-paper-100 text-ink-400 ring-1 ring-paper-300')}>{i < at ? '✓' : i + 1}</span>
+              {i < stages.length - 1 && <span aria-hidden="true" className={cx('absolute start-[11px] top-6 bottom-0 w-px', i < at ? 'bg-brand-600' : 'bg-paper-300')} />}
+              <span aria-hidden="true" className={cx('relative size-6 rounded-full grid place-items-center text-[11px] font-semibold transition-colors', i < at ? 'bg-brand-600 text-white' : i === at ? 'bg-white text-brand-700 ring-2 ring-brand-600 ring-pulse' : 'bg-paper-100 text-ink-400 ring-1 ring-paper-300')}>{i < at ? '✓' : i + 1}</span>
               <span className={cx('text-[14px]', i === at ? 'text-ink-900 font-semibold' : i < at ? 'text-ink-700' : 'text-ink-400')}>{st}</span>
             </li>
           ))}
@@ -146,7 +149,7 @@ function Journey({ step, screen, plus, host }: { step: [number, number]; screen?
 function Shell({ children, host, step, screen, plus }: { children: ReactNode; host?: string | null; step?: [number, number]; screen?: string; plus?: boolean }) {
   const sandbox = useIsSandbox();
   return (
-    <div className="min-h-dvh bg-paper-100">
+    <div className="min-h-dvh bg-paper-100 overflow-x-clip">
       {sandbox && <SandboxRibbon />}
       <header className="sticky top-0 z-30 bg-paper-100/85 backdrop-blur-md border-b border-paper-200">
         <div className="max-w-5xl mx-auto px-5 h-14 sm:h-16 flex items-center justify-between">
@@ -156,7 +159,7 @@ function Shell({ children, host, step, screen, plus }: { children: ReactNode; ho
         {step && <Progress step={step} screen={screen} plus={plus} />}
       </header>
       <div className={cx('mx-auto px-5', step ? 'max-w-5xl lg:grid lg:grid-cols-[minmax(0,1fr)_280px] lg:gap-14' : 'max-w-xl')}>
-        <main className="max-w-xl w-full py-7 sm:py-12 rise" key={step?.[0]}>{children}</main>
+        <main className="max-w-xl w-full py-7 sm:py-12 step-in" key={screen ?? step?.[0]}>{children}</main>
         {step && <div className="py-12"><Journey step={step} screen={screen} plus={plus} host={host} /></div>}
       </div>
     </div>
@@ -180,14 +183,14 @@ function Landing({ d, next }: P) {
   const cat = useQuery({ queryKey: ['catalog'], queryFn: () => api.get<{ id: string; name: string; icon: string }[]>('/api/register/catalog'), staleTime: 300_000 });
   return (
     <div>
-      <div className="rounded-3xl bg-ink-800 text-white p-6 sm:p-8 relative overflow-hidden">
-        <div className="absolute -left-16 -top-16 size-56 rounded-full bg-brand-500/20 blur-2xl" />
-        <div className="text-brand-300 text-sm font-medium mb-2">רשת ההמלצות של העסקים השכונתיים</div>
-        <h1 className="text-[28px] leading-tight font-semibold">{d.host ? <>להיות בעל המקצוע המומלץ של <span className="text-brand-300">{d.host.name}</span></> : 'להיות בעל המקצוע המומלץ בשכונה'}</h1>
-        <p className="text-white/75 mt-3 leading-7">גלופה ממותגת עם קוד QR מוצבת בבית העסק. לקוחות סורקים ומגיעים ישירות אליך, לוואטסאפ או לכרטיס ביקור דיגיטלי.</p>
-        <div className="flex flex-wrap gap-2 mt-5 text-sm">
+      <div className="rounded-[28px] text-white p-6 sm:p-8 relative overflow-hidden bg-[radial-gradient(120%_120%_at_100%_0%,#6a5df0_0%,#3a2fa4_45%,#172039_100%)] shadow-[0_30px_60px_-30px_rgb(87_73_231/.7)]">
+        <div className="absolute inset-0 grid-bg opacity-[.15]" aria-hidden="true" />
+        <div className="relative text-brand-200 text-sm font-medium mb-2">רשת ההמלצות של העסקים השכונתיים</div>
+        <h1 className="relative text-[28px] sm:text-[32px] leading-tight font-semibold tracking-[-0.02em]">{d.host ? <>להיות בעל המקצוע המומלץ של <span className="text-brand-200">{d.host.name}</span></> : 'להיות בעל המקצוע המומלץ בשכונה'}</h1>
+        <p className="relative text-white/80 mt-3 leading-7">גלופה ממותגת עם קוד QR מוצבת בבית העסק. לקוחות סורקים ומגיעים ישירות אליך, לוואטסאפ או לכרטיס ביקור דיגיטלי.</p>
+        <div className="relative flex flex-wrap gap-2 mt-5 text-sm">
           {d.plans.length > 0 && <span className="rounded-full bg-white/10 ring-1 ring-white/15 px-3 py-1">החל מ-<span className="num">{ils(Math.min(...d.plans.map((p) => p.monthlyPrice)))}</span> לחודש</span>}
-          <span className="rounded-full bg-white/10 ring-1 ring-white/15 px-3 py-1">ההרשמה אורכת כ-<span className="num">3</span> דקות</span>
+          <span className="rounded-full bg-white/10 ring-1 ring-white/15 px-3 py-1">ההתקדמות נשמרת אוטומטית</span>
           <span className="rounded-full bg-white/10 ring-1 ring-white/15 px-3 py-1">ללא התחייבות עד אישור המארח</span>
         </div>
       </div>
@@ -197,7 +200,7 @@ function Landing({ d, next }: P) {
       </div>
       <div className="grid sm:grid-cols-3 gap-3 mt-6">
         {[['פניות מלקוחות שכבר סומכים', 'ההמלצה מגיעה מבית עסק שהלקוחות מכירים.'], ['בלי אפליקציה ובלי הרשמה', 'הלקוח סורק ומגיע אליך ישירות.'], ['נתונים באזור האישי', 'סריקות, כניסות ולחיצות בכל רגע.']].map(([t, x]) => (
-          <div key={t} className="rounded-2xl bg-white border border-paper-200 p-4"><div className="font-medium text-sm">{t}</div><div className="text-xs text-ink-500 mt-1 leading-5">{x}</div></div>
+          <div key={t} className="rounded-2xl bg-white border border-paper-200 p-4 lift"><div className="font-semibold text-[14px] text-ink-900">{t}</div><div className="text-[13px] text-ink-500 mt-1 leading-5">{x}</div></div>
         ))}
       </div>
       <h2 className="font-semibold mt-8">איך זה עובד</h2>
@@ -208,7 +211,7 @@ function Landing({ d, next }: P) {
           ['מתקינים ומתחילים', 'הגלופה מותקנת בסבב ההתקנות הקרוב. החיוב החודשי מתחיל רק אחרי ההתקנה.'],
         ].map(([t, s], i) => (
           <Card key={i} className="flex gap-4 items-start">
-            <div className="size-9 shrink-0 rounded-xl bg-brand-600/10 text-brand-700 grid place-items-center font-semibold num">{i + 1}</div>
+            <div className="size-9 shrink-0 rounded-xl bg-gradient-to-br from-brand-500 to-brand-700 text-white grid place-items-center font-semibold num shadow-glow">{i + 1}</div>
             <div><div className="font-medium">{t}</div><div className="text-sm text-ink-500 mt-0.5 leading-6">{s}</div></div>
           </Card>
         ))}
@@ -233,19 +236,23 @@ function Category({ d, token, set, go }: P) {
   return (
     <div>
       <Title sub="בחרו את התחום שבו אתם עוסקים. כך יופיע על הגלופה.">מה תחום העיסוק שלך?</Title>
-      <Input placeholder="חיפוש: עורך דין, חשמלאי, מאמן כושר…" value={s} onChange={(e) => setS(e.target.value)} className="mb-4 h-12" />
+      <div className="relative mb-4"><Search className="size-4 absolute top-1/2 -translate-y-1/2 start-4 text-ink-400 pointer-events-none" aria-hidden="true" /><Input aria-label="חיפוש תחום" placeholder="חיפוש: עורך דין, חשמלאי, מאמן כושר…" value={s} onChange={(e) => setS(e.target.value)} className="h-12 ps-10 text-[15px]" /></div>
       {cat.isLoading ? <Loading /> : (
-        <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
-          {list.map((c) => (
-            <button key={c.id} onClick={() => pick.mutate(c.id)} disabled={pick.isPending}
-              className={cx('bg-white rounded-2xl border p-4 text-center transition hover:shadow-card hover:border-brand-500/40', d.category?.id === c.id ? 'border-brand-500 ring-4 ring-brand-500/10' : 'border-paper-200')}>
-              <IconSvg svg={c.icon} className="size-10 text-ink-700 mx-auto" />
-              <div className="mt-2 text-sm font-medium">{c.name}</div>
-            </button>
-          ))}
-          <button onClick={() => go('other')} className="rounded-2xl border border-dashed border-ink-200 p-4 text-center hover:bg-white transition">
-            <div className="size-10 mx-auto grid place-items-center text-2xl text-ink-400">+</div>
-            <div className="mt-2 text-sm font-medium text-ink-600">תחום אחר</div>
+        <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 stagger">
+          {list.map((c) => {
+            const on = d.category?.id === c.id, busy = pick.isPending && pick.variables === c.id;
+            return (
+              <button key={c.id} onClick={() => pick.mutate(c.id)} disabled={pick.isPending} aria-pressed={on}
+                className={cx('press group relative bg-white rounded-2xl border p-4 pt-5 text-center transition duration-300 hover:-translate-y-0.5 hover:shadow-lift hover:border-brand-300', on ? 'border-brand-600 ring-4 ring-brand-600/10' : 'border-paper-200 shadow-card', busy && 'ring-4 ring-brand-600/20')}>
+                {on && <span className="absolute top-2 end-2 size-5 rounded-full bg-brand-600 text-white grid place-items-center scale-in" aria-hidden="true"><Check className="size-3" strokeWidth={3} /></span>}
+                <span className={cx('mx-auto size-14 rounded-2xl grid place-items-center transition-colors duration-300', on ? 'bg-brand-600 text-white' : 'bg-brand-100/70 text-brand-700 group-hover:bg-brand-600 group-hover:text-white')}><IconSvg svg={c.icon} className="size-8" /></span>
+                <div className="mt-2.5 text-[14px] font-medium text-ink-900">{c.name}</div>
+              </button>
+            );
+          })}
+          <button onClick={() => go('other')} className="press rounded-2xl border border-dashed border-brand-300 p-4 pt-5 text-center hover:bg-white hover:border-brand-500 transition">
+            <span className="mx-auto size-14 rounded-2xl grid place-items-center bg-white text-brand-600 border border-brand-200"><Plus className="size-6" aria-hidden="true" /></span>
+            <div className="mt-2.5 text-[14px] font-medium text-ink-700">תחום אחר</div>
           </button>
         </div>
       )}
@@ -413,17 +420,17 @@ function Plan({ d, token, set, next, back }: P) {
       <Title sub="המחיר שמוצג כאן הוא המחיר שיחול עליך. דמי ההצטרפות נגבים רק לאחר אישור בית העסק.">בחירת מסלול</Title>
       <div className="grid gap-4 md:grid-cols-2 md:items-stretch" role="group" aria-label="מסלולים">
         {d.plans.map((p) => (
-          <button key={p.id} aria-pressed={sel === p.id} onClick={() => setSel(p.id)} className={cx('text-right bg-white rounded-2xl border-2 p-5 transition relative hover:-translate-y-0.5', sel === p.id ? 'border-brand-600 shadow-lift' : 'border-paper-200 shadow-card hover:border-ink-200')}>
-            {p.code === 'PLUS' && <span className="absolute -top-3 left-4 bg-brand-600 text-white text-xs px-2.5 py-1 rounded-full">הכי משתלם</span>}
+          <button key={p.id} aria-pressed={sel === p.id} onClick={() => setSel(p.id)} className={cx('press text-right bg-white rounded-3xl border-2 p-6 transition duration-300 relative hover:-translate-y-1', sel === p.id ? 'border-brand-600 shadow-[0_24px_48px_-24px_rgb(87_73_231/.55)] bg-[linear-gradient(180deg,#f6f5ff,#fff_40%)]' : 'border-paper-200 shadow-card hover:border-brand-200')}>
+            {p.features.card && <span className="absolute -top-3 start-5 bg-brand-600 text-white text-[12px] font-semibold px-3 py-1 rounded-full inline-flex items-center gap-1 shadow-glow"><Sparkles className="size-3.5" aria-hidden="true" />כולל כרטיס דיגיטלי</span>}
             <div className="flex items-start justify-between gap-3">
               <div className="flex items-start gap-3">
                 <span aria-hidden="true" className={cx('mt-1 size-5 rounded-full border-2 grid place-items-center shrink-0 transition', sel === p.id ? 'border-brand-600 bg-brand-600' : 'border-paper-300')}>{sel === p.id && <svg viewBox="0 0 12 12" className="size-3 text-white"><path d="M2.5 6.2l2.3 2.3 4.7-4.9" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" /></svg>}</span>
                 <div><div className="font-semibold text-lg">{p.name}</div><div className="text-sm text-ink-500">{p.description}</div></div>
               </div>
-              <div className="text-left shrink-0"><div className="text-[28px] leading-none font-semibold num tracking-tight">{ils(p.monthlyPrice)}</div><div className="text-xs text-ink-500 mt-1">לחודש</div></div>
+              <div className="text-left shrink-0"><div className="text-[34px] leading-none font-semibold num tracking-[-0.03em] text-ink-900">{ils(p.monthlyPrice)}</div><div className="text-xs text-ink-500 mt-1">לחודש</div></div>
             </div>
             <ul className="mt-4 grid gap-1.5 text-sm text-ink-600">
-              {p.highlights?.map((h) => <li key={h} className="flex gap-2"><span aria-hidden="true" className="text-brand-600">✓</span>{h}</li>)}
+              {p.highlights?.map((h) => <li key={h} className="flex gap-2.5"><span aria-hidden="true" className="mt-0.5 size-[18px] rounded-full bg-brand-100 text-brand-700 grid place-items-center shrink-0"><Check className="size-3" strokeWidth={3} /></span>{h}</li>)}
             </ul>
             <div className="mt-4 pt-3 border-t border-paper-200 text-xs text-ink-400">דמי הצטרפות חד-פעמיים: <span className="num">{ils(p.joinFee)}</span></div>
           </button>
@@ -654,7 +661,7 @@ function PendingHost({ d, token, onChange }: { d: Draft; token: string; onChange
   const resend = useMutation({ mutationFn: () => api.post<Draft>(`/api/register/${token}/resend-approval`), onSuccess: (v) => { onChange(v); toast.ok('הבקשה נשלחה שוב'); }, onError: toast.err });
   return (
     <div className="text-center">
-      <div className="mx-auto size-20 rounded-full bg-brand-600/10 grid place-items-center text-4xl">⏳</div>
+      <div className="mx-auto size-20 rounded-full bg-brand-100 text-brand-600 grid place-items-center ring-pulse"><Hourglass className="size-9" aria-hidden="true" /></div>
       <h1 className="text-2xl font-semibold mt-5">הבקשה נשלחה ל{d.host?.name ?? 'בית העסק'}</h1>
       <p className="text-ink-500 mt-2 leading-7">ברגע שבית העסק יאשר, נשלח אליך הודעת וואטסאפ עם קישור להשלמת ההרשמה ותשלום דמי ההצטרפות. אפשר לסגור את הדף.</p>
       {expired && (
@@ -669,7 +676,7 @@ function PendingHost({ d, token, onChange }: { d: Draft; token: string; onChange
 function Rejected() {
   return (
     <div className="text-center">
-      <div className="mx-auto size-20 rounded-full bg-paper-200 grid place-items-center text-3xl">🙏</div>
+      <div className="mx-auto size-20 rounded-full bg-paper-200 text-ink-500 grid place-items-center"><HeartHandshake className="size-9" aria-hidden="true" /></div>
       <h1 className="text-2xl font-semibold mt-5">הפעם בית העסק לא אישר</h1>
       <p className="text-ink-500 mt-2 leading-7">לא בוצע שום חיוב. נשמח לעזור לך למצוא בית עסק מארח אחר – צוות השירות שלנו יחזור אליך.</p>
     </div>
@@ -684,7 +691,7 @@ function Payment({ d, token }: { d: Draft; token: string }) {
   const pay = useMutation({ mutationFn: () => api.post<{ hostedUrl: string }>(`/api/register/${token}/pay`, { agreementVersion: d.agreement?.version, consent: ok }), onSuccess: (r) => { location.href = r.hostedUrl; }, onError: toast.err });
   return (
     <div>
-      <Title sub={`${d.host?.name ?? 'בית העסק'} אישר את הצטרפותך. נותר רק לאשר את התנאים ולשלם את דמי ההצטרפות.`}>כמעט סיימנו 🎉</Title>
+      <Title sub={`${d.host?.name ?? 'בית העסק'} אישר את הצטרפותך. נותר רק לאשר את התנאים ולשלם את דמי ההצטרפות.`}>כמעט סיימנו</Title>
       {d.status === 'PAYMENT_FAILED' && <Notice tone="red" className="mb-4" title="התשלום לא עבר">{d.payment?.failureReason ?? 'נסו שוב או השתמשו בכרטיס אחר.'}</Notice>}
       <Card pad={false}>
         <div className="flex justify-between px-5 py-4 border-b border-paper-100"><span className="text-ink-500">דמי הצטרפות (חד-פעמי)</span><span className="font-semibold num">{ils(d.joinFee)}</span></div>
@@ -704,13 +711,16 @@ function Payment({ d, token }: { d: Draft; token: string }) {
 function Done({ d }: { d: Draft }) {
   return (
     <div className="text-center">
-      <div className="mx-auto size-20 rounded-full bg-emerald-50 grid place-items-center"><svg viewBox="0 0 24 24" className="size-10 text-emerald-600" fill="none" stroke="currentColor" strokeWidth="2.5"><path d="M5 12.5l4.5 4.5L19 7.5" strokeLinecap="round" strokeLinejoin="round" /></svg></div>
-      <h1 className="text-[26px] font-semibold mt-5">ברוכים הבאים ל-Trust Match!</h1>
+      <div className="relative mx-auto size-24">
+        <div className="absolute inset-0 rounded-full bg-success-50 scale-in" aria-hidden="true" />
+        <div className="absolute inset-2 rounded-full bg-gradient-to-br from-success-500 to-success-700 grid place-items-center shadow-[0_16px_32px_-12px_rgb(7_132_97/.6)] ring-pulse scale-in"><svg viewBox="0 0 24 24" className="size-11 text-white" fill="none" stroke="currentColor" strokeWidth="2.6" aria-hidden="true"><path className="check-draw" d="M5 12.5l4.5 4.5L19 7.5" strokeLinecap="round" strokeLinejoin="round" /></svg></div>
+      </div>
+      <h1 className="text-[28px] font-semibold tracking-[-0.02em] mt-6 rise">ברוכים הבאים ל-Trust Match!</h1>
       <p className="text-ink-500 mt-2 leading-7">התשלום התקבל וההצטרפות הושלמה. שלחנו אליך הודעת וואטסאפ עם קישור לאזור האישי.</p>
       <Card className="mt-6 text-right">
         <ol className="grid gap-2.5 text-sm mb-4 pb-4 border-b border-paper-100">
           {([['ההרשמה הושלמה', true], ['בית העסק אישר', true], ['דמי ההצטרפות שולמו', true], ['הכנת הגלופה', false], ['התקנה והפעלה', false]] as const).map(([l, ok]) => (
-            <li key={l} className={cx('flex items-center gap-3', !ok && 'text-ink-400')}><span className={cx('size-5 rounded-full grid place-items-center text-[10px]', ok ? 'bg-brand-600 text-white' : 'bg-paper-200')}>{ok ? '✓' : ''}</span>{l}</li>
+            <li key={l} className={cx('flex items-center gap-3', !ok && 'text-ink-400')}><span className={cx('size-6 rounded-full grid place-items-center', ok ? 'bg-brand-600 text-white' : 'bg-paper-100 ring-1 ring-paper-300')}>{ok && <Check className="size-3.5" strokeWidth={3} aria-hidden="true" />}</span>{l}</li>
           ))}
         </ol>
         <div className="grid gap-3 text-sm">
@@ -719,7 +729,7 @@ function Done({ d }: { d: Draft }) {
           <div className="flex justify-between"><span className="text-ink-400">החיוב החודשי</span><span>מתחיל לאחר ההתקנה</span></div>
         </div>
       </Card>
-      <div className="mt-6 grid"><a href="/login" className="inline-flex items-center justify-center h-12 rounded-xl bg-ink-800 text-white font-medium">לאזור האישי</a></div>
+      <div className="mt-6 grid"><a href="/login" className="press inline-flex items-center justify-center gap-2 h-12 rounded-xl bg-brand-600 text-white font-medium shadow-glow hover:bg-brand-700">לאזור האישי<ArrowLeft className="size-4" aria-hidden="true" /></a></div>
     </div>
   );
 }

@@ -12,10 +12,14 @@ import { type CardData, type CardTemplate } from '../../ui/brand';
 import { CardEditor } from '../../ui/CardEditor';
 import { CardLinkPanel, copyText } from '../../ui/CardShare';
 import { CountUp, useReducedMotion } from '../../ui/motion';
-import { BarChart3, CalendarDays, Check, ChevronLeft, Copy, CreditCard, ExternalLink, Eye, Home, IdCard, Lock, LogOut, MapPin, MessageCircle, MoreHorizontal, Pencil, ScanLine, Share2, type LucideIcon } from 'lucide-react';
+import { BarChart3, CalendarDays, Headset, QrCode, Store, TrendingUp, Wallet, Wrench, Check, ChevronLeft, Copy, CreditCard, ExternalLink, Eye, Home, IdCard, Lock, LogOut, MapPin, MessageCircle, MoreHorizontal, Pencil, ScanLine, Share2, type LucideIcon } from 'lucide-react';
 import { C, ChartTip, type Series } from '../../ui/charts';
 
 type NavItem = { to: string; label: string; icon: ReactNode };
+function EmptyLine({ icon: I, text }: { icon: LucideIcon; text: string }) {
+  return <div className="flex items-center gap-2.5 py-3 text-[14px] text-ink-500"><I className="size-4 text-ink-400" aria-hidden="true" />{text}</div>;
+}
+
 function PortalShell({ nav, mobileNav, children, subtitle, tone = 'navy' }: { nav: NavItem[]; mobileNav?: NavItem[]; children: ReactNode; subtitle?: string; tone?: 'navy' | 'wood' }) {
   const { me, logout } = useAuth();
   const sandbox = useIsSandbox();
@@ -25,7 +29,7 @@ function PortalShell({ nav, mobileNav, children, subtitle, tone = 'navy' }: { na
     <div className="min-h-dvh bg-paper-100 pb-24 md:pb-0">
       {sandbox && <SandboxRibbon />}
       <a href="#main" className="sr-only focus:not-sr-only focus:absolute focus:top-2 focus:right-2 bg-white text-ink-800 px-3 py-2 rounded-lg z-50">דילוג לתוכן</a>
-      <header className="sticky top-0 z-30 bg-paper-100/80 backdrop-blur-xl border-b border-ink-800/[.06]">
+      <header className="sticky top-0 z-30 bg-paper-100/80 backdrop-blur-xl border-b border-ink-800/[.06] pt-[env(safe-area-inset-top)]">
         <div className="max-w-5xl mx-auto px-4 sm:px-6 h-14 md:h-16 flex items-center justify-between gap-4">
           <div className="flex items-center gap-3 min-w-0"><Logo />{subtitle && <span className={cx('text-[12px] border-s ps-3 truncate', tone === 'wood' ? 'text-wood-600 border-wood-400/40' : 'text-ink-500 border-paper-300')}>{subtitle}</span>}</div>
           <nav className="hidden md:flex gap-0.5 rounded-xl bg-white/70 border border-paper-200 p-1" aria-label="ניווט ראשי">
@@ -528,30 +532,47 @@ export function HostPortal() {
   if (!me || me.kind !== 'HOST') return <Navigate to="/login" replace />;
   const d = q.data;
   const money = (v: number | 'UPDATING') => (v === 'UPDATING' ? <span className="text-base text-ink-400">מתעדכן…</span> : ils(v));
+  const tiles: [LucideIcon, string, ReactNode, ReactNode?][] = d ? [
+    [QrCode, 'גלופות פעילות', <CountUp value={d.activeSubscriptions} format={num} />],
+    [Wrench, 'ממתינות להתקנה', <CountUp value={d.pendingInstallation} format={num} />, d.installations[0] ? `התקנה הבאה: ${date(d.installations[0].date)}` : undefined],
+    [TrendingUp, 'הכנסה צפויה החודש', money(d.expectedIncomeThisMonth)],
+    [Wallet, 'צבור לתשלום', money(d.accrued), `מועד התשלום הבא: ${date(d.nextPaymentDate)}`],
+  ] : [];
   return (
-    <PortalShell tone="wood" subtitle="אזור אישי · צפייה בלבד" nav={[{ to: '/host', label: 'ראשי', icon: ni(Home) }]}>
+    <PortalShell subtitle="אזור אישי · צפייה בלבד" nav={[{ to: '/host', label: 'ראשי', icon: ni(Home) }]}>
       {q.isLoading ? <Loading /> : q.error ? <ErrorBox error={q.error} /> : (
-        <div className="grid gap-5">
-          <Card className="bg-wood-600 text-white border-0 relative overflow-hidden">
-            <div className="absolute -left-12 -top-12 size-48 rounded-full bg-gold-400/20 blur-2xl" />
-            <div className="relative"><div className="text-white/90 text-sm">שלום,</div><h1 className="text-2xl font-semibold">{d.businessName}</h1><div className="text-white/90 text-sm mt-1">כאן אפשר לראות את מצב הגלופות וההכנסות שלך. האזור לצפייה בלבד.</div></div>
-          </Card>
-          <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
-            <Stat label="גלופות פעילות" value={num(d.activeSubscriptions)} />
-            <Stat label="ממתינות להתקנה" value={num(d.pendingInstallation)} sub={d.installations[0] ? `התקנה הבאה: ${date(d.installations[0].date)}` : undefined} />
-            <Stat label="הכנסה צפויה החודש" value={money(d.expectedIncomeThisMonth)} />
-            <Stat label="צבור לתשלום" value={money(d.accrued)} sub={`מועד התשלום הבא: ${date(d.nextPaymentDate)}`} />
+        <div className="grid gap-5 page-in">
+          <section className="relative overflow-hidden rounded-3xl bg-[radial-gradient(120%_120%_at_100%_0%,#6a5df0_0%,#3a2fa4_42%,#172039_100%)] text-white p-6 sm:p-8 shadow-[0_24px_50px_-24px_rgb(87_73_231/.6)]">
+            <div className="absolute inset-0 grid-bg opacity-[.14]" aria-hidden="true" />
+            <div className="relative flex items-start gap-4">
+              <span className="size-12 sm:size-14 rounded-2xl bg-white/15 ring-1 ring-white/20 grid place-items-center shrink-0"><Store className="size-6 sm:size-7" aria-hidden="true" /></span>
+              <div className="min-w-0"><div className="text-white/80 text-[14px]">שלום,</div><h1 className="text-[26px] sm:text-[30px] leading-tight font-semibold tracking-[-0.02em] truncate">{d.businessName}</h1><p className="text-white/80 text-[14px] mt-1.5 leading-6">כאן אפשר לראות את מצב הגלופות וההכנסות שלך. האזור לצפייה בלבד.</p></div>
+            </div>
+          </section>
+          <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 stagger">
+            {tiles.map(([I, l, v, sub]) => (
+              <div key={l} className="rounded-2xl bg-white border border-paper-200 shadow-card p-4 sm:p-5 lift">
+                <div className="flex items-center justify-between gap-2"><span className="text-[13px] sm:text-[14px] font-medium text-ink-600 leading-tight">{l}</span><span className="size-8 rounded-lg bg-brand-100/70 text-brand-600 grid place-items-center shrink-0"><I className="size-4" aria-hidden="true" /></span></div>
+                <div className="mt-3 text-[26px] sm:text-[32px] leading-none font-semibold tracking-[-0.03em] num text-ink-900">{v}</div>
+                {sub && <div className="mt-2.5 text-[12.5px] text-ink-500">{sub}</div>}
+              </div>
+            ))}
           </div>
           <div className="grid md:grid-cols-2 gap-5">
-            <Section title="התקנות קרובות">
-              {d.installations.length ? d.installations.map((i: any) => <div key={i.date} className="flex justify-between py-2 border-b border-paper-100 last:border-0 text-sm"><span>{date(i.date)}</span><span className="num">{i.plaques} גלופות</span></div>) : <div className="text-sm text-ink-400">אין התקנות מתוכננות</div>}
+            <Section title="התקנות קרובות" subtitle="סבבי ההתקנה המתוכננים בבית העסק שלך">
+              {d.installations.length ? <ol className="grid gap-0">{d.installations.map((i: any, k: number) => (
+                <li key={i.date} className="relative flex items-center gap-3 py-2.5">
+                  {k < d.installations.length - 1 && <span aria-hidden="true" className="absolute start-[15px] top-9 bottom-0 w-px bg-paper-300" />}
+                  <span className="size-8 rounded-full bg-brand-100 text-brand-700 grid place-items-center shrink-0"><CalendarDays className="size-4" aria-hidden="true" /></span>
+                  <span className="flex-1 text-[14px] font-medium text-ink-900">{date(i.date)}</span><span className="num text-[13.5px] text-ink-600">{i.plaques} גלופות</span>
+                </li>))}</ol> : <EmptyLine icon={CalendarDays} text="אין התקנות מתוכננות" />}
             </Section>
-            <Section title="היסטוריית תשלומים">
-              {d.payments.length ? d.payments.map((p: any, i: number) => <div key={i} className="flex justify-between py-2 border-b border-paper-100 last:border-0 text-sm"><span>{date(p.date)}</span><span className="num font-medium">{ils(p.amount)}</span></div>) : <div className="text-sm text-ink-400">טרם בוצעו תשלומים</div>}
+            <Section title="היסטוריית תשלומים" subtitle="תשלומים שהועברו אליך">
+              {d.payments.length ? d.payments.map((p: any, i: number) => <div key={i} className="flex items-center justify-between py-2.5 border-b border-paper-100 last:border-0 text-[14px]"><span className="inline-flex items-center gap-2.5"><span className="size-8 rounded-lg bg-success-50 text-success-700 grid place-items-center"><Check className="size-4" aria-hidden="true" /></span>{date(p.date)}</span><span className="num font-semibold text-ink-900">{ils(p.amount)}</span></div>) : <EmptyLine icon={Wallet} text="טרם בוצעו תשלומים" />}
             </Section>
           </div>
-          <p className="text-xs text-ink-400">ההכנסה מחושבת מחיובים שנגבו בפועל. פרטי המפרסמים והמחירים אינם מוצגים באזור זה.</p>
-          <Card className="text-sm text-ink-500">שירות לקוחות: <a className="num text-brand-700 underline" href={`tel:${d.support.phone}`}>{d.support.phone}</a> · {d.support.hours}</Card>
+          <p className="text-[12.5px] text-ink-500">ההכנסה מחושבת מחיובים שנגבו בפועל. פרטי המפרסמים והמחירים אינם מוצגים באזור זה.</p>
+          <Card className="text-[14px] text-ink-600 flex items-center gap-3"><span className="size-9 rounded-xl bg-brand-100/70 text-brand-600 grid place-items-center shrink-0"><Headset className="size-[18px]" aria-hidden="true" /></span><span>שירות לקוחות: <a className="num text-brand-700 underline" href={`tel:${d.support.phone}`}>{d.support.phone}</a> · {d.support.hours}</span></Card>
           <SupportBox endpoint="/api/host/support" />
         </div>
       )}

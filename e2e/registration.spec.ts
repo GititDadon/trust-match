@@ -18,7 +18,7 @@ test('full join flow: QR → registration → host approval → declined then ap
   const page = await ctx.newPage();
   await page.goto(new URL(joinUrl).pathname);
   await page.waitForURL(/\/register\//);
-  await expect(page.getByText('ההרשמה אורכת כ-')).toBeVisible();
+  await expect(page.getByText('ההתקדמות נשמרת אוטומטית')).toBeVisible();
   await expect(page.getByText(/החל מ-/)).toBeVisible();
   await page.getByRole('button', { name: 'בואו נתחיל' }).click();
 

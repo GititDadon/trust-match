@@ -66,3 +66,35 @@ describe('card detail – plaque QR is separate from the share link', () => {
     expect(r.body.url).not.toContain(r.body.plaque.code);
   });
 });
+
+describe('gallery rows carry the business identity, not secrets', () => {
+  it('returns template, services, host name and contact-button flags; never raw phone numbers or prices', async () => {
+    const { agent } = await staffAgent('admin');
+    const r = await agent.get('/api/admin/cards?pageSize=50');
+    expect(r.status).toBe(200);
+    const row = r.body.rows.find((x: any) => x.id === cardId);
+    expect(row).toBeTruthy();
+    expect(Array.isArray(row.services)).toBe(true);
+    expect(row.services.length).toBeLessThanOrEqual(3);
+    expect(typeof row.hasWhatsapp).toBe('boolean');
+    expect(typeof row.hasPhone).toBe('boolean');
+    expect(row.hostName).toBeTruthy();
+    expect(JSON.stringify(row)).not.toMatch(/\+972|priceMonthly|commission/);
+  });
+});
+
+describe('public card mini-site', () => {
+  it('renders in-page section navigation and a floating contact dock that starts hidden and unfocusable', async () => {
+    const card = await prisma.digitalCard.findUniqueOrThrow({ where: { id: cardId } });
+    await prisma.digitalCard.update({ where: { id: cardId }, data: { data: { ...(card.data as object), description: 'תיאור לבדיקה', services: ['התקנות'] } } });
+    const r = await request(app()).get(`/c/${card.slug}`);
+    expect(r.status).toBe(200);
+    expect(r.text).toContain('aria-label="ניווט בכרטיס"');
+    expect(r.text).toMatch(/data-go="about"/);
+    expect(r.text).toMatch(/data-go="services"/);
+    expect(r.text).toMatch(/id="about"/);
+    const dock = r.text.match(/<div class="dock" aria-hidden="true" id="dock">([\s\S]*?)<\/div><\/div>/);
+    expect(dock).toBeTruthy();
+    for (const a of dock![1].match(/<a [^>]*>/g) ?? []) expect(a).toContain('tabindex="-1"');
+  });
+});

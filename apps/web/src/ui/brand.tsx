@@ -133,7 +133,7 @@ export function CardPreview({ data, template, icon, imageUrl, hostName, compact,
           </div>
         </div>
       ) : (
-        <div className={cx('-mt-12 px-5 pb-5 text-center', warm ? 'mx-4' : 'mx-4 bg-white rounded-3xl shadow-card ring-1 ring-ink-900/5 border-t-[3px]')} style={warm ? undefined : { borderTopColor: t.accent }}>
+        <div className={cx('relative -mt-12 px-5 pb-5 text-center', warm ? 'mx-4' : 'mx-4 bg-white rounded-3xl shadow-card ring-1 ring-ink-900/5 border-t-[3px]')} style={warm ? undefined : { borderTopColor: t.accent }}>
           {avatar}
           <div className={cx('mt-3 leading-tight', warm ? 'font-display font-bold text-2xl mt-4' : 'font-extrabold text-xl')}>{heading}</div>
           {data.businessName && data.fullName && <div className={cx('text-sm mt-0.5', warm ? 'italic text-[#6b5440]' : 'text-ink-500')}>{data.fullName}</div>}

@@ -231,7 +231,7 @@ export async function listCards(q: { q?: string; status?: string; plan?: string;
   }
   if (q.plan) and.push({ advertiser: { subscriptions: { some: { status: { notIn: ['CANCELLED', 'REJECTED'] }, plan: { code: q.plan } } } } });
   if (and.length) where.AND = and;
-  const include = { advertiser: { include: { category: { include: { icons: { where: { isCurrent: true } } } }, subscriptions: { orderBy: { createdAt: 'desc' as const }, include: { plan: true } } } } };
+  const include = { advertiser: { include: { category: { include: { icons: { where: { isCurrent: true } } } }, subscriptions: { orderBy: { createdAt: 'desc' as const }, include: { plan: true, host: { select: { businessName: true } } } } } } };
   const all = q.visibility;
   const [cards, total] = await Promise.all([
     prisma.digitalCard.findMany({ where: where as never, include, orderBy: { updatedAt: 'desc' }, ...(all ? {} : { take: q.take, skip: q.skip }) }),
@@ -252,7 +252,8 @@ export async function listCards(q: { q?: string; status?: string; plan?: string;
       imageUrl: d.imageKind && d.imageKind !== 'ICON' && d.imageFileId ? signedFileUrl(d.imageFileId, 3600) : null, iconSvg: c.advertiser.category.icons[0]?.svg ?? null,
       businessName: d.businessName || c.advertiser.businessName, fullName: d.fullName || c.advertiser.fullName,
       advertiserId: c.advertiserId, advCode: c.advertiser.advCode, category: c.advertiser.category.name, categoryId: c.advertiser.categoryId, title: d.title ?? null,
-      plan: sub?.plan.code ?? null, planName: sub?.plan.name ?? null, subscriptionStatus: sub?.status ?? null,
+      plan: sub?.plan.code ?? null, planName: sub?.plan.name ?? null, subscriptionStatus: sub?.status ?? null, hostName: sub?.host?.businessName ?? null,
+      services: (Array.isArray(d.services) ? d.services : []).slice(0, 3).map(String), hasWhatsapp: !!d.whatsapp, hasPhone: !!d.phone,
       visitsPlaque30: a?.visitsPlaque ?? 0, visitsShare30: (a?.visitsShare ?? 0) + (a?.visitsDirect ?? 0),
     };
   }));

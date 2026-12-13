@@ -50,7 +50,7 @@ export function CardLinkPanel({ url, viewHref, isPublic, statusLabel, reason, na
       </div>
       {reason && <p className="text-xs text-ink-500 leading-5">{reason}</p>}
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
-        <a href={viewHref} target="_blank" rel="noopener" className="h-11 rounded-xl bg-ink-800 text-white text-sm font-medium inline-flex items-center justify-center gap-2 hover:bg-ink-700">{I(ICONS.open)}צפייה בכרטיס המלא</a>
+        <a href={viewHref} target="_blank" rel="noopener" className="press h-11 rounded-xl bg-brand-600 text-white text-sm font-medium inline-flex items-center justify-center gap-2 hover:bg-brand-700 shadow-glow">{I(ICONS.open)}צפייה בכרטיס המלא</a>
         <button type="button" onClick={async () => (await copyText(url)) ? toast.ok('הקישור הועתק') : toast.err('לא ניתן להעתיק. סמנו את הקישור והעתיקו ידנית')} className="h-11 rounded-xl border border-paper-300 bg-white text-sm font-medium inline-flex items-center justify-center gap-2 hover:bg-paper-50">{I(ICONS.copy)}העתקת קישור</button>
         <a href={waShareHref(url, name)} target="_blank" rel="noopener" className="h-11 rounded-xl bg-[#15803d] text-white text-sm font-medium inline-flex items-center justify-center gap-2 hover:bg-[#166534]">{I(ICONS.wa)}שיתוף בוואטסאפ</a>
       </div>

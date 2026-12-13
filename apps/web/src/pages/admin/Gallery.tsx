@@ -21,15 +21,9 @@ type Row = {
   imageUrl: string | null; iconSvg: string | null; businessName: string; fullName: string; title: string | null;
   advertiserId: string; advCode: string | null; category: string; categoryId: string; plan: string | null; planName: string | null;
   createdAt: string; updatedAt: string; visitsPlaque30: number; visitsShare30: number;
+  hostName: string | null; services: string[]; hasWhatsapp: boolean; hasPhone: boolean;
 };
 const tone = (r: Row) => (r.isPublic ? 'green' : r.status === 'INACTIVE' ? 'red' : 'amber') as 'green' | 'red' | 'amber';
-// Cover per card template – mirrors the template's hero colour so the gallery reads like the real cards.
-const COVER: Record<string, string> = {
-  CLASSIC: 'bg-[radial-gradient(120%_140%_at_100%_0%,#6a5df0_0%,#2a2a6e_45%,#172039_100%)]',
-  BOLD: 'bg-[radial-gradient(120%_140%_at_100%_0%,#3b82f6_0%,#1e3a8a_60%,#172554_100%)]',
-  WARM: 'plaque-wood',
-};
-const TEMPLATE_NAME: Record<string, string> = { CLASSIC: 'קלאסי', BOLD: 'בולט', WARM: 'חם' };
 const SORTS: Record<string, [string, (a: Row, b: Row) => number]> = {
   updated: ['עודכן לאחרונה', (a, b) => b.updatedAt.localeCompare(a.updatedAt)],
   created: ['נוצר לאחרונה', (a, b) => b.createdAt.localeCompare(a.createdAt)],
@@ -56,7 +50,7 @@ export function CardsGallery() {
   const smooth = useSmooth();
   const set = (k: string, v: string) => smooth(() => { const n = new URLSearchParams(sp); if (v) n.set(k, v); else n.delete(k); setSp(n, { replace: true }); });
   const view = sp.get('view') === 'list' ? 'list' : 'grid';
-  const f = { q: sp.get('q') ?? '', cat: sp.get('cat') ?? '', plan: sp.get('plan') ?? '', status: sp.get('status') ?? '', sort: sp.get('sort') ?? 'updated', group: sp.get('group') !== '0' };
+  const f = { q: sp.get('q') ?? '', cat: sp.get('cat') ?? '', plan: sp.get('plan') ?? '', status: sp.get('status') ?? '', sort: sp.get('sort') ?? 'updated', group: sp.get('group') === '1' };
   const [q, setQ] = useState(f.q);
   const dq = useDeferredValue(q.trim().toLowerCase());
   const [preview, setPreview] = useState<Row | null>(null);
@@ -83,6 +77,15 @@ export function CardsGallery() {
   const filtered = !!(f.cat || f.plan || f.status || dq);
   const clear = () => smooth(() => { setQ(''); setSp(new URLSearchParams(view === 'list' ? { view } : {}), { replace: true }); });
 
+  const secondary = (x: Row) => (
+    <>
+      {x.isPublic ? <>
+        <Tip text="העתקת קישור לשיתוף"><button type="button" onClick={() => copy(x)} aria-label={`העתקת הקישור של ${x.businessName}`} className={iconBtn}><Copy className="size-4" aria-hidden="true" /></button></Tip>
+        <Tip text="הורדת QR לשיתוף (PNG)"><a href={qrSrc(x.id, 'png', true)} download aria-label={`הורדת QR לשיתוף של ${x.businessName}`} className={iconBtn}><Download className="size-4" aria-hidden="true" /></a></Tip>
+      </> : <Tip text="שיתוף ייפתח לאחר פרסום הכרטיס"><span tabIndex={0} aria-label="שיתוף נעול – הכרטיס אינו מפורסם" className={lockedBtn}><Lock className="size-4" aria-hidden="true" /></span></Tip>}
+      <Tip text="פרטי המפרסם"><Link to={`/admin/advertisers/${x.advertiserId}`} aria-label={`פרטי המפרסם ${x.fullName}`} className={iconBtn}><UserRound className="size-4" aria-hidden="true" /></Link></Tip>
+    </>
+  );
   const actions = (x: Row) => (
     <div className="flex items-center gap-0.5" onClick={(e) => e.stopPropagation()}>
       <Tip text="תצוגה מקדימה"><button type="button" onClick={() => setPreview(x)} aria-label={`תצוגה מקדימה של ${x.businessName}`} className={iconBtn}><Eye className="size-4" aria-hidden="true" /></button></Tip>
@@ -96,35 +99,48 @@ export function CardsGallery() {
     </div>
   );
 
+  // Tile = a live, cropped render of the business's own card (its template, photo/logo, name, services), so every
+  // business keeps its identity in the gallery. The render is decorative (inert); actions are explicit, labelled buttons.
   const tile = (x: Row) => (
-    <li key={x.id} style={{ viewTransitionName: `card-${x.id}` } as CSSProperties} className="group relative rounded-2xl bg-white border border-paper-200 shadow-card overflow-hidden flex flex-col transition duration-300 hover:shadow-lift hover:-translate-y-0.5 hover:border-brand-200">
-      <button type="button" onClick={() => setPreview(x)} className="text-right" aria-label={`תצוגה מקדימה של ${x.businessName}`}>
-        <div className={cx('h-20 relative overflow-hidden', COVER[x.template] ?? COVER.CLASSIC)}>
-          <div className="absolute inset-0 opacity-[.18] [background-image:radial-gradient(rgb(255_255_255/.9)_1px,transparent_1px)] [background-size:14px_14px]" aria-hidden="true" />
-          <span className="absolute top-3 start-3 inline-flex items-center rounded-full bg-white/15 backdrop-blur px-2 py-0.5 text-[10.5px] font-medium text-white ring-1 ring-white/20">{TEMPLATE_NAME[x.template] ?? x.template}</span>
-          <span className={cx('absolute top-3 end-3 inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10.5px] font-semibold ring-1', x.isPublic ? 'bg-white text-success-700 ring-white' : 'bg-ink-900/40 text-white ring-white/20 backdrop-blur')}>
-            <span className={cx('size-1.5 rounded-full', x.isPublic ? 'bg-success-600' : x.status === 'INACTIVE' ? 'bg-danger-600' : 'bg-warning-600')} aria-hidden="true" />{x.statusLabel}
-          </span>
-        </div>
-        <div className="relative px-4 -mt-8 flex items-end justify-between gap-3">
-          <span className="size-16 rounded-2xl bg-white ring-4 ring-white shadow-lift grid place-items-center overflow-hidden text-brand-600 transition-transform duration-300 group-hover:scale-[1.03]">{x.imageUrl ? <img src={x.imageUrl} alt="" className="size-full object-cover" /> : <IconSvg svg={x.iconSvg} className="size-9" />}</span>
-          <span className="relative">
-            <img src={qrSrc(x.id)} alt="" loading="lazy" className={cx('size-14 rounded-lg border border-paper-200 bg-white p-1 translate-y-1 transition', !x.isPublic && 'opacity-30 blur-[1.5px]')} />
-            {!x.isPublic && <Lock className="size-4 absolute inset-0 m-auto text-ink-500 translate-y-1" aria-hidden="true" />}
-          </span>
-        </div>
-        <div className="px-4 pt-3">
-          <div className="font-semibold text-[15.5px] leading-snug truncate text-ink-900">{x.businessName}</div>
-          <div className="text-[13px] text-ink-500 truncate mt-0.5">{x.fullName}{x.title ? ` · ${x.title}` : ''}</div>
-          <div className="flex flex-wrap items-center gap-1.5 mt-3">
-            {x.plan && <Badge tone={x.plan === 'PLUS' ? 'teal' : 'gray'}>{x.planName ?? x.plan}</Badge>}
-            <Badge>{x.category}</Badge>
+    <li key={x.id} style={{ viewTransitionName: `card-${x.id}` } as CSSProperties} className="group relative rounded-[22px] bg-white border border-paper-200 shadow-card overflow-hidden flex flex-col transition duration-300 hover:shadow-lift hover:-translate-y-1 hover:border-brand-200">
+      <div className="relative h-[290px] overflow-hidden bg-[linear-gradient(180deg,#eeecff_0%,#f7f8fc_70%)]">
+        <div className="absolute inset-0 grid-bg opacity-60 [mask-image:linear-gradient(180deg,black,transparent_75%)]" aria-hidden="true" />
+        <div className="absolute inset-x-0 top-5 flex justify-center pointer-events-none" aria-hidden="true" inert>
+          <div className="w-[330px] shrink-0 origin-top scale-[.74] transition-transform duration-500 ease-[var(--ease-out)] group-hover:scale-[.765] rounded-[28px] overflow-hidden shadow-[0_24px_50px_-20px_rgb(23_32_57/.35)] ring-1 ring-ink-900/5 bg-paper-100">
+            <CardPreview compact template={x.template} icon={x.iconSvg} imageUrl={x.imageUrl} hostName={x.hostName} category={x.category}
+              data={{ fullName: x.fullName, businessName: x.businessName, title: x.title, services: x.services, whatsapp: x.hasWhatsapp ? 'yes' : null, phone: x.hasPhone ? 'yes' : null }} />
           </div>
         </div>
-      </button>
-      <div className="mt-auto mx-4 pt-2.5 pb-2.5 mt-3 border-t border-paper-200/80 flex items-center justify-between gap-2">
-        <span className="text-[12px] text-ink-400 num">{num(x.visitsPlaque30 + x.visitsShare30)} כניסות · 30 י׳</span>
-        {actions(x)}
+        <div className="absolute inset-x-0 bottom-0 h-28 bg-gradient-to-t from-white via-white/85 to-transparent" aria-hidden="true" />
+        <span className={cx('absolute top-3 end-3 inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11.5px] font-semibold shadow-card ring-1', x.isPublic ? 'bg-white text-success-700 ring-success-600/15' : 'bg-white text-ink-700 ring-ink-900/10')}>
+          <span className={cx('size-1.5 rounded-full', x.isPublic ? 'bg-success-600' : x.status === 'INACTIVE' ? 'bg-danger-600' : 'bg-warning-600')} aria-hidden="true" />{x.statusLabel}
+        </span>
+        <span className="absolute top-3 start-3 rounded-xl bg-white p-1 shadow-card ring-1 ring-ink-900/5" title={x.isPublic ? 'QR לשיתוף הכרטיס' : 'QR לשיתוף נעול עד לפרסום'}>
+          <img src={qrSrc(x.id)} alt="" loading="lazy" className={cx('size-12 rounded-md', !x.isPublic && 'opacity-25 blur-[1.5px]')} />
+          {!x.isPublic && <Lock className="size-4 absolute inset-0 m-auto text-ink-600" aria-hidden="true" />}
+        </span>
+        <button type="button" onClick={() => setPreview(x)} aria-label={`תצוגה מקדימה של ${x.businessName}`} className="absolute inset-0 grid place-items-end justify-center pb-5 focus-visible:outline-offset-[-4px]">
+          <span className="inline-flex items-center gap-1.5 rounded-full bg-ink-900/85 text-white text-[12.5px] font-medium px-3.5 h-8 backdrop-blur opacity-0 translate-y-1 transition duration-300 group-hover:opacity-100 group-hover:translate-y-0 group-focus-within:opacity-100"><Eye className="size-3.5" aria-hidden="true" />תצוגה מקדימה</span>
+        </button>
+      </div>
+      <div className="px-5 pt-1 pb-4 flex-1 flex flex-col">
+        <div className="flex items-start gap-3">
+          <span className="size-10 shrink-0 rounded-xl bg-brand-100/70 text-brand-600 grid place-items-center overflow-hidden ring-1 ring-brand-600/10">{x.imageUrl ? <img src={x.imageUrl} alt="" className="size-full object-cover" /> : <IconSvg svg={x.iconSvg} className="size-5" />}</span>
+          <div className="min-w-0">
+            <h3 className="font-semibold text-[16.5px] leading-snug truncate text-ink-900">{x.businessName}</h3>
+            <p className="text-[13.5px] text-ink-500 truncate">{x.fullName}{x.title ? ` · ${x.title}` : ''}</p>
+          </div>
+        </div>
+        <div className="flex flex-wrap items-center gap-1.5 mt-3">
+          {x.plan && <Badge tone={x.plan === 'PLUS' ? 'teal' : 'gray'}>{x.planName ?? x.plan}</Badge>}
+          <Badge>{x.category}</Badge>
+          <span className="text-[12px] text-ink-500 ms-auto num">{num(x.visitsPlaque30 + x.visitsShare30)} כניסות · 30 יום</span>
+        </div>
+        <div className="mt-4 pt-3 border-t border-paper-200/80 flex items-center gap-2">
+          <Link to={`/admin/cards/${x.id}`} aria-label={`עריכה וניהול של ${x.businessName}`} className="press inline-flex items-center justify-center gap-1.5 h-9 px-3.5 rounded-lg bg-brand-600 text-white text-[13px] font-medium hover:bg-brand-700"><Pencil className="size-3.5" aria-hidden="true" />עריכה</Link>
+          <a href={x.isPublic ? x.url : `/c/${x.slug}?preview=1`} target="_blank" rel="noopener" aria-label={`פתיחת הכרטיס של ${x.businessName}`} className="press inline-flex items-center justify-center gap-1.5 h-9 px-3 rounded-lg border border-paper-200 bg-white text-[13px] text-ink-700 hover:border-brand-300 hover:text-brand-700"><ExternalLink className="size-3.5" aria-hidden="true" />{x.isPublic ? 'פתיחה' : 'תצוגת צוות'}</a>
+          <div className="ms-auto flex items-center">{secondary(x)}</div>
+        </div>
       </div>
     </li>
   );
@@ -155,7 +171,7 @@ export function CardsGallery() {
           </div>
           <Select aria-label="מיון" value={f.sort} onChange={(e) => set('sort', e.target.value === 'updated' ? '' : e.target.value)} className="w-52">{Object.entries(SORTS).map(([k, [l]]) => <option key={k} value={k}>{l}</option>)}</Select>
           <label className="inline-flex items-center gap-2 text-[13px] text-ink-600 cursor-pointer select-none ms-auto">
-            <span className="relative inline-flex"><input type="checkbox" role="switch" className="peer sr-only" checked={f.group} onChange={(e) => set('group', e.target.checked ? '' : '0')} /><span className="w-9 h-5 rounded-full bg-ink-200 peer-checked:bg-brand-600 transition-colors peer-focus-visible:ring-4 peer-focus-visible:ring-brand-600/20" /><span className="absolute top-0.5 start-0.5 size-4 rounded-full bg-white shadow transition-transform peer-checked:-translate-x-4" /></span>
+            <span className="relative inline-flex"><input type="checkbox" role="switch" className="peer sr-only" checked={f.group} onChange={(e) => set('group', e.target.checked ? '1' : '')} /><span className="w-9 h-5 rounded-full bg-ink-200 peer-checked:bg-brand-600 transition-colors peer-focus-visible:ring-4 peer-focus-visible:ring-brand-600/20" /><span className="absolute top-0.5 start-0.5 size-4 rounded-full bg-white shadow transition-transform peer-checked:-translate-x-4" /></span>
             קיבוץ לפי תחום
           </label>
         </div>
@@ -191,7 +207,7 @@ export function CardsGallery() {
               ))}
             </div>
           ) : (
-            <ul className="grid gap-4 grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4 stagger">{rows.map(tile)}</ul>
+            <ul className="grid gap-5 grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4 stagger">{rows.map(tile)}</ul>
           )
         ) : (
           <Card pad={false} className="overflow-hidden fade">
@@ -217,8 +233,8 @@ function GallerySkeleton() {
     <ul className="grid gap-4 grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4" aria-busy="true" aria-label="טוען כרטיסים">
       {Array.from({ length: 8 }, (_, i) => (
         <li key={i} className="rounded-2xl bg-white border border-paper-200 overflow-hidden">
-          <div className="skeleton h-20 rounded-none" />
-          <div className="p-4 grid gap-2.5"><div className="skeleton size-14 -mt-10 rounded-2xl" /><div className="skeleton h-4 w-2/3" /><div className="skeleton h-3 w-1/2" /><div className="flex gap-1.5"><div className="skeleton h-5 w-12" /><div className="skeleton h-5 w-16" /></div></div>
+          <div className="skeleton h-[290px] rounded-none" />
+          <div className="p-4 grid gap-2.5"><div className="skeleton h-4 w-2/3" /><div className="skeleton h-3 w-1/2" /><div className="flex gap-1.5"><div className="skeleton h-5 w-12" /><div className="skeleton h-5 w-16" /></div></div>
         </li>
       ))}
     </ul>

@@ -11,20 +11,26 @@ import { C, ChartTip, type Series } from '../../ui/charts';
 import { date, ils, num, pct } from '../../lib/format';
 import { Card, ErrorBox, Loading, Notice, Section, Stat, cx } from '../../ui/kit';
 
-/** Legend that also toggles a series (keyboard accessible). Colour follows the series, never its position. */
-function Legend({ series, hidden, toggle }: { series: Series[]; hidden: Set<string>; toggle: (k: string) => void }) {
+/** Legend tiles that also toggle a series (keyboard accessible) and show each series' total for the charted window.
+ *  Colour follows the series, never its position. */
+function Legend({ series, hidden, toggle, data, totalLabel }: { series: Series[]; hidden: Set<string>; toggle: (k: string) => void; data: any[]; totalLabel: string }) {
   return (
-    <div className="flex flex-wrap gap-1.5" role="group" aria-label="סדרות בגרף">
-      {series.map((s) => (
-        <button key={s.key} type="button" aria-pressed={!hidden.has(s.key)} onClick={() => toggle(s.key)} className={cx('inline-flex items-center gap-2 h-8 px-2.5 rounded-lg text-xs border transition', hidden.has(s.key) ? 'border-paper-200 text-ink-400 bg-paper-50' : 'border-paper-200 text-ink-700 bg-white hover:border-ink-300')}>
-          <span aria-hidden="true" className={cx(s.kind === 'line' ? 'w-3.5 h-[3px] rounded-full' : 'size-2.5 rounded-[3px]', hidden.has(s.key) && 'opacity-30')} style={{ background: s.color }} />{s.name}
-        </button>
-      ))}
+    <div className="grid grid-cols-2 sm:flex sm:flex-wrap gap-2" role="group" aria-label={`סדרות בגרף · ${totalLabel}`}>
+      {series.map((s) => {
+        const off = hidden.has(s.key);
+        const total = data.reduce((a, r) => a + (Number(r[s.key]) || 0), 0);
+        return (
+          <button key={s.key} type="button" aria-pressed={!off} onClick={() => toggle(s.key)} className={cx('press text-right rounded-xl border px-3.5 py-2.5 min-w-[132px] transition-colors', off ? 'border-paper-200 bg-paper-50 opacity-60' : 'border-paper-200 bg-white hover:border-brand-200 shadow-[0_1px_2px_rgb(23_32_57/.04)]')}>
+            <span className="flex items-center gap-2 text-[12.5px] text-ink-600"><span aria-hidden="true" className={cx(s.kind === 'line' ? 'w-3.5 h-[3px] rounded-full' : 'size-2.5 rounded-[3px]')} style={{ background: s.color }} />{s.name}</span>
+            <span className="block mt-1 text-[20px] leading-none font-semibold tracking-[-0.02em] text-ink-900 num">{s.fmt(total)}</span>
+          </button>
+        );
+      })}
     </div>
   );
 }
 /** Chart card with a chart/table switch, so every value is reachable without hovering. */
-function ChartCard({ title, subtitle, series, data, className, children }: { title: string; subtitle: string; series: Series[]; data: any[]; className?: string; children: (hidden: Set<string>) => ReactNode }) {
+function ChartCard({ title, subtitle, series, data, className, children, totalLabel = 'סה״כ בחלון המוצג' }: { title: string; subtitle: string; series: Series[]; data: any[]; className?: string; children: (hidden: Set<string>) => ReactNode; totalLabel?: string }) {
   const [view, setView] = useState<'chart' | 'table'>('chart');
   const [hidden, setHidden] = useState<Set<string>>(new Set());
   const toggle = (k: string) => setHidden((h) => { const n = new Set(h); if (n.has(k)) n.delete(k); else if (n.size < series.length - 1) n.add(k); return n; });
@@ -36,8 +42,8 @@ function ChartCard({ title, subtitle, series, data, className, children }: { tit
     }>
       {view === 'chart' ? (
         <>
-          <Legend series={series} hidden={hidden} toggle={toggle} />
-          <div className="h-64 mt-3" dir="ltr">{children(hidden)}</div>
+          <Legend series={series} hidden={hidden} toggle={toggle} data={data} totalLabel={totalLabel} />
+          <div className="h-72 sm:h-80 mt-5" dir="ltr">{children(hidden)}</div>
         </>
       ) : (
         <div className="overflow-x-auto -mx-5"><table className="w-full text-sm"><caption className="sr-only">{title}</caption>
@@ -50,7 +56,7 @@ function ChartCard({ title, subtitle, series, data, className, children }: { tit
 }
 const axis = { tick: { fontSize: 11, fill: C.axis }, axisLine: false, tickLine: false } as const;
 function GroupTitle({ children }: { children: ReactNode }) {
-  return <h2 className="text-[13px] font-semibold text-ink-800 -mb-1 mt-2 flex items-center gap-2">{children}</h2>;
+  return <h2 className="text-[17px] font-semibold tracking-[-0.01em] text-ink-900 -mb-1 mt-4 flex items-center gap-2">{children}</h2>;
 }
 
 const ACTIVITY: Series[] = [
@@ -61,22 +67,56 @@ const ACTIVITY: Series[] = [
 const RANGES = [['today', 'היום'], ['week', 'השבוע'], ['month', 'החודש'], ['quarter', 'רבעון'], ['year', 'שנה']] as const;
 const COLLECTION: Series[] = [{ key: 'expected', name: 'צפוי', color: C.ref, fmt: (v) => ils(v * 100), kind: 'ref' }, { key: 'collected', name: 'נגבה', color: C.s1, fmt: (v) => ils(v * 100), kind: 'bar' }];
 
-/** Headline KPI: icon chip, animated value, period-over-period change and a sparkline of the real monthly series. */
-function Kpi({ icon: I, label, value, format, change, invert, spark, to, foot }: { icon: LucideIcon; label: string; value: number | null | undefined; format: (v: number) => string; change?: number | null; invert?: boolean; spark?: number[]; to?: string; foot?: string }) {
+/** Headline KPI: icon chip, large animated value, period-over-period change and a full-width sparkline of the real
+ *  monthly series. The first tile is featured (dark violet) to anchor the row. */
+function Kpi({ icon: I, label, value, format, change, invert, spark, to, foot, featured, bottom }: { icon: LucideIcon; label: string; value: number | null | undefined; format: (v: number) => string; change?: number | null; invert?: boolean; spark?: number[]; to?: string; foot?: string; featured?: boolean; bottom?: ReactNode }) {
   const body = (
-    <Card pad={false} className="group h-full p-4 sm:p-5 lift relative overflow-hidden">
-      <div className="flex items-center justify-between gap-3">
-        <span className="text-[12.5px] sm:text-[13px] font-medium text-ink-500 leading-tight">{label}</span>
-        <span className="size-8 rounded-lg bg-brand-100/70 text-brand-600 grid place-items-center transition-transform group-hover:scale-105"><I className="size-4" strokeWidth={2} aria-hidden="true" /></span>
+    <div className={cx('group h-full rounded-2xl p-4 sm:p-6 lift relative overflow-hidden flex flex-col min-h-[168px] sm:min-h-[200px]',
+      featured ? 'text-white bg-[radial-gradient(120%_130%_at_100%_0%,#6a5df0_0%,#3a2fa4_45%,#172039_100%)] shadow-[0_24px_48px_-24px_rgb(87_73_231/.65)]' : 'bg-white border border-paper-200 shadow-card')}>
+      {featured && <div className="absolute inset-0 grid-bg opacity-[.12] pointer-events-none" aria-hidden="true" />}
+      <div className="relative flex items-center justify-between gap-3">
+        <span className={cx('text-[13px] sm:text-[14px] font-medium leading-tight', featured ? 'text-white/85' : 'text-ink-600')}>{label}</span>
+        <span className={cx('size-9 rounded-xl grid place-items-center transition-transform group-hover:scale-105', featured ? 'bg-white/15 text-white' : 'bg-brand-100/70 text-brand-600')}><I className="size-[18px]" strokeWidth={2} aria-hidden="true" /></span>
       </div>
-      <div className="mt-3 flex items-end justify-between gap-3">
-        <div className="text-[22px] sm:text-[30px] leading-none font-semibold tracking-[-0.03em] num text-ink-900"><CountUp value={value} format={format} /></div>
-        {spark && <Sparkline data={spark} className="hidden sm:block w-24 h-8 shrink-0" />}
-      </div>
-      <div className="mt-3 min-h-5">{change !== undefined ? <TrendPill change={change} invert={invert} /> : foot ? <span className="text-[12px] text-ink-400">{foot}</span> : null}</div>
-    </Card>
+      <div className={cx('relative mt-3 sm:mt-4 text-[28px] sm:text-[40px] leading-none font-semibold tracking-[-0.035em] num', featured ? 'text-white' : 'text-ink-900')}><CountUp value={value} format={format} /></div>
+      <div className="relative mt-2.5 min-h-5">{change !== undefined ? <TrendPill change={change} invert={invert} dark={featured} /> : foot ? <span className={cx('text-[12.5px]', featured ? 'text-white/75' : 'text-ink-500')}>{foot}</span> : null}</div>
+      {spark && spark.length > 1 && <div className="relative mt-auto pt-3 -mx-4 sm:-mx-6 -mb-4 sm:-mb-6"><Sparkline wide data={spark} color={featured ? '#c9c3ff' : undefined} className="w-full h-12 sm:h-14 block" /></div>}
+      {!spark && bottom && <div className="relative mt-auto pt-4">{bottom}</div>}
+    </div>
   );
-  return to ? <Link to={to} className="rounded-xl block">{body}</Link> : body;
+  return to ? <Link to={to} className="rounded-2xl block">{body}</Link> : body;
+}
+
+/** Two real values side by side as thin bars (current vs previous period). */
+function Compare({ items }: { items: [string, number | null | undefined][] }) {
+  const max = Math.max(1, ...items.map(([, v]) => v ?? 0));
+  return (
+    <div className="grid gap-2">
+      {items.map(([l, v], i) => (
+        <div key={l} className="grid grid-cols-[1fr_auto] sm:grid-cols-[88px_1fr_28px] items-center gap-2 text-[12px] text-ink-500">
+          <span>{l}</span>
+          <span className="hidden sm:block h-1.5 rounded-full bg-ink-100 overflow-hidden"><span className={cx('block h-full rounded-full origin-right grow-x', i ? 'bg-ink-300' : 'bg-brand-600')} style={{ width: `${v == null ? 0 : Math.max(3, (v / max) * 100)}%` }} /></span>
+          <span className="num text-ink-800 font-medium text-left">{v == null ? '—' : num(v)}</span>
+        </div>
+      ))}
+    </div>
+  );
+}
+/** Active subscriptions by plan as one stacked bar with a 2px gap between segments. */
+function PlanSplit({ basic, plus }: { basic: number; plus: number }) {
+  const tot = basic + plus;
+  return (
+    <div>
+      <div className="flex gap-[2px] h-2 rounded-full overflow-hidden bg-ink-100" aria-hidden="true">
+        {tot > 0 && <span className="bg-brand-600 grow-x origin-right" style={{ width: `${(plus / tot) * 100}%` }} />}
+        {tot > 0 && <span className="bg-brand-200 grow-x origin-right" style={{ width: `${(basic / tot) * 100}%` }} />}
+      </div>
+      <div className="flex justify-between mt-2 text-[12px] text-ink-600">
+        <span className="inline-flex items-center gap-1.5"><span className="size-2 rounded-[3px] bg-brand-600" aria-hidden="true" />פלוס <b className="num font-semibold text-ink-900">{num(plus)}</b></span>
+        <span className="inline-flex items-center gap-1.5"><span className="size-2 rounded-[3px] bg-brand-200" aria-hidden="true" />בסיס <b className="num font-semibold text-ink-900">{num(basic)}</b></span>
+      </div>
+    </div>
+  );
 }
 
 function Meter({ label, value, max, to, rank }: { label: string; value: number; max: number; to?: string; rank: number }) {
@@ -126,9 +166,9 @@ export default function Dashboard() {
     <div className={cx('grid gap-6 transition-opacity', q.isFetching && q.isPlaceholderData && 'opacity-60')} aria-busy={q.isFetching}>
       <header className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <p className="text-[13px] text-ink-400">{greeting()}{me?.name ? `, ${me.name.split(' ')[0]}` : ''}</p>
-          <h1 className="text-[26px] sm:text-[30px] leading-tight font-semibold tracking-[-0.025em] text-ink-900 mt-0.5">לוח בקרה</h1>
-          <p className="text-[13px] text-ink-500 mt-1 num">{date(d.range.from)} – {date(d.range.to)}{d.range.previousFrom ? <span className="text-ink-400"> · השוואה ל-{date(d.range.previousFrom)} – {date(d.range.previousTo)}</span> : null}</p>
+          <p className="text-[14px] text-ink-500">{greeting()}{me?.name ? `, ${me.name.split(' ')[0]}` : ''}</p>
+          <h1 className="text-[28px] sm:text-[34px] leading-tight font-semibold tracking-[-0.025em] text-ink-900 mt-0.5">לוח בקרה</h1>
+          <p className="text-[13px] text-ink-500 mt-1 num">{date(d.range.from)} – {date(d.range.to)}{d.range.previousFrom ? <span className="text-ink-400 block sm:inline"><span className="hidden sm:inline"> · </span>השוואה ל-{date(d.range.previousFrom)} – {date(d.range.previousTo)}</span> : null}</p>
         </div>
         <div className="inline-flex rounded-lg bg-white border border-paper-200 p-0.5 shadow-card overflow-x-auto max-w-full" role="group" aria-label="טווח זמן">
           {RANGES.map(([k, l]) => <button key={k} type="button" aria-pressed={range === k} onClick={() => setRange(k)} className={cx('press h-8 px-3 rounded-md text-[13px] whitespace-nowrap transition-colors', range === k ? 'bg-brand-600 text-white font-medium shadow-sm' : 'text-ink-500 hover:text-ink-900 hover:bg-ink-50')}>{l}</button>)}
@@ -137,24 +177,26 @@ export default function Dashboard() {
 
       <div className="grid grid-cols-2 xl:grid-cols-4 gap-3 sm:gap-4 stagger">
         {f
-          ? <Kpi icon={Wallet} label="הכנסות בתקופה" value={t.revenue?.current ?? f.totalRevenue} format={ils} change={t.revenue?.change} spark={d.charts.series.map((x: any) => x.collected)} to="/admin/finance" />
-          : <Kpi icon={UserPlus} label="מארחים חדשים" value={g.newHosts} format={num} change={t.newHosts?.change} to="/admin/hosts" />}
-        <Kpi icon={UserPlus} label="מצטרפים חדשים" value={g.newJoiners} format={num} change={t.newJoiners?.change} to="/admin/requests" />
+          ? <Kpi featured icon={Wallet} label="הכנסות בתקופה" value={t.revenue?.current ?? f.totalRevenue} format={ils} change={t.revenue?.change} spark={d.charts.series.map((x: any) => x.collected)} to="/admin/finance" />
+          : <Kpi featured icon={UserPlus} label="מארחים חדשים" value={g.newHosts} format={num} change={t.newHosts?.change} to="/admin/hosts" />}
+        <Kpi icon={UserPlus} label="מצטרפים חדשים" value={g.newJoiners} format={num} change={t.newJoiners?.change} to="/admin/requests"
+          bottom={<Compare items={[['בתקופה הנוכחית', t.newJoiners?.current ?? g.newJoiners], ['בתקופה הקודמת', t.newJoiners?.previous]]} />} />
         <Kpi icon={ScanLine} label="סריקות QR" value={t.scans?.current} format={num} change={t.scans?.change} spark={act.map((x) => x.scans)} />
-        <Kpi icon={Activity} label="מנויים פעילים" value={g.activeSubscriptions} format={num} foot={`בסיס ${num(g.byPlan.BASIC)} · פלוס ${num(g.byPlan.PLUS)}${f ? ` · MRR ${ils(f.mrr)}` : ''}`} to="/admin/advertisers" />
+        <Kpi icon={Activity} label="מנויים פעילים" value={g.activeSubscriptions} format={num} foot={f ? `MRR ${ils(f.mrr)}` : undefined} to="/admin/advertisers"
+          bottom={<PlanSplit basic={g.byPlan.BASIC ?? 0} plus={g.byPlan.PLUS ?? 0} />} />
       </div>
 
       <div className="grid lg:grid-cols-3 gap-6">
-        <ChartCard title="פעילות ברשת" subtitle="סריקות, כניסות לכרטיסים ופניות · 7 חודשים" className="lg:col-span-2" data={act} series={ACTIVITY}>
+        <ChartCard title="פעילות ברשת" subtitle="סריקות, כניסות לכרטיסים ופניות · 7 חודשים" totalLabel="סה״כ ב-7 חודשים" className="lg:col-span-2" data={act} series={ACTIVITY}>
           {(hidden) => (
             <ResponsiveContainer>
               <AreaChart data={act} margin={{ top: 6, right: 8, left: 0, bottom: 0 }}>
-                <defs>{ACTIVITY.map((x) => <linearGradient key={x.key} id={`g-${x.key}`} x1="0" x2="0" y1="0" y2="1"><stop offset="0" stopColor={x.color} stopOpacity={0.18} /><stop offset="1" stopColor={x.color} stopOpacity={0} /></linearGradient>)}</defs>
+                <defs>{ACTIVITY.map((x) => <linearGradient key={x.key} id={`g-${x.key}`} x1="0" x2="0" y1="0" y2="1"><stop offset="0" stopColor={x.color} stopOpacity={0.26} /><stop offset="1" stopColor={x.color} stopOpacity={0} /></linearGradient>)}</defs>
                 <CartesianGrid stroke={C.grid} vertical={false} />
                 <XAxis dataKey="month" {...axis} />
                 <YAxis {...axis} width={40} allowDecimals={false} />
                 <Tooltip cursor={{ stroke: '#c4cad8', strokeWidth: 1, strokeDasharray: '3 3' }} content={<ChartTip series={ACTIVITY} />} />
-                {ACTIVITY.filter((x) => !hidden.has(x.key)).map((x) => <Area key={x.key} type="monotone" dataKey={x.key} name={x.name} stroke={x.color} strokeWidth={2} fill={`url(#g-${x.key})`} dot={false} activeDot={{ r: 4.5, strokeWidth: 2, stroke: '#fff' }} {...anim} />)}
+                {ACTIVITY.filter((x) => !hidden.has(x.key)).map((x) => <Area key={x.key} type="monotone" dataKey={x.key} name={x.name} stroke={x.color} strokeWidth={2.25} fill={`url(#g-${x.key})`} dot={false} activeDot={{ r: 4.5, strokeWidth: 2, stroke: '#fff' }} {...anim} />)}
               </AreaChart>
             </ResponsiveContainer>
           )}
@@ -201,7 +243,7 @@ export default function Dashboard() {
 
       <div className="grid lg:grid-cols-3 gap-6">
         {f && (
-          <ChartCard title="גבייה חודשית" subtitle="נגבה מול צפוי, ₪ · 12 חודשים" className="lg:col-span-2" data={d.charts.series} series={COLLECTION}>
+          <ChartCard title="גבייה חודשית" subtitle="נגבה מול צפוי, ₪ · 12 חודשים" totalLabel="סה״כ ב-12 חודשים" className="lg:col-span-2" data={d.charts.series} series={COLLECTION}>
             {(hidden) => (
               <ResponsiveContainer>
                 <BarChart data={d.charts.series} barGap={2} barCategoryGap="28%">

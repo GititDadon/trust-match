@@ -102,7 +102,7 @@ function PlanCompare({ plans }: { plans: Plan[] }) {
         const hot = p.id === best.id;
         return (
           <Reveal key={p.id} delay={i * 90} className={cx('relative rounded-3xl p-7 flex flex-col', hot ? 'bg-ink-900 text-white shadow-[0_30px_60px_-20px_rgb(87_73_231/.45)] ring-1 ring-brand-500/40' : 'bg-white border border-paper-200 shadow-card')}>
-            {hot && <div className="absolute -top-3 start-7 rounded-full bg-brand-600 text-white text-[12px] font-semibold px-3 py-1 shadow-glow inline-flex items-center gap-1"><Sparkles className="size-3.5" aria-hidden="true" />הכי משתלם</div>}
+            {hot && <div className="absolute -top-3 start-7 rounded-full bg-brand-600 text-white text-[12px] font-semibold px-3 py-1 shadow-glow inline-flex items-center gap-1"><Sparkles className="size-3.5" aria-hidden="true" />כולל כרטיס דיגיטלי</div>}
             <div className={cx('text-[15px] font-semibold', hot ? 'text-brand-200' : 'text-brand-700')}>{p.name}</div>
             {p.description && <p className={cx('text-[14px] mt-1.5 leading-6', hot ? 'text-white/65' : 'text-ink-500')}>{p.description}</p>}
             <div className="mt-6 flex items-baseline gap-1.5"><span className="text-[44px] leading-none font-semibold tracking-[-0.03em] num">{ils(p.monthlyPrice)}</span><span className={hot ? 'text-white/60' : 'text-ink-400'}>/ חודש</span></div>

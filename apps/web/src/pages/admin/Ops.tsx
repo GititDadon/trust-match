@@ -7,6 +7,7 @@ import { useAuth } from '../../lib/auth';
 import { date, dateTime, ils, num, phone, PHYSICAL, ROUTE, TASK_KIND, TASK_STATUS } from '../../lib/format';
 import { Badge, Button, Card, ErrorBox, Field, Input, KV, Loading, Logo, Modal, Notice, PageHeader, Section, Select, Stat, StatusBadge, Table, Tabs, Textarea, cx, useReasonDialog, useToast } from '../../ui/kit';
 import { Pager } from './Hosts';
+import { CalendarCheck, CalendarDays, Camera, LogOut, MapPin, Navigation, Phone, QrCode } from 'lucide-react';
 import { History } from './common';
 
 export function PlaquesList() {
@@ -277,35 +278,48 @@ export function InstallerApp() {
   for (const t of q.data ?? []) byDate.set(t.date ?? '', [...(byDate.get(t.date ?? '') ?? []), t]);
   return (
     <div className="min-h-dvh bg-paper-100">
-      <header className="bg-ink-800 text-white px-5 py-4 flex items-center justify-between sticky top-0 z-10"><Logo light /><div className="text-sm flex items-center gap-3"><span className="text-white/70">{me.name}</span><button onClick={logout} className="text-white/50">יציאה</button></div></header>
-      <main className="max-w-lg mx-auto p-4 grid gap-4">
-        <h1 className="text-xl font-semibold">המשימות שלי</h1>
-        {q.isLoading ? <Loading /> : !q.data?.length ? <Card><div className="text-center py-10 text-ink-400">אין משימות משובצות</div></Card> : [...byDate.entries()].map(([d, tasks]) => (
+      <header className="bg-white/80 backdrop-blur-xl border-b border-paper-200 px-4 h-16 flex items-center justify-between sticky top-0 z-10">
+        <div className="flex items-center gap-2.5"><Logo /><span className="text-[12px] text-ink-500 border-s border-paper-300 ps-2.5">אפליקציית מתקין</span></div>
+        <div className="flex items-center gap-2"><span className="size-9 rounded-full bg-gradient-to-br from-brand-500 to-brand-700 text-white grid place-items-center text-[13px] font-semibold" aria-hidden="true">{me.name.split(' ').map((x: string) => x[0]).join('').slice(0, 2)}</span><button onClick={logout} aria-label="יציאה" className="press size-9 grid place-items-center rounded-xl border border-paper-200 bg-white text-ink-600 hover:text-ink-900"><LogOut className="size-4" aria-hidden="true" /></button></div>
+      </header>
+      <main className="max-w-lg mx-auto p-4 grid gap-4 page-in">
+        <section className="rounded-3xl text-white p-5 bg-[radial-gradient(120%_120%_at_100%_0%,#6a5df0_0%,#3a2fa4_45%,#172039_100%)] shadow-[0_24px_50px_-24px_rgb(87_73_231/.6)]">
+          <div className="text-white/80 text-[13px]">שלום {me.name.split(' ')[0]}</div>
+          <h1 className="text-[24px] font-semibold tracking-[-0.02em] mt-0.5">המשימות שלי</h1>
+          {!!q.data?.length && (() => { const open = q.data.filter((t: any) => ['ASSIGNED', 'NOT_DONE'].includes(t.status)).length; const tot = q.data.length; return (
+            <div className="mt-4">
+              <div className="flex justify-between text-[13px] text-white/85"><span>{num(tot - open)} מתוך {num(tot)} בוצעו</span><span className="num">{Math.round(((tot - open) / tot) * 100)}%</span></div>
+              <div className="mt-2 h-2 rounded-full bg-white/15 overflow-hidden"><div className="h-full rounded-full bg-white grow-x origin-right" style={{ width: `${((tot - open) / tot) * 100}%` }} /></div>
+            </div>); })()}
+        </section>
+        {q.isLoading ? <Loading /> : !q.data?.length ? <Card><div className="text-center py-10 text-ink-500"><CalendarCheck className="size-8 mx-auto text-ink-300 mb-2" aria-hidden="true" />אין משימות משובצות</div></Card> : [...byDate.entries()].map(([d, tasks]) => (
           <div key={d} className="grid gap-3">
-            <div className="text-sm font-medium text-ink-500">סבב {date(d)}</div>
+            <div className="text-[13.5px] font-semibold text-ink-700 flex items-center gap-2"><CalendarDays className="size-4 text-brand-600" aria-hidden="true" />סבב {date(d)}</div>
+            <div className="grid gap-3 stagger">
             {tasks.map((t: any, i: number) => (
-              <Card key={t.id} className={cx(t.status === 'DONE_PENDING_APPROVAL' && 'opacity-60')}>
+              <Card key={t.id} className={cx('rounded-2xl', t.status === 'DONE_PENDING_APPROVAL' && 'opacity-60')}>
                 <div className="flex items-start justify-between gap-3">
-                  <div><div className="text-xs text-ink-400 num">#{i + 1} · {TASK_KIND[t.kind]}</div><div className="font-semibold text-lg">{t.host.businessName}</div><div className="text-sm text-ink-500">{t.host.address}, {t.host.city}</div></div>
+                  <div className="min-w-0"><div className="text-[12px] text-ink-500 num">#{i + 1} · {TASK_KIND[t.kind]}</div><div className="font-semibold text-[18px] text-ink-900 truncate">{t.host.businessName}</div><div className="text-[14px] text-ink-500 flex items-center gap-1.5"><MapPin className="size-3.5 shrink-0" aria-hidden="true" />{t.host.address}, {t.host.city}</div></div>
                   <StatusBadge map={TASK_STATUS} value={t.status} />
                 </div>
-                <div className="grid grid-cols-2 gap-2 mt-3 text-sm">
-                  <a href={`tel:${t.host.phone}`} className="h-10 rounded-xl bg-paper-100 grid place-items-center">חיוג <span className="num ms-1">{phone(t.host.phone)}</span></a>
-                  <a href={`https://waze.com/ul?q=${encodeURIComponent(`${t.host.address} ${t.host.city}`)}`} target="_blank" className="h-10 rounded-xl bg-paper-100 grid place-items-center">ניווט</a>
+                <div className="grid grid-cols-2 gap-2 mt-4 text-[14px]">
+                  <a href={`tel:${t.host.phone}`} className="press h-11 rounded-xl bg-paper-100 border border-paper-200 inline-flex items-center justify-center gap-1.5 hover:border-brand-300"><Phone className="size-4 text-brand-600" aria-hidden="true" />חיוג <span className="num">{phone(t.host.phone)}</span></a>
+                  <a href={`https://waze.com/ul?q=${encodeURIComponent(`${t.host.address} ${t.host.city}`)}`} target="_blank" rel="noopener" className="press h-11 rounded-xl bg-paper-100 border border-paper-200 inline-flex items-center justify-center gap-1.5 hover:border-brand-300"><Navigation className="size-4 text-brand-600" aria-hidden="true" />ניווט</a>
                 </div>
-                <div className="text-sm mt-3 flex justify-between"><span className="text-ink-400">גלופה</span><span className="num font-medium">{t.plaque.code} · {t.plaque.category?.name ?? 'הצטרפות'}</span></div>
-                {t.host.hours && <div className="text-xs text-ink-400 mt-1">שעות: {t.host.hours}</div>}
+                <div className="text-[14px] mt-3 flex justify-between items-center rounded-xl bg-brand-100/50 px-3 py-2"><span className="text-ink-600 inline-flex items-center gap-1.5"><QrCode className="size-4 text-brand-600" aria-hidden="true" />גלופה</span><span className="num font-semibold text-ink-900">{t.plaque.code} · {t.plaque.category?.name ?? 'הצטרפות'}</span></div>
+                {t.host.hours && <div className="text-[12.5px] text-ink-500 mt-2">שעות: {t.host.hours}</div>}
                 {['ASSIGNED', 'NOT_DONE'].includes(t.status) && (
                   <div className="grid grid-cols-[1fr_auto] gap-2 mt-4">
-                    <label className={cx('h-12 rounded-xl bg-brand-600 text-white font-medium grid place-items-center cursor-pointer', busy === t.id && 'opacity-60')}>
-                      <input type="file" accept="image/*" capture="environment" className="hidden" disabled={!!busy} onChange={(e) => e.target.files?.[0] && done(t, e.target.files[0])} />
-                      {busy === t.id ? 'מעלה…' : '📷 צילום וסימון בוצע'}
+                    <label className={cx('press h-12 rounded-xl bg-brand-600 text-white font-medium inline-flex items-center justify-center gap-2 cursor-pointer shadow-glow focus-within:ring-4 focus-within:ring-brand-600/25', busy === t.id && 'opacity-60')}>
+                      <input type="file" accept="image/*" capture="environment" className="sr-only" disabled={!!busy} onChange={(e) => e.target.files?.[0] && done(t, e.target.files[0])} />
+                      <Camera className="size-5" aria-hidden="true" />{busy === t.id ? 'מעלה…' : 'צילום וסימון בוצע'}
                     </label>
                     <Button variant="secondary" className="h-12" onClick={() => reason.ask({ title: 'לא בוצע', label: 'מה קרה?', confirm: 'עדכון', run: (x) => api.post(`/api/installer/tasks/${t.id}/not-done`, { reason: x }).then(() => qc.invalidateQueries({ queryKey: ['my-tasks'] })) })}>לא בוצע</Button>
                   </div>
                 )}
               </Card>
             ))}
+            </div>
           </div>
         ))}
       </main>
