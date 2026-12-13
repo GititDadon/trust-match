@@ -156,20 +156,34 @@ export function Loading({ label = 'טוען…', variant = 'block' }: { label?: 
 }
 
 /** Catches render errors in a screen so the rest of the app (navigation, other screens) keeps working. */
+/** A code chunk of a previous version that is gone after an update (dynamic import failed). */
+export const isStaleChunk = (e: unknown) => /dynamically imported module|Importing a module script failed|error loading dynamically imported|Unable to preload/i.test(String((e as Error)?.message ?? e));
+/** Reloads once onto the new version; never loops (at most once a minute per tab). */
+export function reloadOnceForNewVersion() {
+  const KEY = 'tm-stale-chunk-reload';
+  const last = Number(sessionStorage.getItem(KEY) ?? 0);
+  if (Date.now() - last < 60_000) return false;
+  sessionStorage.setItem(KEY, String(Date.now()));
+  window.location.reload();
+  return true;
+}
 export class ErrorBoundary extends Component<{ children: ReactNode; resetKey?: string }, { error: Error | null }> {
   state = { error: null as Error | null };
   static getDerivedStateFromError(error: Error) { return { error }; }
-  componentDidCatch(error: Error, info: ErrorInfo) { console.warn('screen error', error, info.componentStack); }
+  componentDidCatch(error: Error, info: ErrorInfo) {
+    console.warn('screen error', error, info.componentStack);
+    if (isStaleChunk(error)) reloadOnceForNewVersion();
+  }
   componentDidUpdate(prev: { resetKey?: string }) { if (prev.resetKey !== this.props.resetKey && this.state.error) this.setState({ error: null }); }
   render() {
     if (!this.state.error) return this.props.children;
     return (
       <div role="alert" className="rounded-2xl bg-white border border-paper-200 p-8 text-center max-w-lg mx-auto mt-8 shadow-card">
         <div className="mx-auto mb-3 size-12 rounded-2xl bg-red-50 text-red-600 grid place-items-center text-xl" aria-hidden="true">!</div>
-        <div className="font-semibold text-ink-800">המסך לא נטען כראוי</div>
-        <p className="text-sm text-ink-500 mt-1">שום מידע לא אבד. אפשר לנסות שוב או לחזור למסך הקודם.</p>
+        <div className="font-semibold text-ink-800">{isStaleChunk(this.state.error) ? 'יש גרסה חדשה של המערכת' : 'המסך לא נטען כראוי'}</div>
+        <p className="text-sm text-ink-500 mt-1">{isStaleChunk(this.state.error) ? 'שום מידע לא אבד. טעינה מחדש תפתח את הגרסה העדכנית.' : 'שום מידע לא אבד. אפשר לנסות שוב או לחזור למסך הקודם.'}</p>
         <div className="flex justify-center gap-2 mt-5">
-          <Button onClick={() => this.setState({ error: null })}>נסו שוב</Button>
+          {isStaleChunk(this.state.error) ? <Button onClick={() => window.location.reload()}>טעינה מחדש</Button> : <Button onClick={() => this.setState({ error: null })}>נסו שוב</Button>}
           <Button variant="secondary" onClick={() => window.history.back()}>חזרה</Button>
         </div>
       </div>

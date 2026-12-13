@@ -31,6 +31,7 @@ test.describe('public card on a phone', () => {
       // parity: what the editor preview shows is what the public page shows
       const pub = (await p.locator('main').innerText()).replace(/\s+/g, ' ');
       await page.goto(`/admin/cards/${row.id}`);
+      await expect(page.getByRole('heading', { name: longName }).first()).toBeVisible();
       const prev = (await page.locator('main').innerText()).replace(/\s+/g, ' ');
       for (const v of [longName, original.fullName, original.title, ...(original.services ?? [])].filter(Boolean)) {
         expect(pub, `public page shows "${v}"`).toContain(v);

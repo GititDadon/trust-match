@@ -124,8 +124,14 @@ export function createApp() {
   // SPA (apps/web build). Any non-API GET falls back to index.html.
   const dist = path.resolve(config.webDistDir);
   if (fs.existsSync(path.join(dist, 'index.html'))) {
-    app.use(express.static(dist, { index: false, maxAge: '1h' }));
-    app.get('*', (_req, res) => res.sendFile(path.join(dist, 'index.html')));
+    // Hashed build files never change: cached for a year. A file that no longer exists (an old tab asking for a chunk of
+    // the previous version after an update) gets a real 404 – never index.html served as JavaScript, which used to
+    // end in a white screen; the app then reloads itself once onto the new version (see web/src/main.tsx).
+    app.use('/assets', express.static(path.join(dist, 'assets'), { index: false, immutable: true, maxAge: '1y' }));
+    app.use('/assets', (_req, res) => res.status(404).type('text/plain').set('Cache-Control', 'no-store').send('Not found'));
+    app.use(express.static(dist, { index: false, maxAge: '1h', setHeaders: (res, f) => { if (f.endsWith('index.html')) res.setHeader('Cache-Control', 'no-cache'); } }));
+    // The page itself is always revalidated, so a new version is picked up on the next load.
+    app.get('*', (_req, res) => res.set('Cache-Control', 'no-cache').sendFile(path.join(dist, 'index.html')));
   }
 
   // Error envelope { error: { code, message, details } }

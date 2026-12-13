@@ -11,6 +11,8 @@
 - כסף באגורות (Int). כל מעבר סטטוס דרך `domain/state.ts`. כל פעולה רגישה → `audit()`; פעולות כספיות/ייצור/התקנה סופית → `requestApproval()`.
 - אזור המארח מחזיר רק את `HostPortalDTO` (בדיקת חוזה ב-`test/security.test.ts`).
 - אין להחליש בדיקות כדי שיעברו.
+- מסד ייעודי לכל סוג הרצה לפי סיומת: `_test` (Vitest), `_e2e` (Playwright), `_load` (עומס/מדידה). סקריפט עוצר רק תהליכים שהוא הפעיל.
+- תיקוני ביקורת ה-QA וראיות: `docs/QA_FIXES.md`, `docs/qa-evidence/`.
 
 ## פקודות
 ```bash
@@ -22,7 +24,8 @@ pnpm --filter web build
 pnpm --filter web dev            # Vite על :5173 עם proxy ל-API
 BASE=http://localhost:4000 node scripts/ui-smoke.cjs
 pnpm e2e                         # Playwright E2E + נגישות, על מסד trustmatch_e2e ופורט 4100
-bash scripts/load-qr.sh          # בדיקת עומס QR
+bash scripts/load-qr.sh          # בדיקת עומס QR (מסד trustmatch_load ושרת משלו בפורט 4300)
+bash scripts/measure-cards.sh    # מדידת רשימת הכרטיסים ב-10/500/5000/10000 (מסד trustmatch_perf_load)
 bash scripts/backup-restore-test.sh  # תרגיל גיבוי ושחזור
 OUT=design-screenshots/after node scripts/design-shots.cjs  # צילומי מסך ב-6 רוחבים + בדיקת גלילה אופקית
 bash scripts/preview-update.sh   # עדכון ה-Preview מ-GitHub בלי למחוק נתונים (צילום מסד קודם)

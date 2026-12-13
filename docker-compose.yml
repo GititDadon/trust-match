@@ -1,14 +1,19 @@
 # One-command demo:  docker compose up   →  http://localhost:4000
-# Private to your machine. Demo data is loaded only into an empty database; `docker compose down` keeps the data,
-# `docker compose down -v` deletes it. Optional password gate for the whole site: DEMO_PASSWORD=... docker compose up
+# Private to your machine by default: the port is bound to 127.0.0.1 only (QA 11). Demo data is loaded only into an
+# empty database; `docker compose down` keeps the data, `docker compose down -v` deletes it.
+# Another port:      PORT=4100 docker compose up        → links and QR codes use http://localhost:4100 (QA 10)
+# Share on your network on purpose (password required, synthetic demo data only):
+#   DEMO_PASSWORD=... PUBLIC_BASE_URL=http://<your-ip>:4000 docker compose -f docker-compose.yml -f docker-compose.share.yml up
+# Codespaces uses .devcontainer/ (its own compose file) and forwards port 4000 privately; this file is not used there.
 services:
   app:
     build: .
     ports:
-      - "${PORT:-4000}:4000"
+      - "${BIND_ADDRESS:-127.0.0.1}:${PORT:-4000}:4000"
     environment:
       DATABASE_URL: postgresql://tm:tm@db:5432/trustmatch
-      PUBLIC_BASE_URL: ${PUBLIC_BASE_URL:-http://localhost:4000}
+      # Public links and QR codes must open on the port the demo is published on.
+      PUBLIC_BASE_URL: ${PUBLIC_BASE_URL:-http://localhost:${PORT:-4000}}
       DEMO_PASSWORD: ${DEMO_PASSWORD:-}
       TRUST_PROXY: "0"
       EVENT_SPOOL_DIR: /data/event-spool   # on the appdata volume: survives container replacement

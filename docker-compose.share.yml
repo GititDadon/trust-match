@@ -1,0 +1,11 @@
+# Opt-in override for showing the demo to someone on your network (never the default). It listens on every interface,
+# so it refuses to start without a site password and an explicit public address. Sandbox providers and synthetic demo
+# data only; demo helpers stay blocked in production builds whatever this file says.
+#   DEMO_PASSWORD=... PUBLIC_BASE_URL=http://192.168.1.20:4000 docker compose -f docker-compose.yml -f docker-compose.share.yml up
+services:
+  app:
+    ports: !override
+      - "0.0.0.0:${PORT:-4000}:4000"
+    environment:
+      DEMO_PASSWORD: ${DEMO_PASSWORD:?DEMO_PASSWORD is required to share the demo beyond this computer}
+      PUBLIC_BASE_URL: ${PUBLIC_BASE_URL:?PUBLIC_BASE_URL is required (the address other devices will open)}

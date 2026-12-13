@@ -53,11 +53,12 @@ if [ -n "${CODESPACE_NAME:-}" ]; then
   export PUBLIC_BASE_URL="https://${CODESPACE_NAME}-${PORT}.${GITHUB_CODESPACES_PORT_FORWARDING_DOMAIN:-app.github.dev}"
 fi
 export NODE_ENV=development DEMO_MODE=true SANDBOX_INBOX=true PORT
-[ -f "$PIDFILE" ] && kill "$(cat "$PIDFILE")" 2>/dev/null || true
-fuser -k "${PORT}/tcp" >/dev/null 2>&1 || pkill -f "tsx src/server.ts" 2>/dev/null || true
-sleep 1
+# Stop only the preview this script started (its own process group), never other servers such as E2E or load runs.
+if [ -f "$PIDFILE" ]; then P=$(cat "$PIDFILE"); kill -- -"$P" 2>/dev/null || { pkill -TERM -P "$P" 2>/dev/null; kill "$P" 2>/dev/null; } || true; fi
+for i in $(seq 1 10); do curl -sf "localhost:${PORT}/healthz" >/dev/null 2>&1 || break; sleep 1; done
+if curl -sf "localhost:${PORT}/healthz" >/dev/null 2>&1; then say "✘ port ${PORT} is used by another server that this script did not start; stop it or use PORT=…"; exit 1; fi
 cd apps/api
-nohup bash -c '
+nohup setsid bash -c '
   n=0
   while true; do
     echo "[supervisor] $(date -u +%FT%TZ) starting server"

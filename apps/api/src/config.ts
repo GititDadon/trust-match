@@ -33,7 +33,8 @@ export const config = {
   isProd,
   isTest: nodeEnv === 'test',
   port: Number(process.env.PORT ?? 4000),
-  publicBaseUrl: env('PUBLIC_BASE_URL', 'http://localhost:4000'),
+  // Without an explicit address, links and QR codes point at the port this server listens on (QA 10).
+  publicBaseUrl: env('PUBLIC_BASE_URL', `http://localhost:${Number(process.env.PORT ?? 4000)}`).replace(/\/+$/, ''),
   brandName: env('BRAND_NAME', 'Trust Match'),
   databaseUrl: env('DATABASE_URL'),
   sessionSecret: secret('SESSION_SECRET', 'dev-session-secret-change-me-0123456789'),

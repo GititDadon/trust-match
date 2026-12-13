@@ -18,13 +18,17 @@
 #   7. additive demo-data stages (each checks its own marker; existing records are never deleted or overwritten).
 #      A failure here is reported as a failure, but the new version stays up (no data was removed)
 #
-# Usage:     bash scripts/preview-update.sh [branch]          (default: main)
+# Usage:     bash scripts/preview-update.sh [branch]          (default: the branch that is checked out, e.g. the
+#                                                              redesign branch in its Codespace – never main by surprise)
 # Recovery:  bash scripts/preview-rollback.sh                 (previous code; optional restore of the snapshot into a NEW
 #                                                              database – the current one is never overwritten)
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$ROOT"
-BRANCH="${1:-main}"
+CURRENT=$(git rev-parse --abbrev-ref HEAD)
+[ -n "${1:-}" ] || [ "$CURRENT" != "HEAD" ] || { printf '✘ no branch is checked out (detached HEAD); name one: bash scripts/preview-update.sh <branch>\n'; exit 1; }
+BRANCH="${1:-$CURRENT}"
+[ "$BRANCH" = "$CURRENT" ] || { printf '✘ the checked-out branch is %s but the update targets %s; switch first (git switch %s). Nothing was changed.\n' "$CURRENT" "$BRANCH" "$BRANCH"; exit 1; }
 PORT="${PORT:-4000}"
 STATE=backups/last-update.env
 say() { printf '%s\n' "$*"; }
