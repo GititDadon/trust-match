@@ -34,3 +34,7 @@ LISTEN 127.0.0.1:5432 (Postgres private) · LISTEN 0.0.0.0:4000 (app)
 ## auto-update in Codespaces (CODESPACES=true, branch behind upstream by 1)
 before=997592b [behind 1] → '• code: master @ 666430e' → server up, / 200
 with local changes: '• local changes present: not updating the code'
+
+## On GitHub-hosted runner (no proxy workarounds)
+https://github.com/GititDadon/trust-match/actions/runs/49108597543 – success at 66adc30:
+build PostgreSQL 16.16 + node v22.24.0 · pg_isready accepting · users=26 cards=9 · /healthz ok · browser title rendered, 0 page errors · stop/start: same users, /healthz ok

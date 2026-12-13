@@ -35,7 +35,7 @@
   - קישור חדש בלי `quickstart` ב-`docs/PREVIEW.md` וב-`README.md`, והסבר על Codespace ישן.
   - `.github/workflows/devcontainer.yml`: בונה את אותה מכולה ב-GitHub Actions עם ה-CLI הרשמי, ובודק מסד, נתוני דמו, פורט 4000, טעינה בדפדפן, ועצירה והפעלה עם שמירת נתונים.
 - **שני באגים שהבדיקה תפסה לפני שהגיעו ל-Codespaces:** ‏`sudo -u postgres` דורש סיסמה למשתמש `vscode` (מותר לו sudo רק כ-root), ובדיקת `PG_VERSION` מבחוץ לא רואה תיקייה פרטית של postgres ולכן ניסתה ליצור מסד מחדש בכל הפעלה (initdb סירב, לא נמחק דבר). שניהם תוקנו.
-- **אימות:** ראו `docs/qa-evidence/01-codespaces.txt`.
+- **אימות:** מקומית עם ה-CLI הרשמי, ועל שרת של GitHub: [ריצת Actions מוצלחת](https://github.com/GititDadon/trust-match/actions/runs/49108597543) (מסד מחובר, 26 משתמשים ו-9 כרטיסי דמו, פורט 4000, טעינה בדפדפן בלי שגיאות, עצירה והפעלה עם אותם נתונים). פירוט: `docs/qa-evidence/01-codespaces.txt`. **לא נבדק:** יצירת Codespace אמיתי בחשבון שלך (צורך מהמכסה שלך ודורש את החשבון שלך).
 - **ה-Codespace הקיים:** לא נמחק ולא נבנה מחדש. כדי לראות את התיקון יש ליצור Codespace חדש מהקישור.
 
 ## 02 · כרטיס קיים "נעלם" מהגלריה
