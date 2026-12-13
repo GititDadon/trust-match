@@ -8,6 +8,7 @@ import { SUBSCRIPTION_LABELS } from './state.js';
 import { iconSvg } from '../ai/icons.js';
 import { nextAnchor } from '../lib/calendar.js';
 import { rateFor } from './billing.js';
+import { cardPolicy, cardVisibilityFrom } from './cards.js';
 import { getSetting } from '../lib/settings.js';
 import { commissionOf } from '../lib/money.js';
 
@@ -25,6 +26,8 @@ export async function advertiserHome(advertiserId: string) {
   const last = await prisma.activityDaily.findFirst({ where: { advertiserId }, orderBy: { updatedAt: 'desc' } });
   const clicks = agg.reduce((n, r) => n + Object.values((r.clicks ?? {}) as Record<string, number>).reduce((x, y) => x + y, 0), 0);
   const assignment = s ? await prisma.plaqueAssignment.findFirst({ where: { subscriptionId: s.id, endedAt: null }, include: { plaque: { include: { route: true } } } }) : null;
+  // The one visibility rule (cardVisibility) decides whether the home screen offers sharing, as everywhere else (QA 06).
+  const vis = f.card && a.card ? cardVisibilityFrom(a.card, a.subscriptions, await cardPolicy()) : null;
   return {
     advertiser: { fullName: a.fullName, businessName: a.businessName, advCode: a.advCode, category: a.category.name, icon: a.category.icons[0]?.svg ?? iconSvg('generic'), imageUrl: a.imageFileId ? signedFileUrl(a.imageFileId, 3600) : null, phone: a.phone, whatsapp: a.whatsapp, email: a.email },
     subscription: s ? { id: s.id, status: s.status, statusLabel: SUBSCRIPTION_LABELS[s.status], plan: { code: s.plan.code, name: s.plan.name, features: f }, hostName: s.host?.businessName ?? null, cancelRequested: !!s.cancelRequestedAt } : null,
@@ -37,7 +40,7 @@ export async function advertiserHome(advertiserId: string) {
         }
       : null, // no data → UI shows "—" + last update, never a fake zero
     plaque: assignment ? { code: assignment.plaque.code, physicalStatus: assignment.plaque.physicalStatus, routeStatus: assignment.plaque.route?.status, installedAt: assignment.plaque.installedAt } : null,
-    card: f.card && a.card ? { slug: a.card.slug, status: a.card.status, url: `${config.publicBaseUrl}/c/${a.card.slug}`, plaqueUrl: assignment ? `${config.publicBaseUrl}/q/${assignment.plaque.code}` : null } : null,
+    card: f.card && a.card && vis ? { slug: a.card.slug, status: a.card.status, isPublic: vis.isPublic, statusLabel: vis.label, url: `${config.publicBaseUrl}/c/${a.card.slug}`, plaqueUrl: assignment ? `${config.publicBaseUrl}/q/${assignment.plaque.code}` : null } : null,
   };
 }
 

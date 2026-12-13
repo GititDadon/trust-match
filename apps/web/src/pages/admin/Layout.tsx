@@ -68,7 +68,7 @@ export function AdminLayout() {
       <nav className={cx('flex-1 overflow-y-auto overflow-x-hidden pb-4 pt-2', mini ? 'px-2' : 'px-3')}>
         {items.map((n) => (
           <div key={n.to}>
-            {n.group && (mini ? <div className="mx-2 my-3 h-px bg-paper-200" aria-hidden="true" /> : <div className="text-[11px] font-medium uppercase tracking-wider text-ink-400 px-2.5 pt-5 pb-1.5">{n.group}</div>)}
+            {n.group && (mini ? <div className="mx-2 my-3 h-px bg-paper-200" aria-hidden="true" /> : <div className="text-[12px] font-semibold tracking-wide text-ink-500 px-2.5 pt-5 pb-1.5">{n.group}</div>)}
             <NavLink to={n.to} end={n.to === '/admin'} title={mini ? n.label : undefined}
               className={({ isActive }) => cx('press group relative flex items-center gap-2.5 h-9 rounded-lg text-[13.5px] my-px', mini ? 'justify-center' : 'px-2.5', isActive ? 'bg-brand-100/70 text-brand-700 font-medium' : 'text-ink-500 hover:text-ink-900 hover:bg-ink-100/70')}>
               {({ isActive }) => <>
@@ -162,7 +162,7 @@ function CommandPalette({ items, onClose, onLogout }: { items: typeof NAV; onClo
             const head = row.group !== lastGroup ? (lastGroup = row.group) : null;
             return (
               <li key={row.key} role="presentation">
-                {head && <div className="px-2.5 pt-2.5 pb-1 text-[11px] font-medium uppercase tracking-wider text-ink-400">{head}</div>}
+                {head && <div className="px-2.5 pt-2.5 pb-1 text-[12px] font-semibold tracking-wide text-ink-500">{head}</div>}
                 <button id={`cmdk-${i}`} role="option" aria-selected={i === hi} onMouseMove={() => setHi(i)} onClick={() => go(row)}
                   className={cx('w-full flex items-center gap-3 h-10 px-2.5 rounded-lg text-right text-[14px] transition-colors', i === hi ? 'bg-brand-100/70 text-brand-800' : 'text-ink-700')}>
                   <span className={i === hi ? 'text-brand-600' : 'text-ink-400'}>{row.icon}</span>

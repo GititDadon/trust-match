@@ -1,0 +1,4 @@
+04 evidence (2026-12-13):
+preview listener before test: pid 920 on db trustmatch
+vitest test/review-cards-qr.test.ts: 14 passed (includes bystander listener on db postgres asserted alive)
+preview listener after test: pid 920 on db trustmatch (same pid); 'route listener disconnected' lines in preview log: before=0 after=0

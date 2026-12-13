@@ -103,9 +103,10 @@ h1, h2, h3 { text-wrap: balance; }
 }
 .plaque-metal { background: linear-gradient(135deg, #f4f5f7, #c9cdd3 45%, #eef0f2 60%, #b7bcc4); }
 .icon-svg svg { width: 100%; height: 100%; }
-@keyframes rise { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+/* Content entrances move but never fade text: an opacity ramp makes text briefly fail contrast (QA 09). */
+@keyframes rise { from { transform: translateY(6px); } to { transform: none; } }
 .rise { animation: rise .3s var(--ease-out) both; }
-@keyframes step-in { from { opacity: 0; transform: translateX(-18px); } to { opacity: 1; transform: none; } }
+@keyframes step-in { from { transform: translateX(-18px); } to { transform: none; } }
 .step-in { animation: step-in .45s var(--ease-out) both; }
 @keyframes pop { from { opacity: 0; transform: translateY(-4px) scale(.98); } to { opacity: 1; transform: none; } }
 .pop { animation: pop .16s var(--ease-out) both; transform-origin: top; }
@@ -122,7 +123,7 @@ h1, h2, h3 { text-wrap: balance; }
 @keyframes float { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-8px); } }
 .float { animation: float 6s ease-in-out infinite; }
 .float-slow { animation: float 8s ease-in-out infinite; animation-delay: -2s; }
-@keyframes page-in { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
+@keyframes page-in { from { transform: translateY(4px); } to { transform: none; } }
 .page-in { animation: page-in .28s var(--ease-out) both; }
 @keyframes scale-in { from { opacity: 0; transform: scale(.96); } to { opacity: 1; transform: none; } }
 .scale-in { animation: scale-in .2s var(--ease-out) both; }
@@ -143,7 +144,7 @@ h1, h2, h3 { text-wrap: balance; }
 .tip:hover > [role=tooltip], .tip:focus-within > [role=tooltip] { opacity: 1; translate: 50% 0; }
 /* Safe area for app-like bottom navigation on phones. */
 .pb-safe { padding-bottom: calc(env(safe-area-inset-bottom) + 0.25rem); }
-@media (prefers-reduced-motion: reduce) { .rise, .step-in, .fade, .pop, .skeleton, .stagger > *, .float, .float-slow, .page-in, .scale-in, .ring-pulse, .grow-x { animation: none; } .check-draw, .spark-line { animation: none; stroke-dashoffset: 0; } .reveal { opacity: 1; transform: none; transition: none; } .press:active, .lift:hover { transform: none; } * { scroll-behavior: auto !important; } }
+@media (prefers-reduced-motion: reduce) { .rise, .step-in, .fade, .pop, .skeleton, .stagger > *, .float, .float-slow, .page-in, .scale-in, .ring-pulse, .grow-x { animation: none; } .check-draw, .spark-line { animation: none; stroke-dashoffset: 0; } .reveal { opacity: 1; transform: none; transition: none; } .press:active, .lift:hover { transform: none; } * { scroll-behavior: auto !important; } *, ::before, ::after { transition-duration: 0.01ms !important; animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; } }
 
 /* Grid items may shrink below their content width (prevents tables/long text from widening the page on phones). */
 .grid > * { min-width: 0; }

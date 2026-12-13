@@ -78,17 +78,18 @@ export function Sparkline({ data, className, color = 'var(--color-brand-600)', w
 
 /** "+12.5%" pill with an arrow; green up / red down (inverted for metrics where down is good). Null → nothing to compare. */
 export function TrendPill({ change, invert, label = 'לעומת התקופה הקודמת', dark }: { change: number | null | undefined; invert?: boolean; label?: string; dark?: boolean }) {
-  if (change == null || !Number.isFinite(change)) return <span className={cx('text-[12px]', dark ? 'text-white/70' : 'text-ink-400')}>אין בסיס להשוואה</span>;
+  // Empty previous period (nothing to divide by): say so plainly, never a fake "+100%" (QA 08).
+  if (change == null || !Number.isFinite(change)) return <span className={cx('text-[12.5px]', dark ? 'text-white/80' : 'text-ink-500')} title="בתקופה הקודמת לא היו נתונים">אין בסיס להשוואה</span>;
   const up = change > 0, flat = Math.abs(change) < 0.0005;
   const good = flat ? null : invert ? !up : up;
   const txt = `${up ? '+' : flat ? '' : '−'}${Math.abs(change * 100).toLocaleString('he-IL', { maximumFractionDigits: 1 })}%`;
   return (
-    <span className="inline-flex items-center gap-1.5 text-[12px]">
+    <span className="inline-flex items-center gap-1.5 text-[12.5px]">
       <span className={cx('inline-flex items-center gap-0.5 rounded-md px-1.5 h-5 font-semibold num', dark ? 'bg-white/15 text-white' : good == null ? 'bg-ink-100 text-ink-500' : good ? 'bg-success-50 text-success-700' : 'bg-danger-50 text-danger-700')}>
         <svg viewBox="0 0 12 12" className={cx('size-3', !up && 'rotate-180', flat && 'hidden')} aria-hidden="true"><path d="M6 2.5v7M3 5.5l3-3 3 3" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" /></svg>
         <span className="ltr">{txt}</span>
       </span>
-      <span className={cx('truncate hidden sm:inline', dark ? 'text-white/70' : 'text-ink-400')}>{label}</span>
+      <span className={cx('truncate hidden sm:inline', dark ? 'text-white/80' : 'text-ink-500')}>{label}</span>
     </span>
   );
 }

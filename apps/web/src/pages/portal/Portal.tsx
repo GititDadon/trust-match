@@ -96,29 +96,21 @@ export function MeHome() {
   const copy = async () => ((await copyText(shareUrl)) ? toast.ok('הקישור לכרטיס הועתק') : toast.err('לא ניתן להעתיק'));
   return (
     <div className="grid gap-4 sm:gap-5 stagger">
-      {/* Greeting + subscription */}
-      <section className="relative overflow-hidden rounded-3xl bg-[radial-gradient(120%_120%_at_100%_0%,#6a5df0_0%,#3a2fa4_42%,#172039_100%)] text-white p-5 sm:p-7 shadow-[0_24px_50px_-24px_rgb(87_73_231/.6)]">
-        <div aria-hidden="true" className="absolute inset-0 opacity-[.12] [background-image:radial-gradient(rgb(255_255_255)_1px,transparent_1px)] [background-size:16px_16px]" />
-        <div className="relative flex items-center gap-4">
-          <div className="size-14 sm:size-16 rounded-2xl bg-white/12 ring-1 ring-white/20 grid place-items-center overflow-hidden shrink-0">{h.advertiser.imageUrl ? <img src={h.advertiser.imageUrl} className="size-full object-cover" alt="" /> : <IconSvg svg={h.advertiser.icon} className="size-8 text-white" />}</div>
-          <div className="min-w-0">
-            <div className="text-white/65 text-[13px]">{hello()}</div>
-            <h1 className="text-[22px] sm:text-[26px] font-semibold tracking-[-0.02em] leading-tight truncate">שלום {h.advertiser.fullName}</h1>
-            <div className="text-white/65 text-[13px] truncate">{h.advertiser.category} · <span className="num">{h.advertiser.advCode}</span></div>
+      {/* Greeting + subscription: compact, so status, metrics and actions sit high on a phone (QA 08). */}
+      <section className="relative overflow-hidden rounded-3xl bg-[radial-gradient(120%_120%_at_100%_0%,#6a5df0_0%,#3a2fa4_45%,#172039_100%)] text-white p-4 sm:p-5 shadow-[0_20px_40px_-24px_rgb(87_73_231/.55)]">
+        <div className="relative flex items-center gap-3">
+          <div className="size-11 sm:size-12 rounded-xl bg-white/12 ring-1 ring-white/20 grid place-items-center overflow-hidden shrink-0">{h.advertiser.imageUrl ? <img src={h.advertiser.imageUrl} className="size-full object-cover" alt="" /> : <IconSvg svg={h.advertiser.icon} className="size-6 text-white" />}</div>
+          <div className="min-w-0 flex-1">
+            <h1 className="text-[18px] sm:text-[22px] font-semibold tracking-[-0.02em] leading-tight truncate">שלום {h.advertiser.fullName}</h1>
+            <div className="text-white/75 text-[12.5px] truncate">{hello()} · {h.advertiser.category} · <span className="num">{h.advertiser.advCode}</span></div>
           </div>
         </div>
         {s && (
-          <div className="relative mt-5 rounded-2xl bg-white/[.08] ring-1 ring-white/15 backdrop-blur p-3.5 sm:p-4 grid grid-cols-[1fr_auto] items-center gap-3">
-            <div className="min-w-0">
-              <div className="text-[12px] text-white/60">המנוי שלך</div>
-              <div className="font-semibold text-[16px] mt-0.5">מסלול {s.plan.name}</div>
-              <div className="text-[12.5px] text-white/70 mt-0.5 truncate">{s.hostName ? <>מוצג אצל <b className="font-medium text-white">{s.hostName}</b></> : 'ממתין לשיוך בית עסק מארח'}</div>
-            </div>
-            <div className="flex flex-col items-end gap-2">
-              <span className={cx('inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[12px] font-medium', s.status === 'ACTIVE' ? 'bg-success-600/90 text-white' : s.status === 'PAST_DUE' ? 'bg-danger-600 text-white' : 'bg-white/15 text-white')}><span className="size-1.5 rounded-full bg-current" aria-hidden="true" />{s.statusLabel}</span>
-              <Link to="/me/subscription" className="text-[12.5px] text-white/80 hover:text-white inline-flex items-center gap-0.5">פרטי המנוי<ChevronLeft className="size-3.5" aria-hidden="true" /></Link>
-            </div>
-          </div>
+          <Link to="/me/subscription" className="relative mt-3 flex items-center gap-3 rounded-2xl bg-white/[.1] ring-1 ring-white/15 hover:bg-white/[.14] transition-colors px-3 py-2.5">
+            <span className={cx('shrink-0 inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[12.5px] font-semibold', s.status === 'ACTIVE' ? 'bg-success-600 text-white' : s.status === 'PAST_DUE' ? 'bg-danger-600 text-white' : 'bg-white text-ink-900')}><span className="size-1.5 rounded-full bg-current" aria-hidden="true" />{s.statusLabel}</span>
+            <span className="min-w-0 flex-1 text-[13px] leading-tight"><b className="font-semibold">מסלול {s.plan.name}</b><span className="block text-white/75 text-[12px] truncate">{s.hostName ? <>מוצג אצל {s.hostName}</> : 'ממתין לשיוך בית עסק מארח'}</span></span>
+            <span className="sr-only">פרטי המנוי</span><ChevronLeft className="size-4 text-white/80 shrink-0" aria-hidden="true" />
+          </Link>
         )}
       </section>
 
@@ -152,6 +144,22 @@ export function MeHome() {
         {h.metrics?.updatedAt && <div className="text-[11.5px] text-ink-400 mt-1">עודכן לאחרונה {date(h.metrics.updatedAt)}</div>}
       </section>
 
+      {/* Business card quick access */}
+      {h.card && (
+        <section className="rounded-3xl bg-white border border-paper-200 shadow-card p-4 sm:p-5" aria-labelledby="card-h">
+          <div className="flex items-center gap-3">
+            <span className="size-11 rounded-2xl bg-brand-100 text-brand-600 grid place-items-center shrink-0"><IdCard className="size-5" aria-hidden="true" /></span>
+            <div className="min-w-0 flex-1"><h2 id="card-h" className="font-semibold text-[15px]">כרטיס הביקור שלך</h2><div className="text-[12.5px] text-ink-500 truncate">{h.card.isPublic ? 'פעיל ומוצג ללקוחות' : 'יפורסם לאחר התקנת הגלופה'}</div></div>
+            <Badge dot tone={h.card.isPublic ? 'green' : 'amber'}>{h.card.isPublic ? 'פעיל' : h.card.statusLabel}</Badge>
+          </div>
+          {h.card.isPublic && <div className="mt-3 flex items-center gap-2 rounded-xl bg-paper-100 border border-paper-200 ps-3 pe-1 h-10"><bdi className="ltr text-[12.5px] text-ink-600 truncate flex-1 text-left">{h.card.url.replace(/^https?:\/\//, '')}</bdi><button type="button" onClick={copy} className="press h-8 px-2.5 rounded-lg bg-white border border-paper-200 text-[12.5px] inline-flex items-center gap-1 hover:border-brand-300 hover:text-brand-700"><Copy className="size-3.5" aria-hidden="true" />העתקה</button></div>}
+          <div className="grid grid-cols-3 gap-2 mt-3">
+            <a href={`/c/${h.card.slug}${h.card.isPublic ? '' : '?preview=1'}`} target="_blank" rel="noopener" className="press h-11 px-2 whitespace-nowrap rounded-xl bg-brand-600 text-white text-[13px] font-medium inline-flex items-center justify-center gap-1.5 hover:bg-brand-700"><ExternalLink className="size-4" aria-hidden="true" />צפייה בכרטיס</a>
+            {h.card.isPublic ? <ShareButton url={h.card.url} /> : <span className="h-11 rounded-xl border border-paper-200 text-[13.5px] text-ink-300 inline-flex items-center justify-center gap-1.5" aria-disabled="true"><Lock className="size-4" aria-hidden="true" />שיתוף</span>}
+            <Link to="/me/card" className="press h-11 rounded-xl border border-paper-200 bg-white text-[13.5px] inline-flex items-center justify-center gap-1.5 hover:border-brand-300 hover:text-brand-700"><Pencil className="size-4" aria-hidden="true" />עריכה</Link>
+          </div>
+        </section>
+      )}
       {/* Plaque tracking */}
       <section className="rounded-3xl bg-white border border-paper-200 shadow-card p-4 sm:p-5" aria-labelledby="pl-h">
         <div className="flex items-center justify-between gap-3">
@@ -185,22 +193,6 @@ export function MeHome() {
         )}
       </section>
 
-      {/* Business card quick access */}
-      {h.card && (
-        <section className="rounded-3xl bg-white border border-paper-200 shadow-card p-4 sm:p-5" aria-labelledby="card-h">
-          <div className="flex items-center gap-3">
-            <span className="size-11 rounded-2xl bg-brand-100 text-brand-600 grid place-items-center shrink-0"><IdCard className="size-5" aria-hidden="true" /></span>
-            <div className="min-w-0 flex-1"><h2 id="card-h" className="font-semibold text-[15px]">כרטיס הביקור שלך</h2><div className="text-[12.5px] text-ink-500 truncate">{h.card.status === 'ACTIVE' ? 'פעיל ומוצג ללקוחות' : 'יפורסם לאחר התקנת הגלופה'}</div></div>
-            <Badge dot tone={h.card.status === 'ACTIVE' ? 'green' : 'amber'}>{h.card.status === 'ACTIVE' ? 'פעיל' : 'טיוטה'}</Badge>
-          </div>
-          {h.card.status === 'ACTIVE' && <div className="mt-3 flex items-center gap-2 rounded-xl bg-paper-100 border border-paper-200 ps-3 pe-1 h-10"><bdi className="ltr text-[12.5px] text-ink-600 truncate flex-1 text-left">{h.card.url.replace(/^https?:\/\//, '')}</bdi><button type="button" onClick={copy} className="press h-8 px-2.5 rounded-lg bg-white border border-paper-200 text-[12.5px] inline-flex items-center gap-1 hover:border-brand-300 hover:text-brand-700"><Copy className="size-3.5" aria-hidden="true" />העתקה</button></div>}
-          <div className="grid grid-cols-3 gap-2 mt-3">
-            <a href={`/c/${h.card.slug}${h.card.status === 'ACTIVE' ? '' : '?preview=1'}`} target="_blank" rel="noopener" className="press h-11 px-2 whitespace-nowrap rounded-xl bg-brand-600 text-white text-[13px] font-medium inline-flex items-center justify-center gap-1.5 hover:bg-brand-700"><ExternalLink className="size-4" aria-hidden="true" />צפייה בכרטיס</a>
-            {h.card.status === 'ACTIVE' ? <ShareButton url={h.card.url} /> : <span className="h-11 rounded-xl border border-paper-200 text-[13.5px] text-ink-300 inline-flex items-center justify-center gap-1.5" aria-disabled="true"><Lock className="size-4" aria-hidden="true" />שיתוף</span>}
-            <Link to="/me/card" className="press h-11 rounded-xl border border-paper-200 bg-white text-[13.5px] inline-flex items-center justify-center gap-1.5 hover:border-brand-300 hover:text-brand-700"><Pencil className="size-4" aria-hidden="true" />עריכה</Link>
-          </div>
-        </section>
-      )}
       <p className="text-xs text-ink-400">סריקות ולחיצות אינן מעידות על עסקאות שנסגרו.</p>
       <SupportBox />
     </div>
@@ -208,7 +200,7 @@ export function MeHome() {
 }
 
 function MeHomeSkeleton() {
-  return <div className="grid gap-4" aria-busy="true" aria-label="טוען"><div className="skeleton h-44 rounded-3xl" /><div className="skeleton h-48 rounded-3xl" /><div className="skeleton h-40 rounded-3xl" /></div>;
+  return <div className="grid gap-4" role="status" aria-live="polite" aria-busy="true"><span className="sr-only">טוען…</span><div className="skeleton h-44 rounded-3xl" aria-hidden="true" /><div className="skeleton h-48 rounded-3xl" aria-hidden="true" /><div className="skeleton h-40 rounded-3xl" aria-hidden="true" /></div>;
 }
 function ShareButton({ url }: { url: string }) {
   const toast = useToast();

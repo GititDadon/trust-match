@@ -258,7 +258,8 @@ export function CardsGallery() {
 
 function GallerySkeleton() {
   return (
-    <ul className="grid gap-4 grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4" aria-busy="true" aria-label="טוען כרטיסים">
+    <div role="status" aria-live="polite" aria-busy="true"><span className="sr-only">טוען כרטיסים…</span>
+    <ul className="grid gap-4 grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4" aria-hidden="true">
       {Array.from({ length: 8 }, (_, i) => (
         <li key={i} className="rounded-2xl bg-white border border-paper-200 overflow-hidden">
           <div className="skeleton h-[290px] rounded-none" />
@@ -266,6 +267,7 @@ function GallerySkeleton() {
         </li>
       ))}
     </ul>
+    </div>
   );
 }
 

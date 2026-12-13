@@ -121,6 +121,8 @@ async function staffLogin(ctx) {
       }
       const dir = path.join(OUT, String(w)); fs.mkdirSync(dir, { recursive: true });
       await page.screenshot({ path: path.join(dir, `${name}.png`), fullPage: true });
+      // FOLD=1: also the first screen only (what is visible without scrolling), for above-the-fold comparisons.
+      if (process.env.FOLD) await page.screenshot({ path: path.join(dir, `${name}-fold.png`) });
     }
     await page.close();
     process.stdout.write(`✓ ${name}\n`);

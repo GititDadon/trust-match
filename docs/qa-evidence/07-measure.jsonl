@@ -1,0 +1,37 @@
+NOTICE:  database "trustmatch_perf_load" does not exist, skipping
+Environment variables loaded from .env
+{"cards":10,"impl":"before","case":"page 48 (gallery page)","p50ms":14.3,"p95ms":15.9,"queries":28,"heapMB":0.8,"errors":0,"rows":10,"total":10}
+{"cards":10,"impl":"before","case":"page 500 (old gallery load)","p50ms":13.5,"p95ms":18,"queries":28,"heapMB":0.7,"errors":0,"rows":10,"total":10}
+{"cards":10,"impl":"before","case":"page 1, visibility=hidden","p50ms":13.7,"p95ms":15.9,"queries":28,"heapMB":0.7,"errors":0,"rows":1,"total":4}
+{"cards":10,"impl":"before","case":"search \"qatest501\"","p50ms":5,"p95ms":6.5,"queries":3,"heapMB":0.1,"errors":0,"rows":0,"total":0}
+{"cards":10,"impl":"after","case":"page 48 (gallery page)","p50ms":12.2,"p95ms":14.1,"queries":13,"heapMB":0.5,"errors":0,"rows":10,"total":10}
+{"cards":10,"impl":"after","case":"page 500 (old gallery load)","p50ms":10.9,"p95ms":13.4,"queries":13,"heapMB":0.5,"errors":0,"rows":10,"total":10}
+{"cards":10,"impl":"after","case":"page 1, visibility=hidden","p50ms":12.2,"p95ms":17.9,"queries":13,"heapMB":0.3,"errors":0,"rows":1,"total":4}
+{"cards":10,"impl":"after","case":"search \"qatest501\"","p50ms":10,"p95ms":12.1,"queries":7,"heapMB":0.2,"errors":0,"rows":0,"total":0}
+Environment variables loaded from .env
+{"cards":500,"impl":"before","case":"page 48 (gallery page)","p50ms":35,"p95ms":39,"queries":104,"heapMB":2.8,"errors":0,"rows":48,"total":500}
+{"cards":500,"impl":"before","case":"page 500 (old gallery load)","p50ms":291.1,"p95ms":312.9,"queries":1008,"heapMB":8.5,"errors":0,"rows":500,"total":500}
+{"cards":500,"impl":"before","case":"page 1, visibility=hidden","p50ms":303.9,"p95ms":323.8,"queries":1008,"heapMB":8.1,"errors":0,"rows":1,"total":200}
+{"cards":500,"impl":"before","case":"search \"qatest501\"","p50ms":5,"p95ms":6.1,"queries":3,"heapMB":0.1,"errors":0,"rows":0,"total":0}
+{"cards":500,"impl":"after","case":"page 48 (gallery page)","p50ms":19.1,"p95ms":20.9,"queries":13,"heapMB":1.3,"errors":0,"rows":48,"total":500}
+{"cards":500,"impl":"after","case":"page 500 (old gallery load)","p50ms":79.5,"p95ms":88.7,"queries":13,"heapMB":11.6,"errors":0,"rows":500,"total":500}
+{"cards":500,"impl":"after","case":"page 1, visibility=hidden","p50ms":12.1,"p95ms":14.8,"queries":13,"heapMB":0.3,"errors":0,"rows":1,"total":200}
+{"cards":500,"impl":"after","case":"search \"qatest501\"","p50ms":11.3,"p95ms":13.4,"queries":7,"heapMB":0.2,"errors":0,"rows":0,"total":0}
+Environment variables loaded from .env
+{"cards":5000,"impl":"before","case":"page 48 (gallery page)","p50ms":37.6,"p95ms":48.2,"queries":104,"heapMB":2.8,"errors":0,"rows":48,"total":5000}
+{"cards":5000,"impl":"before","case":"page 500 (old gallery load)","p50ms":285.8,"p95ms":358.5,"queries":1008,"heapMB":8.4,"errors":0,"rows":500,"total":5000}
+{"cards":5000,"impl":"before","case":"page 1, visibility=hidden","p50ms":3415,"p95ms":3441.4,"queries":10017,"heapMB":166.8,"errors":0,"rows":1,"total":2000}
+{"cards":5000,"impl":"before","case":"search \"qatest501\"","p50ms":18.2,"p95ms":18.5,"queries":10,"heapMB":0.2,"errors":0,"rows":1,"total":1}
+{"cards":5000,"impl":"after","case":"page 48 (gallery page)","p50ms":30.4,"p95ms":35.6,"queries":13,"heapMB":1.3,"errors":0,"rows":48,"total":5000}
+{"cards":5000,"impl":"after","case":"page 500 (old gallery load)","p50ms":89.8,"p95ms":95,"queries":13,"heapMB":11.6,"errors":0,"rows":500,"total":5000}
+{"cards":5000,"impl":"after","case":"page 1, visibility=hidden","p50ms":26.2,"p95ms":28.6,"queries":13,"heapMB":0.3,"errors":0,"rows":1,"total":2000}
+{"cards":5000,"impl":"after","case":"search \"qatest501\"","p50ms":37.8,"p95ms":43,"queries":13,"heapMB":0.3,"errors":0,"rows":1,"total":1}
+Environment variables loaded from .env
+{"cards":10000,"impl":"before","case":"page 48 (gallery page)","p50ms":48.8,"p95ms":55.4,"queries":104,"heapMB":2.8,"errors":0,"rows":48,"total":10000}
+{"cards":10000,"impl":"before","case":"page 500 (old gallery load)","p50ms":355.2,"p95ms":422.7,"queries":1008,"heapMB":8.4,"errors":0,"rows":500,"total":10000}
+{"cards":10000,"impl":"before","case":"page 1, visibility=hidden","p50ms":7447.5,"p95ms":8018.3,"queries":20017,"heapMB":328.1,"errors":0,"rows":1,"total":4000}
+{"cards":10000,"impl":"before","case":"search \"qatest501\"","p50ms":32.6,"p95ms":37.7,"queries":30,"heapMB":0.7,"errors":0,"rows":11,"total":11}
+{"cards":10000,"impl":"after","case":"page 48 (gallery page)","p50ms":46.2,"p95ms":53.8,"queries":13,"heapMB":1.3,"errors":0,"rows":48,"total":10000}
+{"cards":10000,"impl":"after","case":"page 500 (old gallery load)","p50ms":104.5,"p95ms":120.2,"queries":13,"heapMB":11.6,"errors":0,"rows":500,"total":10000}
+{"cards":10000,"impl":"after","case":"page 1, visibility=hidden","p50ms":57.3,"p95ms":64.5,"queries":13,"heapMB":0.3,"errors":0,"rows":1,"total":4000}
+{"cards":10000,"impl":"after","case":"search \"qatest501\"","p50ms":66.7,"p95ms":72.8,"queries":13,"heapMB":0.5,"errors":0,"rows":11,"total":11}

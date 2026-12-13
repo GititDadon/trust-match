@@ -272,10 +272,12 @@ export default function Dashboard() {
 
 function DashboardSkeleton() {
   return (
-    <div className="grid gap-6" aria-busy="true" aria-label="טוען את לוח הבקרה">
-      <div className="grid gap-2"><div className="skeleton h-4 w-24" /><div className="skeleton h-8 w-48" /></div>
-      <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">{[0, 1, 2, 3].map((i) => <div key={i} className="rounded-xl border border-paper-200 bg-white p-5 grid gap-4"><div className="skeleton h-4 w-24" /><div className="skeleton h-8 w-32" /><div className="skeleton h-4 w-40" /></div>)}</div>
-      <div className="grid lg:grid-cols-3 gap-6"><div className="lg:col-span-2 rounded-xl border border-paper-200 bg-white p-5"><div className="skeleton h-5 w-40 mb-4" /><div className="skeleton h-64" /></div><div className="rounded-xl border border-paper-200 bg-white p-5 grid gap-3">{[0, 1, 2, 3, 4, 5].map((i) => <div key={i} className="skeleton h-8" />)}</div></div>
+    // A live status region with a real text name (QA 09): announced once, and the decorative blocks are hidden.
+    <div className="grid gap-6" role="status" aria-live="polite" aria-busy="true">
+      <span className="sr-only">טוען את לוח הבקרה…</span>
+      <div className="grid gap-2" aria-hidden="true"><div className="skeleton h-4 w-24" /><div className="skeleton h-8 w-48" /></div>
+      <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4" aria-hidden="true">{[0, 1, 2, 3].map((i) => <div key={i} className="rounded-xl border border-paper-200 bg-white p-5 grid gap-4"><div className="skeleton h-4 w-24" /><div className="skeleton h-8 w-32" /><div className="skeleton h-4 w-40" /></div>)}</div>
+      <div className="grid lg:grid-cols-3 gap-6" aria-hidden="true"><div className="lg:col-span-2 rounded-xl border border-paper-200 bg-white p-5"><div className="skeleton h-5 w-40 mb-4" /><div className="skeleton h-64" /></div><div className="rounded-xl border border-paper-200 bg-white p-5 grid gap-3">{[0, 1, 2, 3, 4, 5].map((i) => <div key={i} className="skeleton h-8" />)}</div></div>
     </div>
   );
 }

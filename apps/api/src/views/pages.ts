@@ -192,16 +192,18 @@ a{color:inherit;text-decoration:none}a:focus-visible,button:focus-visible{outlin
 .wrap{max-width:480px;margin:0 auto;background:#fbfbfa;min-height:100dvh;position:relative;overflow:hidden}
 @media(min-width:560px){.wrap{min-height:auto;border-radius:32px;box-shadow:0 30px 80px -20px rgba(15,35,64,.35),0 0 0 1px rgba(15,35,64,.06)}}
 .note{background:#fff7db;color:#6b4e00;text-align:center;font-size:13px;padding:9px 16px;font-weight:500}
-.hero{background:${t.hero};color:#fff;padding:22px 22px 86px;position:relative;isolation:isolate}
-.hero:before{content:"";position:absolute;inset:0;background:radial-gradient(420px 220px at 85% 0%,${t.glow},transparent 70%),radial-gradient(300px 200px at 0% 100%,rgba(255,255,255,.08),transparent 70%);z-index:-1}
-.hero:after{content:"";position:absolute;inset:0;background-image:linear-gradient(rgba(255,255,255,.04) 1px,transparent 1px),linear-gradient(90deg,rgba(255,255,255,.04) 1px,transparent 1px);background-size:22px 22px;mask-image:linear-gradient(#000,transparent);z-index:-1}
+/* Quiet header (QA 08): one soft glow, no grid texture; shorter, so the business and its WhatsApp / call buttons sit higher. */
+.hero{background:${t.hero};color:#fff;padding:18px 20px 74px;position:relative;isolation:isolate}
+.hero:before{content:"";position:absolute;inset:0;background:radial-gradient(420px 200px at 85% 0%,${t.glow},transparent 70%);z-index:-1}
+.hero:after{content:none}
 .bar{display:flex;align-items:center;justify-content:space-between;font-size:12px;letter-spacing:.02em;opacity:.9}
 .bar .mk{display:flex;align-items:center;gap:8px}.bar .dot{width:8px;height:8px;border-radius:50%;background:#b7f0e6;box-shadow:0 0 0 3px rgba(183,240,230,.25)}
 .ib{display:inline-grid;place-items:center;width:40px;height:40px;border-radius:14px;background:rgba(255,255,255,.12);border:1px solid rgba(255,255,255,.18);color:#fff;cursor:pointer;backdrop-filter:blur(6px)}
-.id{margin:-70px 20px 0;background:#fff;border-radius:28px;padding:0 22px 22px;text-align:center;box-shadow:0 18px 50px -18px rgba(15,35,64,.28),0 0 0 1px rgba(15,35,64,.05);position:relative}
-.av{display:inline-grid;place-items:center;width:112px;height:112px;border-radius:30px;object-fit:cover;background:#fff;margin-top:-56px;box-shadow:0 12px 30px -8px rgba(15,35,64,.35),0 0 0 5px #fff;color:${t.accent}}
+.id{margin:-58px 16px 0;background:#fff;border-radius:28px;padding:0 20px 20px;text-align:center;box-shadow:0 14px 40px -20px rgba(15,35,64,.25),0 0 0 1px rgba(15,35,64,.05);position:relative}
+.av{display:inline-grid;place-items:center;width:104px;height:104px;border-radius:28px;object-fit:cover;background:#fff;margin-top:-52px;box-shadow:0 12px 30px -8px rgba(15,35,64,.35),0 0 0 5px #fff;color:${t.accent}}
 .av.ic{background:linear-gradient(160deg,#fff,${t.tint})}.av.ic svg{width:60px;height:60px}
-h1{font-family:${t.display};font-size:26px;line-height:1.2;font-weight:800;margin:16px 0 4px;letter-spacing:-.01em}
+h1{font-family:${t.display};font-size:clamp(21px,6.2vw,26px);line-height:1.2;font-weight:800;margin:14px 0 4px;letter-spacing:-.01em;overflow-wrap:anywhere;text-wrap:balance}
+.who,.role{overflow-wrap:anywhere}
 .who{font-size:15px;color:#475569;font-weight:500}.role{display:inline-flex;align-items:center;gap:6px;margin-top:12px;padding:6px 14px;border-radius:999px;background:${t.tint};color:${t.accentDeep};font-weight:700;font-size:13px}
 .ctas{display:grid;grid-template-columns:repeat(${Math.max(primary.length, 1)},1fr);gap:10px;margin-top:20px}
 .cta{display:flex;align-items:center;justify-content:center;gap:8px;height:54px;border-radius:18px;font-weight:700;font-size:16px;color:#fff;transition:transform .15s ease,box-shadow .15s ease}
