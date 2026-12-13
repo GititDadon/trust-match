@@ -34,9 +34,15 @@ const ICONS = {
 };
 
 /** Permanent card link with status and the three sharing actions. */
-export function CardLinkPanel({ url, viewHref, isPublic, statusLabel, reason, name, className, extra }: {
-  url: string; viewHref: string; isPublic: boolean; statusLabel: string; reason?: string; name?: string | null; className?: string; extra?: ReactNode;
+/**
+ * lockShare (control center): no copy / WhatsApp share while the card is not public, the same rule as the gallery and
+ * the share-QR endpoint (QA 06). The advertiser's own screens keep sharing the permanent link before publication,
+ * because sharing before installation is an open business decision (spec, registration step 10).
+ */
+export function CardLinkPanel({ url, viewHref, isPublic, statusLabel, reason, name, className, extra, lockShare = false }: {
+  url: string; viewHref: string; isPublic: boolean; statusLabel: string; reason?: string; name?: string | null; className?: string; extra?: ReactNode; lockShare?: boolean;
 }) {
+  const locked = lockShare && !isPublic;
   const toast = useToast();
   const display = url.replace(/^https?:\/\//, '');
   return (
@@ -51,18 +57,22 @@ export function CardLinkPanel({ url, viewHref, isPublic, statusLabel, reason, na
       {reason && <p className="text-xs text-ink-500 leading-5">{reason}</p>}
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
         <a href={viewHref} target="_blank" rel="noopener" className="press h-11 rounded-xl bg-brand-600 text-white text-sm font-medium inline-flex items-center justify-center gap-2 hover:bg-brand-700 shadow-glow">{I(ICONS.open)}צפייה בכרטיס המלא</a>
-        <button type="button" onClick={async () => (await copyText(url)) ? toast.ok('הקישור הועתק') : toast.err('לא ניתן להעתיק. סמנו את הקישור והעתיקו ידנית')} className="h-11 rounded-xl border border-paper-300 bg-white text-sm font-medium inline-flex items-center justify-center gap-2 hover:bg-paper-50">{I(ICONS.copy)}העתקת קישור</button>
-        <a href={waShareHref(url, name)} target="_blank" rel="noopener" className="h-11 rounded-xl bg-[#15803d] text-white text-sm font-medium inline-flex items-center justify-center gap-2 hover:bg-[#166534]">{I(ICONS.wa)}שיתוף בוואטסאפ</a>
+        {locked ? (
+          <div className="sm:col-span-2 h-11 rounded-xl border border-dashed border-paper-300 bg-paper-50 text-sm text-ink-600 inline-flex items-center justify-center gap-2 px-3 text-center">שיתוף והעתקה ייפתחו לאחר פרסום הכרטיס</div>
+        ) : <>
+          <button type="button" onClick={async () => (await copyText(url)) ? toast.ok('הקישור הועתק') : toast.err('לא ניתן להעתיק. סמנו את הקישור והעתיקו ידנית')} className="h-11 rounded-xl border border-paper-300 bg-white text-sm font-medium inline-flex items-center justify-center gap-2 hover:bg-paper-50">{I(ICONS.copy)}העתקת קישור</button>
+          <a href={waShareHref(url, name)} target="_blank" rel="noopener" className="h-11 rounded-xl bg-[#15803d] text-white text-sm font-medium inline-flex items-center justify-center gap-2 hover:bg-[#166534]">{I(ICONS.wa)}שיתוף בוואטסאפ</a>
+        </>}
       </div>
-      {!isPublic && !statusLabel.includes('מושבת') && <p className="text-xs text-ink-400">אפשר כבר לשמור ולשתף את הקישור. עד הפרסום, מי שיפתח אותו יראה הודעה שהכרטיס עדיין אינו זמין.</p>}
+      {!isPublic && !locked && !statusLabel.includes('מושבת') && <p className="text-xs text-ink-400">אפשר כבר לשמור ולשתף את הקישור. עד הפרסום, מי שיפתח אותו יראה הודעה שהכרטיס עדיין אינו זמין.</p>}
       {extra}
     </Card>
   );
 }
 
 /** Shown right after a card was saved for the first time. Only rendered after the server confirmed the save. */
-export function CardSuccess({ preview, url, viewHref, isPublic, statusLabel, reason, name, onEdit, primary, secondary }: {
-  preview: ReactNode; url: string; viewHref: string; isPublic: boolean; statusLabel: string; reason?: string; name?: string | null;
+export function CardSuccess({ preview, url, viewHref, isPublic, statusLabel, reason, name, onEdit, primary, secondary, lockShare }: {
+  preview: ReactNode; url: string; viewHref: string; isPublic: boolean; statusLabel: string; reason?: string; name?: string | null; lockShare?: boolean;
   onEdit: () => void; primary: { label: string; onClick?: () => void; href?: string }; secondary?: ReactNode;
 }) {
   return (
@@ -73,7 +83,7 @@ export function CardSuccess({ preview, url, viewHref, isPublic, statusLabel, rea
         <p className="text-ink-500 mt-1.5 text-sm leading-6">הכרטיס נשמר במערכת וקיבל כתובת קבועה. אפשר לחזור אליו ולערוך אותו בכל עת.</p>
       </div>
       <div>{preview}</div>
-      <CardLinkPanel url={url} viewHref={viewHref} isPublic={isPublic} statusLabel={statusLabel} reason={reason} name={name} />
+      <CardLinkPanel lockShare={lockShare} url={url} viewHref={viewHref} isPublic={isPublic} statusLabel={statusLabel} reason={reason} name={name} />
       <div className="grid sm:grid-cols-2 gap-2">
         <Button size="lg" variant="secondary" onClick={onEdit}>{I(ICONS.edit)}<span className="ms-1.5">עריכת הכרטיס</span></Button>
         {primary.href ? <a href={primary.href} className="h-12 rounded-xl bg-brand-700 text-white font-medium inline-flex items-center justify-center hover:bg-brand-800">{primary.label}</a> : <Button size="lg" variant="teal" onClick={primary.onClick}>{primary.label}</Button>}

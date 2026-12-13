@@ -52,12 +52,12 @@ export function HostsList() {
   );
 }
 
-export function Pager({ total, page, size, onPage }: { total: number; page: number; size: number; onPage: (p: number) => void }) {
+export function Pager({ total, page, size, onPage, note = ' · המיון חל על העמוד המוצג' }: { total: number; page: number; size: number; onPage: (p: number) => void; note?: string | null }) {
   const pages = Math.max(1, Math.ceil(total / size));
   if (pages <= 1) return <div className="text-xs text-ink-500 mt-3 num">{num(total)} רשומות</div>;
   return (
     <nav aria-label="דפדוף" className="flex flex-wrap items-center justify-between gap-2 mt-4 text-sm">
-      <span className="text-ink-500 num">מציג {num((page - 1) * size + 1)}–{num(Math.min(page * size, total))} מתוך {num(total)} · המיון חל על העמוד המוצג</span>
+      <span className="text-ink-500 num">מציג {num((page - 1) * size + 1)}–{num(Math.min(page * size, total))} מתוך {num(total)}{note}</span>
       <div className="flex gap-1 items-center">
         <Button size="sm" variant="secondary" disabled={page <= 1} onClick={() => onPage(page - 1)} aria-label="העמוד הקודם">→ הקודם</Button>
         <span className="num text-ink-500 px-2" aria-live="polite">עמוד {page} מתוך {pages}</span>

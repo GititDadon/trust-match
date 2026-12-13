@@ -147,3 +147,7 @@ h1, h2, h3 { text-wrap: balance; }
 
 /* Grid items may shrink below their content width (prevents tables/long text from widening the page on phones). */
 .grid > * { min-width: 0; }
+
+/* Horizontal chip rows: scrollable without a visible scrollbar (still keyboard and touch scrollable). */
+.no-scrollbar { scrollbar-width: none; }
+.no-scrollbar::-webkit-scrollbar { display: none; }

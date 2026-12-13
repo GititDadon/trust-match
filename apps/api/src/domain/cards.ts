@@ -78,31 +78,49 @@ export async function uniqueSlug(db: Tx | typeof prisma, base: string, exceptDra
  * PENDING_INSTALLATION only if the company decided so (`card.publishBeforeInstall`, open decision). FROZEN, CANCELLED,
  * REJECTED and the pre-payment states never expose the card.
  */
+/** The open-decision settings that decide whether a subscription shows its card (read once per request). */
+export interface CardPolicy { pastDueShows: boolean; beforeInstall: boolean }
+export async function cardPolicy(): Promise<CardPolicy> {
+  const behaviour = (await getSetting('routing.inactiveBehavior')) as Record<string, string>;
+  const dunning = (await getSetting('billing.dunning')) as { disableRouteOnDebt: boolean };
+  return { pastDueShows: behaviour.PAST_DUE === 'ACTIVE_DESTINATION' && !dunning.disableRouteOnDebt, beforeInstall: Boolean(await getSetting('card.publishBeforeInstall')) };
+}
+const planHasCard = (plan: { features: unknown } | null | undefined) => !!((plan?.features ?? {}) as Record<string, boolean>).card;
+/** Subscription statuses that show the card under the given policy (the same rule, as data for a database filter). */
+export const showingStatuses = (pol: CardPolicy): SubscriptionStatus[] => ['ACTIVE', ...(pol.pastDueShows ? ['PAST_DUE' as const] : []), ...(pol.beforeInstall ? ['PENDING_INSTALLATION' as const] : [])];
+export function subscriptionShowsCardWith(sub: { status: SubscriptionStatus; plan: { features: unknown } | null }, pol: CardPolicy) {
+  return planHasCard(sub.plan) && showingStatuses(pol).includes(sub.status);
+}
 export async function subscriptionShowsCard(sub: { status: SubscriptionStatus; plan: { features: unknown } | null }) {
-  if (!((sub.plan?.features ?? {}) as Record<string, boolean>).card) return false;
-  if (sub.status === 'ACTIVE') return true;
-  if (sub.status === 'PAST_DUE') {
-    const behaviour = (await getSetting('routing.inactiveBehavior')) as Record<string, string>;
-    const dunning = (await getSetting('billing.dunning')) as { disableRouteOnDebt: boolean };
-    return behaviour.PAST_DUE === 'ACTIVE_DESTINATION' && !dunning.disableRouteOnDebt;
-  }
-  if (sub.status === 'PENDING_INSTALLATION') return Boolean(await getSetting('card.publishBeforeInstall'));
-  return false;
+  return subscriptionShowsCardWith(sub, await cardPolicy());
 }
 
-export async function cardVisibility(card: { status: CardStatus; advertiserId: string }) {
-  const subs = await prisma.subscription.findMany({ where: { advertiserId: card.advertiserId, status: { notIn: ['CANCELLED', 'REJECTED'] } }, include: { plan: true } });
+type SubForVisibility = { status: SubscriptionStatus; plan: { features: unknown } | null };
+/** Pure form of cardVisibility for callers that already loaded the subscriptions (lists: no query per card). */
+export function cardVisibilityFrom(card: { status: CardStatus }, allSubs: SubForVisibility[], pol: CardPolicy) {
+  const subs = allSubs.filter((x) => x.status !== 'CANCELLED' && x.status !== 'REJECTED');
   const has = (...st: SubscriptionStatus[]) => subs.some((x) => st.includes(x.status));
   if (card.status === 'DRAFT') {
     const pending = has('PENDING_HOST_APPROVAL', 'PENDING_JOIN_PAYMENT', 'PENDING_INSTALLATION', 'DRAFT');
     return { isPublic: false, label: CARD_LABELS.DRAFT, reason: pending ? 'הכרטיס שמור ויפורסם אוטומטית בכתובת הקבועה מיד לאחר התקנת הגלופה' : 'הכרטיס שמור אך טרם פורסם' };
   }
   if (card.status === 'INACTIVE') return { isPublic: false, label: CARD_LABELS.INACTIVE, reason: 'הכרטיס הושבת ואינו מוצג לציבור' };
-  for (const sb of subs) if (await subscriptionShowsCard(sb)) return { isPublic: true, label: CARD_LABELS.ACTIVE, reason: 'הכרטיס מפורסם ופתוח לכל מי שמחזיק בקישור' };
-  if (subs.length && !subs.some((x) => ((x.plan?.features ?? {}) as Record<string, boolean>).card)) {
+  if (subs.some((sb) => subscriptionShowsCardWith(sb, pol))) return { isPublic: true, label: CARD_LABELS.ACTIVE, reason: 'הכרטיס מפורסם ופתוח לכל מי שמחזיק בקישור' };
+  if (subs.length && !subs.some((x) => planHasCard(x.plan))) {
     return { isPublic: false, label: 'מוסתר – המסלול אינו כולל כרטיס', reason: 'המסלול הנוכחי אינו כולל כרטיס ביקור, ולכן הכרטיס מוסתר' };
   }
   return { isPublic: false, label: 'מוסתר – המנוי אינו פעיל', reason: 'המנוי אינו פעיל ולכן הכרטיס מוסתר. מי שיפתח את הקישור יראה עמוד ניטרלי' };
+}
+
+/** The ONE rule for a single card (public page, vCard, clicks, QR, portal, admin, share QR). */
+export async function cardVisibility(card: { status: CardStatus; advertiserId: string }) {
+  const subs = await prisma.subscription.findMany({ where: { advertiserId: card.advertiserId, status: { notIn: ['CANCELLED', 'REJECTED'] } }, include: { plan: true } });
+  return cardVisibilityFrom(card, subs, await cardPolicy());
+}
+
+/** The same rule as a database filter: lists, counts and pagination filter by visibility in SQL, never in memory. */
+export function publicCardWhere(pol: CardPolicy) {
+  return { status: 'ACTIVE' as const, advertiser: { subscriptions: { some: { status: { in: showingStatuses(pol) }, plan: { features: { path: ['card'], equals: true } } } } } };
 }
 
 /** Who is looking: the card owner, or staff with advertisers.read who completed 2FA, may preview a non-public card. */
@@ -217,33 +235,70 @@ export async function setCardStatus(cardId: string, to: 'ACTIVE' | 'INACTIVE', a
 }
 
 /** Card list for the control center (spec: all cards, searchable, with plan, status and public link). */
-export async function listCards(q: { q?: string; status?: string; plan?: string; visibility?: string; categoryId?: string; take: number; skip: number }) {
-  const where: Record<string, unknown> = {};
-  if (q.status) where.status = q.status;
-  if (q.categoryId) where.advertiser = { categoryId: q.categoryId };
-  const and: Record<string, unknown>[] = [];
+export const CARD_SORTS = ['updated', 'created', 'name', 'visits'] as const;
+export type CardListQuery = { q?: string; status?: string; plan?: string; visibility?: string; categoryId?: string; sort?: (typeof CARD_SORTS)[number]; group?: boolean; take: number; skip: number };
+
+/**
+ * Cards list for the control center (list and gallery share it). Search, filters, sort, grouping order, counts, category
+ * facets and pagination all run in the database; only one page of cards is loaded, with its subscriptions included,
+ * so visibility costs no extra query per card (QA 02/07).
+ */
+export async function listCards(q: CardListQuery) {
+  const pol = await cardPolicy();
+  const base: Record<string, unknown>[] = [];
+  if (q.status) base.push({ status: q.status });
   if (q.q) {
     const ph = normalizePhone(q.q);
-    and.push({ OR: [
+    base.push({ OR: [
       { slug: { contains: q.q.toLowerCase() } },
-      { advertiser: { OR: [{ fullName: { contains: q.q, mode: 'insensitive' } }, { businessName: { contains: q.q, mode: 'insensitive' } }, { advCode: { contains: q.q.toUpperCase() } }, ...(ph ? [{ phone: ph }] : [])] } },
+      { data: { path: ['title'], string_contains: q.q } },
+      { data: { path: ['businessName'], string_contains: q.q } },
+      { advertiser: { OR: [{ fullName: { contains: q.q, mode: 'insensitive' } }, { businessName: { contains: q.q, mode: 'insensitive' } }, { advCode: { contains: q.q.toUpperCase() } }, { category: { name: { contains: q.q, mode: 'insensitive' } } }, ...(ph ? [{ phone: ph }] : [])] } },
     ] });
   }
-  if (q.plan) and.push({ advertiser: { subscriptions: { some: { status: { notIn: ['CANCELLED', 'REJECTED'] }, plan: { code: q.plan } } } } });
-  if (and.length) where.AND = and;
-  const include = { advertiser: { include: { category: { include: { icons: { where: { isCurrent: true } } } }, subscriptions: { orderBy: { createdAt: 'desc' as const }, include: { plan: true, host: { select: { businessName: true } } } } } } };
-  const all = q.visibility;
-  const [cards, total] = await Promise.all([
-    prisma.digitalCard.findMany({ where: where as never, include, orderBy: { updatedAt: 'desc' }, ...(all ? {} : { take: q.take, skip: q.skip }) }),
-    prisma.digitalCard.count({ where: where as never }),
-  ]);
+  if (q.plan) base.push({ advertiser: { subscriptions: { some: { status: { notIn: ['CANCELLED', 'REJECTED'] }, plan: { code: q.plan } } } } });
+  if (q.visibility === 'public') base.push(publicCardWhere(pol));
+  if (q.visibility === 'hidden') base.push({ NOT: publicCardWhere(pol) });
+  const whereNoCat = { AND: base };
+  const where = { AND: [...base, ...(q.categoryId ? [{ advertiser: { categoryId: q.categoryId } }] : [])] };
+
+  const sort = q.sort ?? 'updated';
+  const order: Record<string, unknown>[] = [];
+  if (q.group) order.push({ advertiser: { category: { name: 'asc' } } });
+  if (sort === 'created') order.push({ createdAt: 'desc' });
+  else if (sort === 'name') order.push({ advertiser: { businessName: 'asc' } });
+  else order.push({ updatedAt: 'desc' });
+  order.push({ id: 'asc' }); // stable pages
+
   const since = new Date(Date.now() - 30 * 864e5);
-  const ids = cards.map((c) => c.advertiserId);
-  const act = await prisma.activityDaily.groupBy({ by: ['advertiserId'], where: { advertiserId: { in: ids }, date: { gte: since } }, _sum: { visitsPlaque: true, visitsShare: true, visitsDirect: true } });
-  let rows = await Promise.all(cards.map(async (c) => {
+  const include = { advertiser: { include: { category: { include: { icons: { where: { isCurrent: true } } } }, subscriptions: { orderBy: { createdAt: 'desc' as const }, include: { plan: true, host: { select: { businessName: true } } } } } } };
+  let cards;
+  if (sort === 'visits') {
+    // Ordering by 30-day visits: rank the matching ids (ids + sums only, no card bodies), then load one page.
+    const ids = await prisma.digitalCard.findMany({ where: where as never, select: { id: true, advertiserId: true, updatedAt: true, advertiser: { select: { category: { select: { name: true } } } } } });
+    const sums = await prisma.activityDaily.groupBy({ by: ['advertiserId'], where: { advertiserId: { in: ids.map((x) => x.advertiserId) }, date: { gte: since } }, _sum: { visitsPlaque: true, visitsShare: true, visitsDirect: true } });
+    const v = new Map(sums.map((x) => [x.advertiserId, (x._sum.visitsPlaque ?? 0) + (x._sum.visitsShare ?? 0) + (x._sum.visitsDirect ?? 0)]));
+    ids.sort((a, b) => (q.group ? a.advertiser.category.name.localeCompare(b.advertiser.category.name, 'he') : 0) || (v.get(b.advertiserId) ?? 0) - (v.get(a.advertiserId) ?? 0) || b.updatedAt.getTime() - a.updatedAt.getTime() || a.id.localeCompare(b.id));
+    const pageIds = ids.slice(q.skip, q.skip + q.take).map((x) => x.id);
+    const got = await prisma.digitalCard.findMany({ where: { id: { in: pageIds } }, include });
+    cards = pageIds.map((id) => got.find((c) => c.id === id)!).filter(Boolean);
+  } else {
+    cards = await prisma.digitalCard.findMany({ where: where as never, include, orderBy: order as never, take: q.take, skip: q.skip });
+  }
+  const [total, all, published, catCounts] = await Promise.all([
+    prisma.digitalCard.count({ where: where as never }),
+    prisma.digitalCard.count(),
+    prisma.digitalCard.count({ where: publicCardWhere(pol) as never }),
+    prisma.advertiser.groupBy({ by: ['categoryId'], where: { card: { is: whereNoCat as never } }, _count: { _all: true } }),
+  ]);
+  const catRows = await prisma.category.findMany({ where: { id: { in: catCounts.map((c) => c.categoryId) } }, select: { id: true, name: true, icons: { where: { isCurrent: true }, select: { svg: true } } } });
+  const categories = catRows.map((c) => ({ id: c.id, name: c.name, icon: c.icons[0]?.svg ?? null, count: catCounts.find((x) => x.categoryId === c.id)?._count._all ?? 0 })).sort((a, b) => a.name.localeCompare(b.name, 'he'));
+
+  const act = await prisma.activityDaily.groupBy({ by: ['advertiserId'], where: { advertiserId: { in: cards.map((c) => c.advertiserId) }, date: { gte: since } }, _sum: { visitsPlaque: true, visitsShare: true, visitsDirect: true } });
+  const rows = cards.map((c) => {
     const live = c.advertiser.subscriptions.filter((s) => !['CANCELLED', 'REJECTED'].includes(s.status));
     const sub = live[0] ?? c.advertiser.subscriptions[0];
-    const v = await cardVisibility(c);
+    const v = cardVisibilityFrom(c, c.advertiser.subscriptions, pol);
     const d = c.data as Record<string, any>;
     const a = act.find((x) => x.advertiserId === c.advertiserId)?._sum;
     return {
@@ -256,10 +311,6 @@ export async function listCards(q: { q?: string; status?: string; plan?: string;
       services: (Array.isArray(d.services) ? d.services : []).slice(0, 3).map(String), hasWhatsapp: !!d.whatsapp, hasPhone: !!d.phone,
       visitsPlaque30: a?.visitsPlaque ?? 0, visitsShare30: (a?.visitsShare ?? 0) + (a?.visitsDirect ?? 0),
     };
-  }));
-  if (all) {
-    rows = rows.filter((r) => (all === 'public' ? r.isPublic : !r.isPublic));
-    return { rows: rows.slice(q.skip, q.skip + q.take), total: rows.length };
-  }
-  return { rows, total };
+  });
+  return { rows, total, counts: { all, published }, categories };
 }

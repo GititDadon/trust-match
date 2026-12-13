@@ -68,3 +68,29 @@ test.describe('digital business card on a phone', () => {
     await visitor.close();
   });
 });
+
+// QA 08: on a phone the gallery shows the first card high on the screen; secondary filters live in a drawer.
+for (const width of [375, 390]) {
+  test.describe(`control center gallery on a ${width}px phone`, () => {
+    test.use({ storageState: STATE.admin, viewport: { width, height: 844 } });
+    test('first card near the top, count visible, filters in a drawer, no horizontal scroll', async ({ page }) => {
+      await page.goto('/admin/gallery');
+      const first = page.locator('main ul > li').first();
+      await expect(first).toBeVisible();
+      const top = await first.evaluate((el) => el.getBoundingClientRect().top + window.scrollY);
+      expect(top, 'first card top (px)').toBeLessThan(420);
+      await expect(page.getByLabel('חיפוש בגלריה')).toBeVisible();
+      await expect(page.getByRole('group', { name: 'סינון לפי תחום' })).toBeVisible();
+      await expect(page.locator('[aria-live="polite"]', { hasText: 'כרטיסים' })).toBeVisible(); // result count
+      await expect(page.getByLabel('מיון')).toBeHidden();
+      await page.getByRole('button', { name: /מסננים/ }).click();
+      const dlg = page.getByRole('dialog', { name: 'מסננים ומיון' });
+      await expect(dlg.getByLabel('מיון')).toBeVisible();
+      await dlg.getByLabel('סטטוס').selectOption('public');
+      await dlg.getByRole('button', { name: /^הצגת/ }).click();
+      await expect(page).toHaveURL(/status=public/);
+      const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+      expect(overflow).toBeLessThanOrEqual(1);
+    });
+  });
+}

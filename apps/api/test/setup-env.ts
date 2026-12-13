@@ -4,3 +4,4 @@ process.env.DATABASE_URL = process.env.TEST_DATABASE_URL ?? 'postgresql://tm:tm@
 process.env.RUN_JOBS = 'false';
 process.env.STORAGE_DIR = './storage-test';
 process.env.LOG_LEVEL = 'silent';
+process.env.PRISMA_QUERY_EVENTS = '1'; // lets tests assert query counts (no N+1)

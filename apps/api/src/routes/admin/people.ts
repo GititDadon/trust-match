@@ -6,7 +6,7 @@ import { prisma } from '../../db.js';
 import { ah, page, parse } from '../../lib/http.js';
 import { requirePerm, can } from '../../auth/session.js';
 import { actorFromReq, audit } from '../../lib/audit.js';
-import { badRequest, notFound } from '../../lib/errors.js';
+import { badRequest, conflict, notFound } from '../../lib/errors.js';
 import { sendCsv } from '../../lib/csv.js';
 import { normalizePhone } from '../../lib/phone.js';
 import {
@@ -22,7 +22,7 @@ import {
   addHost, cancelSubscription, changeBillingDay, changePhone, changePlan, freezeSubscription,
   reactivateSubscription, setBenefit, transferHost,
 } from '../../domain/subscriptions.js';
-import { updateCard, cardDataSchema, cardUrl, cardVisibility, createCardForAdvertiser, listCards, setCardStatus } from '../../domain/cards.js';
+import { updateCard, cardDataSchema, cardUrl, cardVisibility, createCardForAdvertiser, listCards, setCardStatus, CARD_SORTS } from '../../domain/cards.js';
 import multer from 'multer';
 import { processImage, parseCrop } from '../registration.js';
 import { saveFile, signedFileUrl } from '../../providers/storage.js';
@@ -332,17 +332,22 @@ adminPeople.post('/advertisers/:id/card', requirePerm('advertisers.write'), ah(a
 
 // ───── Digital cards (control center "כרטיסי ביקור") ─────
 adminPeople.get('/cards', requirePerm('advertisers.read'), ah(async (req, res) => {
-  const q = parse(z.object({ q: z.string().trim().max(100).optional(), status: z.enum(['DRAFT', 'ACTIVE', 'INACTIVE']).optional().or(z.literal('')), plan: z.enum(['BASIC', 'PLUS', 'PREMIUM']).optional().or(z.literal('')), visibility: z.enum(['public', 'hidden']).optional().or(z.literal('')), categoryId: z.string().max(40).regex(/^[a-z0-9]*$/i).optional() }), req.query);
+  const q = parse(z.object({ q: z.string().trim().max(100).optional(), status: z.enum(['DRAFT', 'ACTIVE', 'INACTIVE']).optional().or(z.literal('')), plan: z.enum(['BASIC', 'PLUS', 'PREMIUM']).optional().or(z.literal('')), visibility: z.enum(['public', 'hidden']).optional().or(z.literal('')), categoryId: z.string().max(40).regex(/^[a-z0-9]*$/i).optional(), sort: z.enum(CARD_SORTS).optional().or(z.literal('')), group: z.enum(['1', '']).optional() }), req.query);
   const p = page(req.query);
-  res.json({ ...(await listCards({ q: q.q || undefined, status: q.status || undefined, plan: q.plan || undefined, visibility: q.visibility || undefined, categoryId: q.categoryId || undefined, take: p.take, skip: p.skip })), ...p });
+  res.json({ ...(await listCards({ q: q.q || undefined, status: q.status || undefined, plan: q.plan || undefined, visibility: q.visibility || undefined, categoryId: q.categoryId || undefined, sort: q.sort || undefined, group: q.group === '1', take: p.take, skip: p.skip })), ...p });
 }));
-/** QR code of the card's permanent link (gallery thumbnail and download). SVG by default, PNG with ?format=png. */
+/**
+ * Share QR of the card's permanent link (gallery and download). SVG by default, PNG with ?format=png. Issued only while
+ * the card is public (cardVisibility, the same rule as the public page): a hidden, draft or disabled card has no share
+ * QR (409). Staff still preview such a card through /c/<slug>?preview=1; the physical plaque QR is a separate code.
+ */
 adminPeople.get('/cards/:id/qr', requirePerm('advertisers.read'), ah(async (req, res) => {
   const q = parse(z.object({ format: z.enum(['svg', 'png']).optional(), download: z.enum(['1']).optional() }), req.query);
-  const c = await prisma.digitalCard.findUnique({ where: { id: req.params.id }, select: { slug: true } });
+  const c = await prisma.digitalCard.findUnique({ where: { id: req.params.id }, select: { slug: true, status: true, advertiserId: true } });
   if (!c) throw notFound('הכרטיס לא נמצא');
+  if (!(await cardVisibility(c)).isPublic) throw conflict('הכרטיס אינו מפורסם, ולכן אין לו QR לשיתוף');
   const url = cardUrl(c.slug);
-  res.setHeader('Cache-Control', 'private, max-age=300');
+  res.setHeader('Cache-Control', 'private, no-cache'); // visibility can change at any moment: always revalidate
   if (q.download) res.setHeader('Content-Disposition', `attachment; filename="card-${c.slug.replace(/[^a-z0-9-]/g, '')}-qr.${q.format ?? 'svg'}"`);
   if (q.format === 'png') return res.type('png').send(await QRCode.toBuffer(url, { type: 'png', errorCorrectionLevel: 'M', margin: 2, width: 1024 }));
   res.type('image/svg+xml').send(await QRCode.toString(url, { type: 'svg', errorCorrectionLevel: 'M', margin: 2, color: { dark: '#18181b', light: '#ffffff' } }));

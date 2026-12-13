@@ -11,6 +11,7 @@ import { CardPreview, type CardData, type CardTemplate } from '../../ui/brand';
 import { CardEditor } from '../../ui/CardEditor';
 import { CardLinkPanel, CardSuccess, copyText } from '../../ui/CardShare';
 import { Pager } from './Hosts';
+import { Lock } from 'lucide-react';
 
 const STATUS: Record<string, string> = { DRAFT: 'טיוטה', ACTIVE: 'מפורסם', INACTIVE: 'מושבת' };
 
@@ -42,7 +43,10 @@ export function CardsList() {
               { key: 'visits', label: 'כניסות 30 יום', sort: (r: any) => (r.visitsPlaque30 ?? 0) + (r.visitsShare30 ?? 0), render: (r: any) => <div className="text-xs whitespace-nowrap leading-5"><span className="num">{num(r.visitsPlaque30)}</span> מגלופה<br /><span className="num">{num(r.visitsShare30)}</span> משיתוף</div> },
               { key: 'link', label: 'קישור', render: (r: any) => <div className="flex items-center gap-2" onClick={(e) => e.stopPropagation()}>
                 <a className="text-brand-700 underline ltr text-xs truncate block max-w-[120px]" href={r.isPublic ? r.url : `/c/${r.slug}?preview=1`} target="_blank" rel="noopener">/c/{r.slug}</a>
-                <button type="button" className="text-xs text-ink-500 hover:text-ink-800 underline" onClick={async () => (await copyText(r.url)) ? toast.ok('הקישור הועתק') : toast.err('לא ניתן להעתיק')} aria-label={`העתקה של הקישור לכרטיס ${r.businessName}`}>העתקה</button>
+                {/* Same rule as the gallery and the server (cardVisibility): no share link to copy until the card is public (QA 06). */}
+                {r.isPublic
+                  ? <button type="button" className="text-xs text-ink-500 hover:text-ink-800 underline" onClick={async () => (await copyText(r.url)) ? toast.ok('הקישור הועתק') : toast.err('לא ניתן להעתיק')} aria-label={`העתקה של הקישור לכרטיס ${r.businessName}`}>העתקה</button>
+                  : <span className="text-xs text-ink-500 inline-flex items-center gap-1" title="שיתוף ייפתח לאחר פרסום הכרטיס"><Lock className="size-3" aria-hidden="true" />לא לשיתוף</span>}
               </div> },
             ]} />
             <Pager total={q.data.total} page={Number(f.page)} size={q.data.pageSize} onPage={(p) => { const n = new URLSearchParams(sp); n.set('page', String(p)); setSp(n); }} />
@@ -76,7 +80,7 @@ export function CardDetail() {
   if (sp.get('created') === '1') {
     return (
       <div className="max-w-xl mx-auto">
-        <CardSuccess preview={preview} url={c.url} viewHref={viewHref} isPublic={c.isPublic} statusLabel={c.statusLabel} reason={c.visibilityReason} name={name}
+        <CardSuccess lockShare preview={preview} url={c.url} viewHref={viewHref} isPublic={c.isPublic} statusLabel={c.statusLabel} reason={c.visibilityReason} name={name}
           onEdit={() => { setSp({}); setEditing(true); }} primary={{ label: 'חזרה לרשימת הכרטיסים', href: '/admin/cards' }}
           secondary={<div className="text-center text-sm"><Link className="text-brand-700 underline" to={`/admin/advertisers/${c.advertiser.id}`}>לכרטיס המפרסם</Link></div>} />
       </div>
@@ -105,7 +109,7 @@ export function CardDetail() {
       ) : (
         <div className="grid lg:grid-cols-[1fr_380px] gap-6 items-start">
           <div className="grid gap-5 min-w-0">
-            <CardLinkPanel url={c.url} viewHref={viewHref} isPublic={c.isPublic} statusLabel={c.statusLabel} reason={c.visibilityReason} name={name} />
+            <CardLinkPanel lockShare url={c.url} viewHref={viewHref} isPublic={c.isPublic} statusLabel={c.statusLabel} reason={c.visibilityReason} name={name} />
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
               <Stat label="סריקות גלופה" value={num(c.stats30.scans)} sub="30 יום" />
               <Stat label="כניסות מהגלופה" value={num(c.stats30.visitsPlaque)} sub="30 יום" />

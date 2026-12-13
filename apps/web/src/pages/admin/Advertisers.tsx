@@ -191,8 +191,10 @@ function AdminCard({ a }: { a: any }) {
   const nav = useNavigate();
   const toast = useToast();
   const { can } = useAuth();
+  const qc = useQueryClient();
   const c = a.card;
-  const create = useMutation({ mutationFn: () => api.post<any>(`/api/admin/advertisers/${a.id}/card`), onSuccess: (r) => nav(`/admin/cards/${r.id}?created=1`), onError: toast.err });
+  // A new card must show up at once in the cards list and the gallery (both cached under ['cards', …]).
+  const create = useMutation({ mutationFn: () => api.post<any>(`/api/admin/advertisers/${a.id}/card`), onSuccess: async (r) => { await qc.invalidateQueries({ queryKey: ['cards'] }); nav(`/admin/cards/${r.id}?created=1`); }, onError: toast.err });
   if (!c) {
     return (
       <Section title="כרטיס ביקור דיגיטלי">
