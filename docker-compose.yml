@@ -11,6 +11,7 @@ services:
       PUBLIC_BASE_URL: ${PUBLIC_BASE_URL:-http://localhost:4000}
       DEMO_PASSWORD: ${DEMO_PASSWORD:-}
       TRUST_PROXY: "0"
+      EVENT_SPOOL_DIR: /data/event-spool   # on the appdata volume: survives container replacement
     volumes:
       - appdata:/data
     depends_on:

@@ -38,6 +38,7 @@ async function commissionBase(amount: number) {
 export async function chargePayment(paymentId: string, opts: { token?: string } = {}) {
   const p = await prisma.payment.findUniqueOrThrow({ where: { id: paymentId }, include: { subscription: true } });
   if (['SUCCEEDED', 'REFUNDED', 'PARTIALLY_REFUNDED', 'CANCELLED'].includes(p.status)) return p;
+  if (p.status === 'PROCESSING') return p; // another caller is charging it right now (or recoverStuckProcessing will)
   const token = opts.token ?? p.subscription?.paymentToken;
   if (!token) throw badRequest('אין אמצעי תשלום');
   // If a previous attempt ended UNKNOWN (timeout), query the provider before retrying (spec p.30).
@@ -46,7 +47,10 @@ export async function chargePayment(paymentId: string, opts: { token?: string } 
     if (settled !== 'NOT_FOUND') return prisma.payment.findUniqueOrThrow({ where: { id: p.id } });
   }
   const providerKey = p.attempts > 0 && p.status === 'FAILED' ? `${p.idempotencyKey}:r${p.attempts}` : p.idempotencyKey;
-  await prisma.payment.update({ where: { id: p.id }, data: { status: 'PROCESSING' } });
+  // Atomic claim (compare-and-set on the status we read): of two concurrent callers (two billing runs, a run and a
+  // manual retry) exactly one sends the charge; the other gets the payment as it stands, never a second charge.
+  const claimed = await prisma.payment.updateMany({ where: { id: p.id, status: p.status, attempts: p.attempts }, data: { status: 'PROCESSING' } });
+  if (claimed.count === 0) return prisma.payment.findUniqueOrThrow({ where: { id: p.id } });
   const r = await payments().charge({ token, amount: p.amount, idempotencyKey: providerKey, description: p.description ?? p.kind });
   if (r.status === 'UNAVAILABLE') {
     // provider down: postpone without counting an attempt (spec p.60)
@@ -275,7 +279,21 @@ export async function runMonthlyBilling(today = new Date()) {
   return charged;
 }
 
+/**
+ * A payment left PROCESSING (the process died between sending the charge and storing its result) is never charged
+ * again blindly: it becomes UNKNOWN and is reconciled with the provider by its idempotency key (spec p.30).
+ */
+export async function recoverStuckProcessing(now = new Date(), olderThanMs = 10 * 60_000) {
+  const stuck = await prisma.payment.findMany({ where: { status: 'PROCESSING', updatedAt: { lt: new Date(now.getTime() - olderThanMs) } }, select: { id: true, attempts: true } });
+  for (const p of stuck) {
+    const moved = await prisma.payment.updateMany({ where: { id: p.id, status: 'PROCESSING' }, data: { status: 'UNKNOWN' } });
+    if (moved.count) await enqueue('payment.reconcile', { paymentId: p.id }, { dedupeKey: `reconcile-stuck-${p.id}-${p.attempts}` });
+  }
+  return stuck.length;
+}
+
 export async function runDunningRetries(now = new Date()) {
+  await recoverStuckProcessing(now);
   const dunning = (await getSetting('billing.dunning')) as { maxAttempts: number };
   const due = await prisma.payment.findMany({ where: { kind: 'MONTHLY', status: { in: ['FAILED', 'PENDING'] }, nextRetryAt: { lte: now }, attempts: { lt: dunning.maxAttempts } } });
   for (const p of due) await chargePayment(p.id).catch(() => undefined);

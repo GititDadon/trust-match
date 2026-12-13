@@ -3,6 +3,7 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import request from 'supertest';
 import sharp from 'sharp';
+import pg from 'pg';
 import { prisma } from '../src/db.js';
 import { resetDb, stock, actors, activeHost, app, staffAgent } from './helpers.js';
 import { hostResponds, payJoinFee, installForAdvertiser, registerAdvertiser } from '../src/dev/scenario.js';
@@ -11,7 +12,7 @@ import { cardDataSchema, setCardStatus, updateCard } from '../src/domain/cards.j
 import { freezeSubscription, reactivateSubscription } from '../src/domain/subscriptions.js';
 import { flushEvents } from '../src/domain/events.js';
 import { magicLinkFor } from '../src/auth/magic.js';
-import { resolvePlaque, routeCacheStats, setRouteCacheMax, startRouteListener, stopRouteListener } from '../src/domain/routing.js';
+import { resolvePlaque, routeCacheStats, routeListenerPid, setRouteCacheMax, startRouteListener, stopRouteListener } from '../src/domain/routing.js';
 import { DEMO_DOMAIN, DEMO_PASSWORD } from '../prisma/seed.js';
 
 let joinCode: string;
@@ -205,10 +206,26 @@ describe('finding 4 – QR cache', () => {
   });
   it('the LISTEN connection reconnects after the database drops it, and clears the cache on reconnect', async () => {
     expect(routeCacheStats().listenerUp).toBe(true);
-    await prisma.$executeRawUnsafe(`SELECT pg_terminate_backend(pid) FROM pg_stat_activity WHERE query ILIKE 'LISTEN route_changed%' AND pid <> pg_backend_pid()`);
+    // A bystander listener on ANOTHER database of the same server (as a demo/preview server would hold) must survive.
+    const other = new pg.Client({ connectionString: process.env.DATABASE_URL!.replace(/\/[^/?]+(\?|$)/, '/postgres$1') });
+    await other.connect();
+    await other.query('LISTEN route_changed');
+    const otherPid = (other as unknown as { processID: number }).processID;
+    const pid = routeListenerPid();
+    expect(pid).toBeTruthy();
+    expect(pid).not.toBe(otherPid);
+    // Terminate exactly the connection this test owns: by PID, and only if it is on the test database.
+    const killed = await prisma.$queryRawUnsafe<{ n: number }[]>(`SELECT count(*)::int AS n FROM (SELECT pg_terminate_backend(pid) FROM pg_stat_activity WHERE pid = $1 AND datname = current_database()) t`, pid);
+    expect(killed[0]!.n).toBe(1);
     for (let i = 0; i < 50 && routeCacheStats().listenerUp; i++) await new Promise((r) => setTimeout(r, 100));
     expect(routeCacheStats().listenerUp).toBe(false);
     for (let i = 0; i < 100 && !routeCacheStats().listenerUp; i++) await new Promise((r) => setTimeout(r, 100));
     expect(routeCacheStats().listenerUp).toBe(true);
+    expect(routeListenerPid()).not.toBe(pid);
+    // The bystander is untouched: still connected and answering.
+    const alive = await prisma.$queryRawUnsafe<{ n: number }[]>(`SELECT count(*)::int AS n FROM pg_stat_activity WHERE pid = $1`, otherPid);
+    expect(alive[0]!.n).toBe(1);
+    expect((await other.query('SELECT 1 AS ok')).rows[0].ok).toBe(1);
+    await other.end();
   }, 20_000);
 });

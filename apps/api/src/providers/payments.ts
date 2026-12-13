@@ -63,7 +63,13 @@ export class SandboxPayments implements PaymentProvider {
     if (tok.behaviour === 'INSUFFICIENT') [status, reason] = ['DECLINED', 'אין כיסוי מספיק'];
     if (tok.behaviour === 'FAIL_LATER' && !isJoin) [status, reason] = ['DECLINED', 'הכרטיס סורב'];
     const ref = `sbx_ch_${randomToken(10)}`;
-    await prisma.sandboxLedger.create({ data: { idempotencyKey: p.idempotencyKey, ref, token: p.token, amount: p.amount, status, reason } });
+    // Atomic idempotency, like a real provider: the ledger row is inserted only if the key is new; a concurrent request
+    // with the same key gets the stored result instead of a unique-constraint error. Other errors still propagate.
+    const inserted = await prisma.sandboxLedger.createMany({ data: [{ idempotencyKey: p.idempotencyKey, ref, token: p.token, amount: p.amount, status, reason }], skipDuplicates: true });
+    if (inserted.count === 0) {
+      const l = await prisma.sandboxLedger.findUniqueOrThrow({ where: { idempotencyKey: p.idempotencyKey } });
+      return l.status === 'SUCCEEDED' || l.status === 'REFUNDED' ? { status: 'SUCCEEDED', ref: l.ref } : { status: 'DECLINED', ref: l.ref, reason: l.reason ?? 'declined' };
+    }
     if (tok.behaviour === 'TIMEOUT') return { status: 'TIMEOUT' }; // processed at provider, response lost
     return status === 'SUCCEEDED' ? { status: 'SUCCEEDED', ref } : { status: 'DECLINED', ref, reason: reason! };
   }

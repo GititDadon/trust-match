@@ -1,15 +1,14 @@
 // Regression tests for the independent review, finding 6: activity events survive database failures and restarts,
 // clicks never fail the visitor's action, and dedup + daily aggregates stay right with several server instances.
 import fs from 'node:fs';
-import os from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { prisma } from '../src/db.js';
 import { resetDb, stock, activeHost } from './helpers.js';
 import { registerAdvertiser } from '../src/dev/scenario.js';
-import { eventStats, flushEvents, recordClick, recordScan, recordVisit, refreshDailyAggregate } from '../src/domain/events.js';
+import { eventStats, flushEvents, recordClick, recordScan, recordVisit, refreshDailyAggregate, spoolDir } from '../src/domain/events.js';
 
-const SPOOL = process.env.EVENT_SPOOL_DIR ?? path.join(os.tmpdir(), 'trustmatch-event-spool');
+const SPOOL = spoolDir();
 let advId: string;
 const today = () => new Date(Date.UTC(new Date().getUTCFullYear(), new Date().getUTCMonth(), new Date().getUTCDate()));
 const scan = (code: string, ip: string) => recordScan({ plaqueId: null, plaqueCode: code, assignmentId: null, hostId: null, advertiserId: advId, type: 'REDIRECT_WHATSAPP' }, ip, 'Mozilla/5.0 (iPhone)');
@@ -55,6 +54,20 @@ describe('database failures never lose events', () => {
     await flushEvents();
     expect(await prisma.scanEvent.count({ where: { advertiserId: advId } })).toBe(before + 1);
     expect(fs.existsSync(path.join(SPOOL, 'events-999999.jsonl'))).toBe(false);
+  });
+  it('the spool is per database: another database\'s spooled events are never replayed here (QA 04)', async () => {
+    expect(path.basename(SPOOL)).toBe('trustmatch_test');
+    const other = path.join(path.dirname(SPOOL), 'trustmatch');
+    fs.mkdirSync(other, { recursive: true });
+    const before = await prisma.scanEvent.count();
+    const row = { at: new Date().toISOString(), plaqueId: null, plaqueCode: 'FOREIGN', assignmentId: null, hostId: null, advertiserId: null, type: 'REDIRECT_WHATSAPP', ipHash: 'h-foreign', userAgent: 'x', isBot: false, isDuplicate: false };
+    const f = path.join(other, 'events-888888.jsonl');
+    fs.writeFileSync(f, JSON.stringify({ s: [row], v: [], c: [] }) + '\n');
+    try {
+      await flushEvents();
+      expect(await prisma.scanEvent.count()).toBe(before);
+      expect(fs.existsSync(f)).toBe(true); // left for its own database's server
+    } finally { fs.rmSync(f, { force: true }); }
   });
   it('a click never throws back to the visitor, even when the database is down', async () => {
     const before = await prisma.contactClick.count({ where: { advertiserId: advId } });

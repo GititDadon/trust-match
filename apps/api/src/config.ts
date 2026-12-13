@@ -19,7 +19,16 @@ function secret(name: string, devFallback: string): string {
   return devFallback;
 }
 
+// Database isolation: each kind of run has its own database, recognised by its name suffix
+// (_test = unit/API tests, _e2e = browser tests, _load = load tests). A run may never use another kind's database.
+const dbName = (() => { try { return decodeURIComponent(new URL(env('DATABASE_URL')).pathname.slice(1)); } catch { return ''; } })();
+const dbKind = /_test$/.test(dbName) ? 'test' : /_e2e$/.test(dbName) ? 'e2e' : /_load$/.test(dbName) ? 'load' : 'app';
+if (nodeEnv === 'test' && dbKind !== 'test') throw new Error(`NODE_ENV=test requires a dedicated *_test database (got "${dbName}")`);
+if (isProd && dbKind !== 'app') throw new Error(`Refusing to run in production against a ${dbKind} database ("${dbName}")`);
+
 export const config = {
+  dbName,
+  dbKind,
   nodeEnv,
   isProd,
   isTest: nodeEnv === 'test',

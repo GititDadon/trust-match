@@ -3,6 +3,7 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { config } from '../config.js';
 import { prisma } from '../db.js';
 import { hashIp } from '../lib/crypto.js';
 import { logger } from '../lib/logger.js';
@@ -55,7 +56,12 @@ let chain: Promise<void> = Promise.resolve();
 const AGG_INTERVAL_MS = 5_000;
 const MAX_BUFFER = 5_000;
 const HARD_CAP = 50_000;
-const SPOOL_DIR = process.env.EVENT_SPOOL_DIR ?? path.join(os.tmpdir(), 'trustmatch-event-spool');
+// One spool per database: a server must never replay another database's events (e.g. a test run into the demo).
+// In containers EVENT_SPOOL_DIR points at the persistent data volume so a spool survives container replacement.
+const SPOOL_DIR = process.env.EVENT_SPOOL_DIR
+  ? path.join(process.env.EVENT_SPOOL_DIR, config.dbName || 'default')
+  : path.join(os.tmpdir(), 'trustmatch-event-spool', config.dbName || 'default');
+export const spoolDir = () => SPOOL_DIR;
 const SPOOL_MAX_BYTES = Number(process.env.EVENT_SPOOL_MAX_BYTES ?? 200 * 1024 * 1024);
 let retryDelay = 1_000;
 export const eventStats = { written: 0, spooled: 0, replayed: 0, dropped: 0, failures: 0 };
@@ -172,6 +178,9 @@ async function refreshDirty() {
 
 /** Writes every buffered and spooled event and refreshes the affected daily aggregates now (shutdown, tests, reports). */
 export async function flushEvents() {
+  // Registrations still between the request and the buffer (awaiting the dedup check) are waited for first, so a scan
+  // that was answered before the flush is always part of it (QA 05). New ones that start meanwhile are waited for too.
+  while (inFlight.size) await Promise.allSettled([...inFlight]);
   if (flushTimer) { clearTimeout(flushTimer); flushTimer = null; }
   if (aggTimer) { clearTimeout(aggTimer); aggTimer = null; }
   await serial(async () => { await writeBatch(); await replaySpool(); await refreshDirty(); });
@@ -179,7 +188,23 @@ export async function flushEvents() {
 /** Start-up: anything left in the spool by an earlier run (crash during a database outage) is written now. */
 export const recoverSpooledEvents = () => serial(replaySpool);
 
-export async function recordScan(e: Omit<ScanRow, 'at' | 'ipHash' | 'userAgent' | 'isBot' | 'isDuplicate'>, ip: string, ua: string | undefined) {
+// Registrations that started but have not reached the buffer yet (flushEvents and shutdown wait for them).
+const inFlight = new Set<Promise<void>>();
+function track(p: Promise<void>): Promise<void> {
+  inFlight.add(p);
+  void p.finally(() => inFlight.delete(p)).catch(() => undefined);
+  return p;
+}
+export const pendingRegistrations = () => inFlight.size;
+
+export function recordScan(e: Omit<ScanRow, 'at' | 'ipHash' | 'userAgent' | 'isBot' | 'isDuplicate'>, ip: string, ua: string | undefined) {
+  return track(recordScanNow(e, ip, ua));
+}
+export function recordVisit(e: { cardId: string; advertiserId: string; source: string; referrer: string | null }, ip: string, ua: string | undefined) {
+  return track(recordVisitNow(e, ip, ua));
+}
+
+async function recordScanNow(e: Omit<ScanRow, 'at' | 'ipHash' | 'userAgent' | 'isBot' | 'isDuplicate'>, ip: string, ua: string | undefined) {
   const ipHash = hashIp(ip);
   const bot = isBot(ua);
   const isDuplicate = bot ? false : await dup(`s:${ipHash}:${e.plaqueCode}`);
@@ -187,7 +212,7 @@ export async function recordScan(e: Omit<ScanRow, 'at' | 'ipHash' | 'userAgent' 
   scheduleFlush();
 }
 
-export async function recordVisit(e: { cardId: string; advertiserId: string; source: string; referrer: string | null }, ip: string, ua: string | undefined) {
+async function recordVisitNow(e: { cardId: string; advertiserId: string; source: string; referrer: string | null }, ip: string, ua: string | undefined) {
   const ipHash = hashIp(ip);
   const bot = isBot(ua);
   const isDuplicate = bot ? false : await dup(`v:${ipHash}:${e.cardId}:${e.source}`);

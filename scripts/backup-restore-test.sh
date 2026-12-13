@@ -14,7 +14,8 @@ ADMIN_URL="${SRC%/*}/postgres"
 TARGET="${RESTORE_DB:-trustmatch_restore_drill}"
 export BACKUP_PASSPHRASE="${BACKUP_PASSPHRASE:-$(openssl rand -hex 24)}"
 WORK="$(mktemp -d)"; REPORT="backups/restore-drill-$(date -u +%Y%m%dT%H%M%SZ).txt"; mkdir -p backups
-stop_app() { fuser -k 4200/tcp >/dev/null 2>&1 || true; }
+APP_PID=""
+stop_app() { [ -n "$APP_PID" ] && kill -- -"$APP_PID" 2>/dev/null || true; }
 cleanup() { [ "${KEEP:-0}" = "1" ] || psql "$ADMIN_URL" -qc "DROP DATABASE IF EXISTS ${TARGET} WITH (FORCE)" >/dev/null 2>&1 || true; rm -rf "$WORK"; stop_app; }
 trap cleanup EXIT
 log() { echo "$*" | tee -a "$REPORT"; }
@@ -64,7 +65,8 @@ log "✓ migration history intact (prisma migrate status)"
 
 # The application boots on the restored copy and serves a redirect
 CODE=$(psql "$DST" -Atc "SELECT code FROM \"QrRoute\" WHERE status='ACTIVE' LIMIT 1")
-(cd apps/api && DATABASE_URL="$DST" NODE_ENV=development RUN_JOBS=false PORT=4200 LOG_LEVEL=warn nohup pnpm exec tsx src/server.ts >"$WORK/app.log" 2>&1 </dev/null &)
+if curl -sf localhost:4200/healthz >/dev/null 2>&1; then fail "port 4200 is already in use by another server"; fi
+cd apps/api; DATABASE_URL="$DST" NODE_ENV=development RUN_JOBS=false PORT=4200 LOG_LEVEL=warn setsid pnpm exec tsx src/server.ts >"$WORK/app.log" 2>&1 </dev/null & APP_PID=$!; cd "$ROOT"
 for i in $(seq 1 30); do curl -sf localhost:4200/healthz >/dev/null && break; sleep 1; done
 curl -sf localhost:4200/healthz >/dev/null || fail "app does not start on the restored database"
 if [ -n "$CODE" ]; then

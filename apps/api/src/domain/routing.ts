@@ -57,6 +57,8 @@ export async function notifyRouteChange(db: { $executeRawUnsafe: (q: string, ...
 }
 
 let listenerClient: pg.Client | null = null;
+/** Backend PID of this process's LISTEN connection (tests terminate exactly this connection, nothing else). */
+export const routeListenerPid = (): number | null => (listenerClient as unknown as { processID?: number } | null)?.processID ?? null;
 let stopped = false;
 /** LISTEN for changes from all instances; reconnects with backoff and clears the whole cache after any gap (missed notifications). */
 export async function startRouteListener(): Promise<pg.Client | null> {

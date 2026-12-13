@@ -14,7 +14,7 @@ COPY apps ./apps
 RUN cd apps/api && pnpm exec prisma generate && cd /app && pnpm --filter web build
 
 FROM base AS run
-ENV NODE_ENV=development PORT=4000 WEB_DIST_DIR=/app/apps/web/dist STORAGE_DIR=/data/storage
+ENV NODE_ENV=development PORT=4000 WEB_DIST_DIR=/app/apps/web/dist STORAGE_DIR=/data/storage EVENT_SPOOL_DIR=/data/event-spool
 COPY --from=build /app /app
 COPY deploy/docker-entrypoint.sh /usr/local/bin/tm-entrypoint
 RUN chmod +x /usr/local/bin/tm-entrypoint && mkdir -p /data/storage
